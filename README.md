@@ -4,7 +4,7 @@
 
 ![成片精彩片段：俯冲入城、帝国大厦、大道穿行、时代广场、灯光秀](docs/film-preview.gif)
 
-- **成片（60 秒，2K，带配乐和旁白）**：链接稍后补上
+- **成片（60 秒，2K，带配乐和旁白）**：[下载原片（约 630 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/film-2k/film-2k.mp4)
 - **制作过程，写给新手**：[docs/making-of.md](docs/making-of.md)
 
 *An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap data), plus the Blender/Cycles pipeline that rendered it as a 60-second 2K film. All code was written by AI coding assistants. The README is in Chinese; the code comments are in English.*
