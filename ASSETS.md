@@ -1,0 +1,40 @@
+# 数据与素材的来源和授权
+
+代码用 MIT 协议（见 [LICENSE](LICENSE)）。仓库里不是代码的部分，各有各的来源，列在这里。
+
+## 仓库里有的
+
+| 内容 | 位置 | 来源 | 授权 |
+| --- | --- | --- | --- |
+| 城市数据 | `public/city.json` | 由 `tools/build-city.mjs` 从 OpenStreetMap 数据生成 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。© OpenStreetMap contributors。你再分发或修改这份数据，也要按 ODbL 署名并以同样的协议公开 |
+| 地标、车、行人、树的 3D 模型 | `public/models/*/*.glb` | **AI 生成内容**：用 [Tripo](https://www.tripo3d.ai/) 的付费积分生成，再由 `tools/build-models.mjs` 减面和压缩 | CC BY 4.0。使用时请注明来自本项目、由 Tripo 生成。模型表现的是真实建筑的外形，这份授权不包含建筑所有者可能拥有的商标等权利 |
+| 树的贴图 | `public/models/trees/tree-*.png` | 由 `tools/tree-bake.mjs` 用程序画出 | 随代码，MIT |
+| 时代广场的广告海报 | `assets/ads.png` | 由 `tools/make_ads.py` 用程序画出。品牌名全部是编的，如与真实品牌重名纯属巧合 | CC BY 4.0 |
+| 镜头和剪辑表 | `shots/` | 本项目 | 随代码，MIT |
+| 制作过程文章和配图 | `docs/` | 本项目 | CC BY 4.0，下面两项除外 |
+| 文章里的 OpenStreetMap 网站截图 | `docs/11-osm-site.jpg`、`docs/12-osm-building.jpg` | openstreetmap.org | 地图 © OpenStreetMap contributors，瓦片为 CC BY-SA 2.0 |
+| 文章里的 Tripo 网站截图 | `docs/16-tripo-list.jpg`、`docs/17-tripo-model.jpg` | tripo3d.ai | 仅作说明工具用途的截图，界面版权归 Tripo |
+
+## 仓库里没有的
+
+| 内容 | 为什么没有 | 怎么得到 |
+| --- | --- | --- |
+| 生成工具给出的原始模型 | 体积大（约 4 GB），仓库里带的是处理后的版本 | 自己生成，见 [README](README.md) 的“模型”一节 |
+| 成片的配乐 | 来自第三方音乐库，我们无权再分发 | 换成你有权使用的音乐 |
+| 成片的旁白音频 | 用 CosyVoice 合成，可以自己重新生成 | 旁白稿在 `docs/making-of.md` 第六步 |
+| 渲染出的画面和成片 | 体积大（近 10 GB） | 成片链接见 README；也可以按 README 自己渲染 |
+| OpenStreetMap 原始下载 | 可以随时重新下载 | `npm run data:fetch` |
+
+## 用到的开源软件
+
+- [Three.js](https://threejs.org/)（MIT）：浏览器里的 3D 绘制。
+- [Vite](https://vitejs.dev/)（MIT）：开发服务器。
+- [glTF-Transform](https://gltf-transform.dev/)、[meshoptimizer](https://github.com/zeux/meshoptimizer)、[Draco](https://github.com/google/draco)、[sharp](https://sharp.pixelplumbing.com/)：处理模型和贴图。
+- [Blender](https://www.blender.org/)（GPL）：渲染成片。本仓库不包含 Blender，`tools/blender_*.py` 是在 Blender 里运行的脚本。
+- [CosyVoice](https://github.com/FunAudioLLM/CosyVoice)（Apache-2.0）：合成旁白。
+- [ffmpeg](https://ffmpeg.org/)：录制和合成视频。
+
+## 商标和名称
+
+- 本项目是爱好者作品，与 Rockstar Games、Take-Two Interactive 没有任何关系。“GTA”“Grand Theft Auto”是它们的商标，本项目只在“致敬”的意义上提到。
+- 建筑和地点的名称只用来说明它们在地图上的位置，不代表与其所有者有任何关联。

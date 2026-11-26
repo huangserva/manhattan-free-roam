@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>曼哈顿漫游</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="hud">
+      <div id="brand" class="panel">
+        <b>曼哈顿漫游</b>
+        <span><span id="area">—</span> · 真实 OSM 楼块与路网</span>
+        <span id="counts"></span>
+      </div>
+
+      <div id="status" class="panel">
+        <div><i>模式</i><b id="s-mode">—</b></div>
+        <div><i>位置</i><b id="s-pos">—</b></div>
+        <div><i>高度</i><b id="s-alt">—</b></div>
+        <div><i>速度</i><b id="s-speed">—</b></div>
+        <div><i>附近</i><b id="s-place">—</b></div>
+        <div><i>帧率</i><b id="s-fps">—</b></div>
+        <div id="row-dest" hidden><i>目的地</i><b id="s-dest"></b></div>
+      </div>
+
+      <canvas id="minimap"></canvas>
+
+      <div id="help" class="panel">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+        <span><kbd>鼠标</kbd> <span id="mouse-hint">转向</span></span>
+        <span><kbd>Shift</kbd> 加速</span>
+        <span><kbd>Space</kbd>/<kbd>E</kbd> 上升 · 步行时 <kbd>Space</kbd> 跳</span>
+        <span><kbd>Q</kbd>/<kbd>C</kbd> 下降</span>
+        <span><kbd>V</kbd> 飞行 / 落地步行</span>
+        <span><kbd>C</kbd> 步行时切换第一 / 第三人称</span>
+        <span><kbd>E</kbd> 步行时走到车旁上车 / 下车</span>
+        <span>开车：<kbd>W</kbd> 油门 <kbd>S</kbd> 刹车倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <kbd>Space</kbd> 手刹</span>
+        <span><kbd>F</kbd> 搜索地点并导航</span>
+        <span><kbd>T</kbd> 白天 / 夜景</span>
+        <span><kbd>G</kbd> 发射光球，引爆全城灯光秀</span>
+        <span><kbd>M</kbd> 静音</span>
+        <span><kbd>H</kbd> 隐藏界面</span>
+        <span><kbd>B</kbd> 镜头设计</span>
+        <span><kbd>Esc</kbd> 释放鼠标</span>
+      </div>
+
+      <div id="prompt"></div>
+
+      <div id="attribution">© OpenStreetMap contributors</div>
+    </div>
+
+    <div id="search">
+      <input id="search-input" type="text" placeholder="搜索地点：帝国大厦、中央公园、Times Square…" autocomplete="off" spellcheck="false" />
+      <ul id="search-results"></ul>
+      <p><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 设为目的地　<kbd>Esc</kbd> 取消</p>
+    </div>
+
+    <div id="overlay">
+      <div class="card">
+        <h1 id="overlay-title">正在加载纽约…</h1>
+        <p id="overlay-text">准备中…</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "elm": {
+    "file": "elm.glb"
+  },
+  "ginkgo": {
+    "file": "ginkgo.glb"
+  },
+  "locust": {
+    "file": "locust.glb"
+  },
+  "oak": {
+    "file": "oak.glb"
+  },
+  "plane": {
+    "file": "plane.glb"
+  }
+}

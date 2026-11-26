@@ -1,0 +1,182 @@
+{
+  "bankofamerica": {
+    "file": "bankofamerica.glb",
+    "far": "bankofamerica.far.glb"
+  },
+  "carnegie": {
+    "file": "carnegie.glb",
+    "far": "carnegie.far.glb"
+  },
+  "centralparktower": {
+    "file": "centralparktower.glb",
+    "far": "centralparktower.far.glb"
+  },
+  "chanin": {
+    "file": "chanin.glb",
+    "far": "chanin.far.glb"
+  },
+  "chrysler": {
+    "file": "chrysler.glb",
+    "far": "chrysler.far.glb"
+  },
+  "citigroup": {
+    "file": "citigroup.glb",
+    "far": "citigroup.far.glb"
+  },
+  "cityspire": {
+    "file": "cityspire.glb",
+    "far": "cityspire.far.glb"
+  },
+  "deutschebank": {
+    "file": "deutschebank.glb",
+    "far": "deutschebank.far.glb"
+  },
+  "empirestate": {
+    "file": "empirestate.glb",
+    "far": "empirestate.far.glb"
+  },
+  "flatiron": {
+    "file": "flatiron.glb",
+    "far": "flatiron.far.glb"
+  },
+  "gebuilding": {
+    "file": "gebuilding.glb",
+    "far": "gebuilding.far.glb"
+  },
+  "grace": {
+    "file": "grace.glb",
+    "far": "grace.far.glb"
+  },
+  "grandcentral": {
+    "file": "grandcentral.glb",
+    "far": "grandcentral.far.glb"
+  },
+  "hearst": {
+    "file": "hearst.glb",
+    "far": "hearst.far.glb"
+  },
+  "helmsley": {
+    "file": "helmsley.glb",
+    "far": "helmsley.far.glb"
+  },
+  "hudsonyards15": {
+    "file": "hudsonyards15.glb",
+    "far": "hudsonyards15.far.glb"
+  },
+  "hudsonyards30": {
+    "file": "hudsonyards30.glb",
+    "far": "hudsonyards30.far.glb"
+  },
+  "intrepid": {
+    "file": "intrepid.glb",
+    "far": "intrepid.far.glb"
+  },
+  "jpmorgan270": {
+    "file": "jpmorgan270.glb",
+    "far": "jpmorgan270.far.glb"
+  },
+  "library": {
+    "file": "library.glb",
+    "far": "library.far.glb"
+  },
+  "lipstick": {
+    "file": "lipstick.glb",
+    "far": "lipstick.far.glb"
+  },
+  "madison550": {
+    "file": "madison550.glb",
+    "far": "madison550.far.glb"
+  },
+  "metlife": {
+    "file": "metlife.glb",
+    "far": "metlife.far.glb"
+  },
+  "metlifetower": {
+    "file": "metlifetower.glb",
+    "far": "metlifetower.far.glb"
+  },
+  "metopera": {
+    "file": "metopera.glb",
+    "far": "metopera.far.glb"
+  },
+  "moma53": {
+    "file": "moma53.glb",
+    "far": "moma53.far.glb"
+  },
+  "msg": {
+    "file": "msg.glb",
+    "far": "msg.far.glb"
+  },
+  "nylife": {
+    "file": "nylife.glb",
+    "far": "nylife.far.glb"
+  },
+  "nytimes": {
+    "file": "nytimes.glb",
+    "far": "nytimes.far.glb"
+  },
+  "one57": {
+    "file": "one57.glb",
+    "far": "one57.far.glb"
+  },
+  "onetimessquare": {
+    "file": "onetimessquare.glb",
+    "far": "onetimessquare.far.glb"
+  },
+  "onevanderbilt": {
+    "file": "onevanderbilt.glb",
+    "far": "onevanderbilt.far.glb"
+  },
+  "park432": {
+    "file": "park432.glb",
+    "far": "park432.far.glb"
+  },
+  "plaza": {
+    "file": "plaza.glb",
+    "far": "plaza.far.glb"
+  },
+  "rockefeller30": {
+    "file": "rockefeller30.glb",
+    "far": "rockefeller30.far.glb"
+  },
+  "shed": {
+    "file": "shed.glb",
+    "far": "shed.far.glb"
+  },
+  "spiral": {
+    "file": "spiral.glb",
+    "far": "spiral.far.glb"
+  },
+  "steinway111": {
+    "file": "steinway111.glb",
+    "far": "steinway111.far.glb"
+  },
+  "stpatricks": {
+    "file": "stpatricks.glb",
+    "far": "stpatricks.far.glb"
+  },
+  "trump": {
+    "file": "trump.glb",
+    "far": "trump.far.glb"
+  },
+  "unsecretariat": {
+    "file": "unsecretariat.glb",
+    "far": "unsecretariat.far.glb"
+  },
+  "vessel": {
+    "file": "vessel.glb",
+    "far": "vessel.far.glb"
+  },
+  "via57": {
+    "file": "via57.glb",
+    "far": "via57.far.glb"
+  },
+  "waldorf": {
+    "file": "waldorf.glb",
+    "far": "waldorf.far.glb"
+  },
+  "worldwide": {
+    "file": "worldwide.glb",
+    "far": "worldwide.far.glb"
+  }
+}
