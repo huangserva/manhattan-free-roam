@@ -29,7 +29,7 @@ const TURNS = { metopera: 1 }; // its arches are on the model's long side, but f
 
 // The colour of the light on a building's crown at night, where it is not the usual warm white.
 const CROWN_LIGHT = {
-  empirestate: [1.25, 1.3, 1.45], // white tonight
+  empirestate: [1.7, 0.2, 0.16], // red for Christmas (and green above it: CROWN_TOP)
   chrysler: [1.5, 1.45, 1.3], // the crown's triangles of white light
   onevanderbilt: [0.7, 0.95, 1.5],
   bankofamerica: [1.1, 1.3, 1.5],
@@ -43,6 +43,8 @@ const CROWN_LIGHT = {
   one57: [0.8, 0.95, 1.35],
   rockefeller30: [1.35, 1.25, 1.1],
 };
+// A second colour for the very top, where the crown is lit in two.
+const CROWN_TOP = { empirestate: [0.2, 1.5, 0.35] };
 // Buildings whose texture shows plain dark window openings: those can be lit at night. (On the ornate
 // ones the dark parts are carving and shadow, and lighting them looks like glowing cracks.)
 const PLAIN_WINDOWS = new Set([
@@ -55,7 +57,7 @@ const FAR_MAX_HEIGHT_PX = 240;
 const FAR_HYSTERESIS = 0.1;
 
 // Returns Map id -> { geo, map, farGeo? } from public/models/landmarks/manifest.json.
-export async function loadLandmarkModels(base = '/models/landmarks/') {
+export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/landmarks/') {
   const models = new Map();
   let manifest;
   try {
@@ -136,6 +138,7 @@ export function fitMatrix(lm, box, turns = TURNS) {
 // so the city builder can leave out the pieces they replace.
 export function placeLandmarks(scene, city, models, turns = TURNS) {
   const placed = new Set();
+  placed.shapes = []; // each model's full geometry where it stands (collide.js: Tops)
   const lods = [];
   (city.landmarks || []).forEach((lm, i) => {
     const model = models.get(lm.id);
@@ -147,7 +150,7 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     const { farGeo } = model;
     // Floodlit at night, as these buildings are (the material needs to know how tall this one stands).
     const y0 = b.min.clone().applyMatrix4(fit).y, y1 = b.max.clone().applyMatrix4(fit).y;
-    const mesh = new THREE.Mesh(geo, landmarkMaterial(model.map, { ground: Math.min(y0, y1), height: Math.abs(y1 - y0), accent: CROWN_LIGHT[lm.id], seed: i * 0.37, windows: PLAIN_WINDOWS.has(lm.id) ? 0.6 : 0 }));
+    const mesh = new THREE.Mesh(geo, landmarkMaterial(model.map, { ground: Math.min(y0, y1), height: Math.abs(y1 - y0), accent: CROWN_LIGHT[lm.id], top: CROWN_TOP[lm.id], seed: i * 0.37, windows: PLAIN_WINDOWS.has(lm.id) ? 0.6 : 0 }));
     if (farGeo) {
       const corners = [];
       for (const x of [b.min.x, b.max.x])
@@ -164,6 +167,7 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     mesh.name = lm.id;
     scene.add(mesh);
     placed.add(i);
+    placed.shapes.push(geo);
   });
   if (lods.length) switchLandmarksBeforeRender(scene, lods);
   return placed;

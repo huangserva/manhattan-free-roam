@@ -28,6 +28,11 @@ const instances = /* glsl */ `
 
 const lighting = /* glsl */ `
   vec3 foliage(vec3 base, vec3 n, float shadow, vec3 wp) {
+    // snow lodges on the upper side of the crown, in clumps; what shows of the leaves is winter-dull
+    // (after a heavy fall the whole crown is white, with the dark of the twigs showing from below)
+    float lodged = uSnow * mix(0.5, 1.0, smoothstep(-0.35, 0.55, n.y)) * (0.72 + 0.28 * vnoise(wp.xz * 0.9 + wp.y * 0.7));
+    vec3 twigs = mix(base, vec3(0.2, 0.17, 0.15), 0.75 * uSnow);
+    base = mix(twigs, SNOW * snowNight(wp), lodged * 0.94);
     float incidence = dot(n, uSunDir);
     vec3 ambient = mix(uGndCol, uSkyCol, 0.5 + 0.5 * n.y);
     // Thin leaves transmit some sunlight at grazing and back-facing angles.

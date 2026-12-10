@@ -1,0 +1,149 @@
+[
+ {
+  "name": "ride",
+  "play": [
+   {
+    "name": "0-before",
+    "seconds": 1,
+    "run": "window.__game.player.active = true; window.__game.player.mode = 'fly'; window.__game.player.pos.set(348.8, 330.0, 176.3); window.__game.player.yaw = 0.5061; window.__game.player.pitch = -0.1; 'placed'"
+   },
+   {
+    "name": "1-mounted",
+    "seconds": 2.5,
+    "run": "String(window.__game.player.mount(window.__game.xmas.sleigh))"
+   },
+   {
+    "name": "2-turning-right",
+    "seconds": 1.5,
+    "run": "window.__game.player.keys.clear(); window.__game.player.keys.add('KeyD'); 'keys: KeyD'"
+   },
+   {
+    "name": "3-turning-left",
+    "seconds": 2.2,
+    "run": "window.__game.player.keys.clear();  'keys: none'",
+    "look": [
+     -700,
+     0
+    ]
+   },
+   {
+    "name": "4-fast",
+    "seconds": 4,
+    "run": "window.__game.player.yaw = 0.5061; window.__game.player.keys.clear(); window.__game.player.keys.add('KeyW'); window.__game.player.keys.add('ShiftLeft'); 'keys: KeyW ShiftLeft'"
+   },
+   {
+    "name": "5-dive",
+    "seconds": 5,
+    "run": "window.__game.player.keys.clear(); window.__game.player.keys.add('KeyS'); 'keys: KeyS'",
+    "look": [
+     0,
+     300
+    ]
+   },
+   {
+    "name": "5b-street",
+    "seconds": 4,
+    "run": "window.__game.player.pitch = -0.5; window.__game.player.yaw = 0.5061; window.__game.player.keys.clear(); window.__game.player.keys.add('KeyS'); 'keys: KeyS'"
+   },
+   {
+    "name": "6-wall",
+    "seconds": 3,
+    "run": "window.__game.player.pitch = 0; window.__game.player.yaw += 1.35; window.__game.player.keys.clear();  'keys: none'"
+   },
+   {
+    "name": "7-wall-later",
+    "seconds": 5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "8-after-wall",
+    "seconds": 0.1,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "9-let-go",
+    "seconds": 2,
+    "run": "window.__game.player.dismount(); 'let go'"
+   },
+   {
+    "name": "10-back-on-round",
+    "seconds": 25
+   },
+   {
+    "name": "11-on-foot",
+    "seconds": 9,
+    "run": "window.__game.player.toggleMode(); 'walking'"
+   },
+   {
+    "name": "12-from-street",
+    "seconds": 2.5,
+    "run": "String(window.__game.player.mount(window.__game.xmas.sleigh))"
+   },
+   {
+    "name": "13-walls-00",
+    "seconds": 0.5,
+    "run": "window.__game.player.yaw += 1.3; (() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-01",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-02",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-03",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-04",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-05",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-06",
+    "seconds": 0.5,
+    "run": "window.__game.player.yaw -= 2.2; window.__game.player.keys.add('ShiftLeft'); (() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-07",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-08",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-09",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-10",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "13-walls-11",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   },
+   {
+    "name": "14-after-walls",
+    "seconds": 0.1,
+    "run": "window.__game.player.keys.clear(); (() => { const p = window.__game.player, r = p.ride; if (!r) return 'not riding'; const n = r.sleigh.reach * 0.8; const a = p.colliders.hit(r.pos.x, r.pos.z, r.pos.y, r.pos.y + 2, 0.5), b = p.colliders.hit(r.pos.x + Math.sin(r.yaw) * n, r.pos.z - Math.cos(r.yaw) * n, r.pos.y, r.pos.y + 2, 0.5); return 'inside a building: sleigh ' + a + ', leader ' + b; })()"
+   }
+  ]
+ }
+]

@@ -91,7 +91,7 @@ export class Trees {
   }
 
   // Both atlas images are small enough to fetch together. No raw GLBs or geometry decoder at startup.
-  async loadModels(base = '/models/trees/') {
+  async loadModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/trees/') {
     const loader = new THREE.TextureLoader();
     const results = await Promise.allSettled(['tree-sprays.png', 'tree-impostors.png'].map((name) => loader.loadAsync(base + name)));
     if (results.some((r) => r.status !== 'fulfilled')) {

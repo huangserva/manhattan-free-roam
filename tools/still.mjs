@@ -17,7 +17,7 @@ import { parseArgs } from 'node:util';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { size: { type: 'string', default: '1600x900' }, settle: { type: 'string', default: '1.5' }, url: { type: 'string', default: 'http://localhost:5183' } },
+  options: { size: { type: 'string', default: '1600x900' }, settle: { type: 'string', default: '1.5' }, url: { type: 'string', default: 'http://localhost:5183' }, export: { type: 'string' } },
 });
 if (positionals.length !== 2) {
   console.error('Usage: node tools/still.mjs <views.json> <output folder> [--size 1600x900] [--settle 1.5]');
@@ -117,10 +117,80 @@ try {
       console.log(`${view.name}: ${r.median.toFixed(1)} ms a frame (95% under ${r.p95.toFixed(1)} ms; ${r.update.toFixed(1)} ms of it updating the world), ${(1000 / r.median).toFixed(0)} fps, ${r.calls} draw calls, ${Math.round(r.triangles / 1000)}k triangles`);
       continue;
     }
+    if (view.play) {
+      // the game played with the player's own camera: [{ name, seconds, run: JavaScript run in the page first
+      // (keys pressed and so on), look: [dx, dy] pixels the mouse moves over the stretch }, ...], a picture after each
+      await run(`window.__game.recorder.playStart(${JSON.stringify({ width, height, dark: view.night !== false })})`);
+      try {
+        for (const step of view.play) {
+          const said = step.run ? await run(step.run) : null;
+          if (typeof said === 'string') console.log(`  ${said}`);
+          const got = JSON.parse(await run(`JSON.stringify(window.__game.recorder.playStep(${step.seconds}, ${JSON.stringify({ look: step.look || null, picture: step.picture !== false })}))`));
+          if (!got.picture) continue; // (a stretch with "picture": false is only played)
+          const file = join(positionals[1], `${view.name}-${step.name}.png`);
+          await writeFile(file, Buffer.from(got.picture.split(',')[1], 'base64'));
+          console.log(`${file}: ${JSON.stringify(got.state)}`);
+        }
+      } finally {
+        await run(`window.__game.recorder.playEnd()`);
+      }
+      continue;
+    }
+    if (view.flight) {
+      // a flight of the sleigh past a designed camera: every frame's camera and what moved, for the offline
+      // renderer, and the game's own picture of a few frames along the way
+      if (!values.export) throw new Error('a flight needs --export <folder>');
+      await mkdir(values.export, { recursive: true });
+      const fixedFile = join(values.export, 'fixed.json');
+      if (!existsSync(fixedFile)) {
+        const fixed = JSON.parse(await run(`JSON.stringify(window.__game.xmas.exportScene({ fixed: true }).strings)`));
+        await writeFile(fixedFile, JSON.stringify({ strings: fixed }));
+      }
+      const start = JSON.parse(await run(`JSON.stringify(window.__game.recorder.flightStart(${JSON.stringify(view.flight)}, ${JSON.stringify({ width, height })}))`));
+      const cameras = [], xmasFrames = [], every = Math.max(1, Math.round((start.frames - 1) / ((view.flight.pictures || 4) - 1)));
+      try {
+        while (cameras.length < start.frames) {
+          // pictures at every `every`-th frame and at the last one; a dozen frames to a message at most
+          const next = Math.min(start.frames - 1, Math.ceil(cameras.length / every) * every);
+          const count = Math.min(12, next - cameras.length + 1);
+          const got = JSON.parse(await run(`JSON.stringify(window.__game.recorder.flightStep(${count}, ${cameras.length + count - 1 === next}))`));
+          for (const f of got.frames) {
+            cameras.push(f.cam);
+            xmasFrames.push(f.xmas);
+          }
+          if (got.picture) {
+            const file = join(positionals[1], `${view.name}-${String(cameras.length - 1).padStart(4, '0')}.png`);
+            await writeFile(file, Buffer.from(got.picture.split(',')[1], 'base64'));
+            console.log(file);
+          }
+          if (!got.frames.length) break;
+        }
+      } finally {
+        await run(`window.__game.recorder.flightEnd()`);
+      }
+      const file = join(values.export, `${view.name}.flight.json`);
+      await writeFile(file, JSON.stringify({ name: view.name, fps: start.fps, night: true, xmas: start.scene, cameras, xmasFrames }));
+      console.log(`${file}: ${cameras.length} frames`);
+      continue;
+    }
     const data = await run(`window.__game.recorder.still(${JSON.stringify(view)}, ${JSON.stringify({ width, height, settle: Number(values.settle) })})`);
     const file = join(positionals[1], `${view.name}.png`);
     await writeFile(file, Buffer.from(data.split(',')[1], 'base64'));
     console.log(file);
+    if (values.export) {
+      // the Christmas scene as it stood in that picture, and the camera, for tools/blender_xmas.py
+      await mkdir(values.export, { recursive: true });
+      const fixedFile = join(values.export, 'fixed.json');
+      const scene = JSON.parse(await run(`JSON.stringify({ camera: window.__game.recorder.lastPose, xmas: window.__game.xmas.exportScene({ fixed: ${!existsSync(fixedFile)} }) })`));
+      if (scene.xmas.strings) {
+        await writeFile(fixedFile, JSON.stringify({ strings: scene.xmas.strings }));
+        delete scene.xmas.strings;
+      }
+      await writeFile(join(values.export, `${view.name}.json`), JSON.stringify(scene));
+      // what stands on the pavements round the camera (src/street.js), beside it: <name>.street.json
+      const street = await run(`(() => { const g = window.__game, c = g.recorder.lastPose.pos; return g.street ? JSON.stringify(g.street.exportNear(c[0], c[2], ${view.street || 240})) : ''; })()`);
+      if (street) await writeFile(join(values.export, `${view.name}.street.json`), street);
+    }
   }
   if (problems.length) console.log(`the page reported ${problems.length} problem(s):\n` + [...new Set(problems)].slice(0, 12).join('\n'));
   socket.close();

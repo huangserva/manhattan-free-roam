@@ -1,7 +1,7 @@
 {
   "name": "manhattan-free-roam",
-  "version": "0.1.0",
-  "description": "An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap), with a Blender/Cycles pipeline that renders it as a 2K film.",
+  "version": "0.2.0",
+  "description": "An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap). Season 2: Christmas Eve, snow, dressed streets and a sleigh run through the landmarks.",
   "license": "MIT",
   "private": true,
   "type": "module",

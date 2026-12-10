@@ -1,0 +1,629 @@
+[
+ {
+  "name": "gifts",
+  "play": [
+   {
+    "name": "0-over-the-tree",
+    "seconds": 1,
+    "run": "window.__game.player.active = true; window.__game.player.mode = 'fly'; window.__game.player.pos.set(470.9, 150.0, -167.6); window.__game.player.yaw = 0.5; window.__game.player.pitch = -0.1; 'placed'"
+   },
+   {
+    "name": "1-round-begun",
+    "seconds": 2.5,
+    "run": "window.__game.player.mount(window.__game.xmas.sleigh); const n = window.__game.xmas.gifts.begin(window.__game.player.colliders, window.__game.player.ride.pos); n + ' chimneys on roofs at ' + window.__game.xmas.gifts.waiting().map((t) => t.top.toFixed(0)).join(', ') + ' m; furthest apart from the start ' + Math.max(...window.__game.xmas.gifts.waiting().map((t) => Math.hypot(t.x - window.__game.player.ride.pos.x, t.z - window.__game.player.ride.pos.z))).toFixed(0) + ' m'"
+   },
+   {
+    "name": "1b-from-above",
+    "seconds": 2.2,
+    "run": "window.__game.player.ride.pos.y = 520; window.__game.player.pitch = -0.7; 'looking down from 520 m'"
+   },
+   {
+    "name": "2-approach",
+    "seconds": 0.6,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 28;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 100 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 100, t.top + 6.5 + 28, t.z + Math.cos(a) * 100); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()"
+   },
+   {
+    "name": "3-present-flying",
+    "seconds": 0.5,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)"
+   },
+   {
+    "name": "3b-present-flying",
+    "seconds": 0.5
+   },
+   {
+    "name": "4-down-the-chimney",
+    "seconds": 0.75
+   },
+   {
+    "name": "5-after",
+    "seconds": 1.2,
+    "run": "(() => { const s = window.__game.xmas.gifts.status(); return JSON.stringify({ delivered: s.delivered, total: s.total, seconds: +s.seconds.toFixed(1), perfect: s.perfect, won: s.won && { stars: s.won.stars, seconds: +s.won.seconds.toFixed(1) }, missed: s.missed, left: +s.left.toFixed(0), round: s.round, panel: document.querySelector('#gifts').innerText.replace(/\\s+/g, ' '), toast: document.querySelector('#toast').textContent }); })()"
+   },
+   {
+    "name": "6-nothing-in-reach",
+    "seconds": 4,
+    "run": "window.__game.player.ride.pos.y += 500; const said = window.__game.xmas.gifts.drop(window.__game.player.ride); window.__game.player.ride.pos.y -= 500; said",
+    "picture": false
+   },
+   {
+    "name": "6b",
+    "seconds": 0.1,
+    "run": "(() => { const s = window.__game.xmas.gifts.status(); return JSON.stringify({ delivered: s.delivered, total: s.total, seconds: +s.seconds.toFixed(1), perfect: s.perfect, won: s.won && { stars: s.won.stars, seconds: +s.won.seconds.toFixed(1) }, missed: s.missed, left: +s.left.toFixed(0), round: s.round, panel: document.querySelector('#gifts').innerText.replace(/\\s+/g, ' '), toast: document.querySelector('#toast').textContent }); })()",
+    "picture": false
+   },
+   {
+    "name": "7-0a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 70 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 70, t.top + 6.5 + 22, t.z + Math.cos(a) * 70); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-0b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-1a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 30 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 30, t.top + 6.5 + 22, t.z + Math.cos(a) * 30); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-1b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-2a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 70 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 70, t.top + 6.5 + 22, t.z + Math.cos(a) * 70); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-2b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-3a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 30 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 30, t.top + 6.5 + 22, t.z + Math.cos(a) * 30); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-3b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-4a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 70 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 70, t.top + 6.5 + 22, t.z + Math.cos(a) * 70); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-4b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-5a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 30 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 30, t.top + 6.5 + 22, t.z + Math.cos(a) * 30); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-5b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-6a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 70 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 70, t.top + 6.5 + 22, t.z + Math.cos(a) * 70); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-6b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-7a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 30 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 30, t.top + 6.5 + 22, t.z + Math.cos(a) * 30); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-7b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-8a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 70 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 70, t.top + 6.5 + 22, t.z + Math.cos(a) * 70); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-8b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-9a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 30 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 30, t.top + 6.5 + 22, t.z + Math.cos(a) * 30); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-9b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)",
+    "picture": false
+   },
+   {
+    "name": "7-10a",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'no chimney waiting'; const t = n.target, y = t.top + 6.5 + 22;\n  let a = 0, least = 99; for (let i = 0; i < 12; i++) { const b = i * 0.5236; let hits = 0; for (let d = 10; d <= 70 + 40; d += 10) if (p.colliders.hit(t.x - Math.sin(b) * d, t.z + Math.cos(b) * d, y - 3, y + 6, 6)) hits++; if (hits < least) { least = hits; a = b; } }\n  r.pos.set(t.x - Math.sin(a) * 70, t.top + 6.5 + 22, t.z + Math.cos(a) * 70); r.yaw = p.yaw = r.camH = a; r.pitch = p.pitch = r.camP = 0; r.speed = r.pace = 46;\n  return 'before a chimney on a roof at ' + t.top.toFixed(0) + ' m'; })()",
+    "picture": false
+   },
+   {
+    "name": "7-10b",
+    "seconds": 2.4,
+    "run": "window.__game.xmas.gifts.drop(window.__game.player.ride)"
+   },
+   {
+    "name": "8-won",
+    "seconds": 2.5,
+    "run": "(() => { const s = window.__game.xmas.gifts.status(); return JSON.stringify({ delivered: s.delivered, total: s.total, seconds: +s.seconds.toFixed(1), perfect: s.perfect, won: s.won && { stars: s.won.stars, seconds: +s.won.seconds.toFixed(1) }, missed: s.missed, left: +s.left.toFixed(0), round: s.round, panel: document.querySelector('#gifts').innerText.replace(/\\s+/g, ' '), toast: document.querySelector('#toast').textContent }); })()"
+   },
+   {
+    "name": "9-next-round",
+    "seconds": 13,
+    "run": "(() => { const s = window.__game.xmas.gifts.status(); return JSON.stringify({ delivered: s.delivered, total: s.total, seconds: +s.seconds.toFixed(1), perfect: s.perfect, won: s.won && { stars: s.won.stars, seconds: +s.won.seconds.toFixed(1) }, missed: s.missed, left: +s.left.toFixed(0), round: s.round, panel: document.querySelector('#gifts').innerText.replace(/\\s+/g, ' '), toast: document.querySelector('#toast').textContent }); })()",
+    "picture": false
+   },
+   {
+    "name": "9b",
+    "seconds": 0.5,
+    "run": "(() => { const s = window.__game.xmas.gifts.status(); return JSON.stringify({ delivered: s.delivered, total: s.total, seconds: +s.seconds.toFixed(1), perfect: s.perfect, won: s.won && { stars: s.won.stars, seconds: +s.won.seconds.toFixed(1) }, missed: s.missed, left: +s.left.toFixed(0), round: s.round, panel: document.querySelector('#gifts').innerText.replace(/\\s+/g, ' '), toast: document.querySelector('#toast').textContent }); })()"
+   },
+   {
+    "name": "10-flown-00",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-01",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-02",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-03",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-04",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-05",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-06",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-07",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-08",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-09",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-10",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-11",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-12",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-13",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-14",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-15",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-16",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-17",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-18",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-19",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-20",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-21",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-22",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-23",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-24",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-25",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-26",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-27",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-28",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-29",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-30",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-31",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-32",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-33",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-34",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-35",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-36",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-37",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-38",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-39",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-40",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-41",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-42",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-43",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-44",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-45",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-46",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-47",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-48",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-49",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-50",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-51",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-52",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-53",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-54",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-55",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-56",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-57",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-58",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-59",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-60",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-61",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-62",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-63",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-64",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-65",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-66",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-67",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-68",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()",
+    "picture": false
+   },
+   {
+    "name": "10-flown-69",
+    "seconds": 0.5,
+    "run": "(() => { const p = window.__game.player, r = p.ride, n = window.__game.xmas.gifts.nearest(r.pos.x, r.pos.z); if (!n) return 'none'; const t = n.target;\n  p.yaw = Math.atan2(t.x - r.pos.x, -(t.z - r.pos.z)); const want = t.top + 40; p.pitch = Math.max(-0.5, Math.min(0.5, (want - r.pos.y) / 120));\n  const said = n.distance < 110 ? window.__game.xmas.gifts.drop(r) : ''; return n.distance.toFixed(0) + ' m to go, at ' + r.pos.y.toFixed(0) + ' m ' + (said || ''); })()"
+   },
+   {
+    "name": "11-end",
+    "seconds": 0.1,
+    "run": "(() => { const s = window.__game.xmas.gifts.status(); return JSON.stringify({ delivered: s.delivered, total: s.total, seconds: +s.seconds.toFixed(1), perfect: s.perfect, won: s.won && { stars: s.won.stars, seconds: +s.won.seconds.toFixed(1) }, missed: s.missed, left: +s.left.toFixed(0), round: s.round, panel: document.querySelector('#gifts').innerText.replace(/\\s+/g, ' '), toast: document.querySelector('#toast').textContent }); })()",
+    "picture": false
+   }
+  ]
+ }
+]

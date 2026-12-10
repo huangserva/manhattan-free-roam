@@ -309,6 +309,20 @@ export class Nav {
       ctx.strokeStyle = '#1a1f27';
       ctx.stroke();
     }
+    // marks (the chimneys still waiting for a present): small gold dots, held at the rim when far
+    for (const m of this.marks || []) {
+      const dx = (m.x - focus.x) * S * k, dz = (m.z - focus.z) * S * k;
+      let sx = dx * cos - dz * sin, sy = dx * sin + dz * cos;
+      const len = Math.hypot(sx, sy), max = rim - size * 0.03;
+      if (len > max) { sx *= max / len; sy *= max / len; }
+      ctx.beginPath();
+      ctx.arc(c + sx, c + sy, size * (len > max ? 0.016 : 0.024), 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd76a';
+      ctx.fill();
+      ctx.lineWidth = size * 0.008;
+      ctx.strokeStyle = '#7a1f1a';
+      ctx.stroke();
+    }
     ctx.font = `700 ${Math.round(size * 0.075)}px -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

@@ -164,8 +164,20 @@ export class GameAudio {
   #stepPhase = 0;
   #nextStep = 0;
   #nextDistant = 0;
+  #offline = false;
 
   constructor() {}
+
+  // The same sounds without a sound card, for a film made frame by frame (tools/xmas-capture.mjs --sound):
+  // context is an OfflineAudioContext; the caller stops it at each frame's time (context.suspend), makes
+  // the calls the game made in that frame (update, chime, ...), and lets it run on.
+  renderInto(context) {
+    this.#context = context;
+    this.#offline = true;
+    this.#graph = makeGraph(context);
+    this.#nextDistant = 8 + Math.random() * 10;
+    this.#rampMaster();
+  }
 
   unlock() {
     if (this.#failed || this.#resuming) return;
@@ -231,7 +243,7 @@ export class GameAudio {
 
   update(dt, state) {
     const context = this.#context;
-    if (!this.#graph || context.state !== 'running' || !state) return;
+    if (!this.#graph || (context.state !== 'running' && !this.#offline) || !state) return;
     const now = context.currentTime;
     const speed = clamp(state.speed, 0, 250);
     const altitude = clamp(state.altitude, 0, 2500);
@@ -357,7 +369,7 @@ export class GameAudio {
   }
 
   #canPlay() {
-    return this.#graph && !this.#muted && (this.#context.state === 'running' || this.#resuming);
+    return this.#graph && !this.#muted && (this.#context.state === 'running' || this.#resuming || this.#offline);
   }
 
   #voice(source, start, peak, attack, duration, filter, offset) {
@@ -429,6 +441,84 @@ export class GameAudio {
     const start = this.#context.currentTime + 0.012;
     this.#tone(start, 'triangle', 235, 1460, 0.19, 0.14, 0.048, 0.28, 2800);
     this.#noiseHit(start, 'bandpass', 480, 3650, 0.26, 0.078, 0.29);
+  }
+
+  // a present leaves the sleigh
+  toss() {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012;
+    this.#tone(start, 'sine', 540, 1040, 0.13, 0.06, 0.012, 0.2);
+    this.#noiseHit(start, 'bandpass', 900, 2800, 0.045, 0.02, 0.17);
+  }
+
+  // a present goes down a chimney: a small bell, two notes (three, brighter, for a perfect drop)
+  chime(perfect) {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012;
+    (perfect ? [1568, 2093, 2637] : [1568, 2093]).forEach((f, i) => {
+      const at = start + i * 0.09;
+      this.#tone(at, 'sine', f, f, 0.05, 0.13, 0.004, 1.1);
+      this.#tone(at, 'sine', f * 2.76, f * 2.76, 0.05, 0.035, 0.003, 0.45); // (the bell's own overtone)
+    });
+  }
+
+  // through a ring of light: a rising run of bells over a soft thump (longer when a sight is complete)
+  ring(complete) {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012;
+    (complete ? [1319, 1760, 2093, 2637, 3520] : [1319, 1760, 2637]).forEach((f, i) => {
+      const at = start + i * 0.055;
+      this.#tone(at, 'sine', f, f * 1.01, 0.05, 0.11, 0.004, complete ? 1.3 : 0.8);
+      this.#tone(at, 'sine', f * 2.76, f * 2.76, 0.05, 0.028, 0.003, 0.4);
+    });
+    this.#tone(start, 'sine', 150, 52, 0.3, 0.2, 0.006, 0.5);
+    this.#noiseHit(start + 0.05, 'bandpass', 2400, 6200, 0.5, 0.05, 0.6);
+  }
+
+  // every chimney of the round has its present
+  fanfare() {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012;
+    [1047, 1319, 1568, 2093, 1568, 2093, 2637, 3136].forEach((f, i) => {
+      const at = start + i * 0.13;
+      this.#tone(at, 'sine', f, f, 0.05, 0.12, 0.005, i === 7 ? 2.2 : 0.9);
+      this.#tone(at, 'triangle', f / 2, f / 2, 0.05, 0.04, 0.008, 0.5, 2400);
+    });
+  }
+
+  // a present wasted
+  miss() {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012;
+    this.#tone(start, 'triangle', 392, 233, 0.22, 0.09, 0.008, 0.32, 1800);
+  }
+
+  // one of the round's last ten seconds
+  tick(last) {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012, f = last ? 1319 : 988;
+    this.#tone(start, 'sine', f, f, 0.05, 0.07, 0.003, 0.12);
+  }
+
+  // the round's time is up
+  fail() {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012;
+    [784, 659, 523, 392].forEach((f, i) => {
+      const at = start + i * 0.2;
+      this.#tone(at, 'sine', f, f * 0.97, 0.3, 0.11, 0.006, i === 3 ? 1.6 : 0.5);
+      this.#tone(at, 'triangle', f / 2, f / 2, 0.05, 0.04, 0.008, 0.4, 1600);
+    });
+  }
+
+  // the sleigh's bells: one shake, quiet, a little different every time
+  jingle() {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.012;
+    for (const f of [3050, 4100, 5200]) {
+      const g = f * (0.97 + Math.random() * 0.06);
+      this.#tone(start + Math.random() * 0.03, 'sine', g, g, 0.05, 0.03, 0.003, 0.16);
+    }
   }
 
   burst(distance) {

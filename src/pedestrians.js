@@ -155,6 +155,30 @@ export class Pedestrians {
     this.setKinds(kinds);
   }
 
+  // Things standing in the way (the Christmas pieces): [x, z, radius, ...]. A walker's path bends round
+  // each: it starts giving way at 1.6 radii and never comes inside one.
+  setObstacles(list) {
+    this._obstacles = Array.isArray(list) ? list : [];
+  }
+
+  _clear(pose) {
+    const list = this._obstacles;
+    if (!list) return;
+    // (three times over: stepping clear of one may have stepped into its neighbour)
+    for (let i = 0; i < list.length * 3; i += 3) {
+      const r = list[i % list.length + 2], reach = r * 1.6;
+      const ox = list[i % list.length], oz = list[i % list.length + 1];
+      let dx = pose.x - ox, dz = pose.z - oz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= reach * reach) continue;
+      let d = Math.sqrt(d2);
+      if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
+      const out = (r + (reach - r) * (Math.sqrt(d2) / reach)) / d;
+      pose.x = ox + dx * out;
+      pose.z = oz + dz * out;
+    }
+  }
+
   setKinds(n) {
     this._kinds = Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1;
   }
@@ -264,6 +288,7 @@ export class Pedestrians {
     const lane = 0.15 + Math.random() * 0.15;
     const pose = this._pose;
     this._graph.pose(route, s, lane, pose);
+    this._clear(pose);
     const d2 = this._distance2(pose, focus);
     if (d2 < inner2 || d2 > radius2 || (edge.kind === 2 && this._carsNear(edge, cars))) return;
 
@@ -323,6 +348,7 @@ export class Pedestrians {
 
     const pose = this._pose;
     this._graph.pose(m.route, m.s, m.lane, pose);
+    this._clear(pose);
     const dx = (pose.x - person.x) * ease, dy = (pose.y - person.y) * ease, dz = (pose.z - person.z) * ease;
     person.x += dx;
     person.y += dy;

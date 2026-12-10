@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shaders.js';
 import { buildCity } from './city.js';
-import { Colliders } from './collide.js';
+import { Colliders, Tops } from './collide.js';
 import { Player } from './player.js';
 import { Cars, parkCars } from './cars.js';
 import { RoadGraph, Traffic } from './traffic.js';
@@ -22,6 +22,10 @@ import { Director } from './director.js';
 import { createDirectorUI } from './director-ui.js';
 import { createRecorder } from './recorder.js';
 import { createPost } from './post.js';
+import { createXmas, xmasStreetLights, TREE } from './xmas.js';
+import { clearGardens } from './xmas-circuit.js';
+import { createStreet } from './street.js';
+import { createCarry } from './carry.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -49,6 +53,8 @@ let world = null; // { stats, lights, trees }
 let player = null;
 let city = null;
 let nightTarget = 0;
+let bellTime = 0;
+let sleighSince = -100; // when the player last took the sleigh's reins (the hint shows for a few seconds)
 let directorUI = null; // the shot-design panel (B)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
 let nav = null; // minimap, search, route
@@ -213,7 +219,8 @@ document.addEventListener('pointerlockchange', () => {
 let dragging = false;
 canvas.addEventListener('mousedown', () => {
   dragging = true;
-  if (locked()) fireLight(); // with the mouse captured, a click fires too
+  // with the mouse captured, a click fires too (on the sleigh, it lets a present go)
+  if (locked()) player?.mode === 'sleigh' ? dropGift() : fireLight();
 });
 window.addEventListener('mouseup', () => (dragging = false));
 window.addEventListener('mousemove', (e) => {
@@ -222,8 +229,9 @@ window.addEventListener('mousemove', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   if (!player || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (recorder.busy) {
+  if (recorder.busy && !recorder.playing) {
     // nothing may disturb a recording; Esc ends it early and keeps what was recorded
+    // (a played-through capture, tools/xmas-capture.mjs, is the exception: its keys are the player's)
     if (e.code === 'Escape') recorder.cancel();
     e.preventDefault();
     return;
@@ -238,6 +246,15 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') audio.setMuted(!audio.muted);
   if (e.code === 'KeyC' && player.mode === 'walk') player.thirdPerson = !player.thirdPerson;
   if (e.code === 'KeyV') player.toggleMode();
+  // R: take the reins of the Christmas sleigh, or let it go back to its round
+  if (e.code === 'KeyR' && xmas && player.mode !== 'drive') {
+    if (player.mode === 'sleigh') player.dismount();
+    else if (player.mount(xmas.sleigh)) {
+      sleighSince = env.uTime.value;
+      if (!xmas.gifts.running) xmas.gifts.begin(player.colliders, player.ride.pos);
+    }
+  }
+  if (e.code === 'KeyX') dropGift();
   if (e.code === 'KeyE') {
     const was = player.mode;
     if (was === 'walk') enterCar();
@@ -249,6 +266,84 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => player?.keys.delete(e.code));
 window.addEventListener('blur', () => player?.keys.clear());
+
+// ---------------------------------------------------------------- presents (xmas.js: giftRun)
+const toastBox = $('toast');
+let toastUntil = 0; // (in the game's own time, so that a capture stepped frame by frame shows it as long)
+function toast(text, seconds = 2) {
+  toastBox.textContent = text;
+  toastBox.classList.add('show');
+  toastUntil = env.uTime.value + seconds;
+}
+const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function dropGift() {
+  if (!xmas || !player.active || player.mode !== 'sleigh') return;
+  if (xmas.gifts.drop(player.ride)) audio.toss();
+}
+// the fastest round so far, kept by the browser
+const BEST = 'xmas-gift-best';
+let giftBest = 0;
+try { giftBest = Number(localStorage.getItem(BEST)) || 0; } catch { /* (no storage: only this visit's best) */ }
+function giftEvent(e) {
+  if (e.type === 'begin') {
+    xmas.tour.begin();
+    toast(e.count ? `第 ${e.round} 轮 · ${clockText(xmas.gifts.status().limit)} 内把礼物送进 ${e.count} 个亮着光柱的烟囱（按 X 投礼物）· 穿过金色光环：加速，再省 ${xmas.tour.bonus} 秒` : '这附近没有合适的屋顶，换个地方再上雪橇', 7);
+  } else if (e.type === 'ring') {
+    // through a ring: seconds back, and the sight answers with fireworks
+    xmas.gifts.bonus(e.bonus);
+    audio.ring(e.complete);
+    toast(e.complete ? `${e.name} · 点亮！省 ${e.bonus} 秒` : `${e.name} · 省 ${e.bonus} 秒`, 1.8);
+  }
+  else if (e.type === 'delivered') {
+    audio.chime(e.perfect);
+    toast(e.perfect ? '完美投递！' : '送达！', 1.5);
+  } else if (e.type === 'missed') {
+    audio.miss();
+    toast(`没投中 · 少 ${e.cost} 秒`, 1.5);
+  } else if (e.type === 'tick') audio.tick(e.left <= 3);
+  else if (e.type === 'lost') {
+    xmas.tour.finish(e.x, e.z, false);
+    audio.fail();
+    toast(`时间到 · 送达 ${e.delivered} / ${e.total} · 马上再来一轮`, 8);
+  } else if (e.type === 'won') {
+    // the whole city lights up from the last chimney
+    audio.fanfare();
+    xmas.tour.finish(TREE.x, TREE.z, true);
+    nightTarget = 1;
+    lightShow.burst(e.x, e.z);
+    const record = !giftBest || e.seconds < giftBest;
+    if (record) {
+      giftBest = e.seconds;
+      try { localStorage.setItem(BEST, String(e.seconds)); } catch { /* (kept for this visit) */ }
+    }
+    toast(`全部送达！${'★'.repeat(e.stars)}${'☆'.repeat(3 - e.stars)} 用时 ${clockText(e.seconds)} · 完美投递 ${e.perfect} 次${record ? ' · 新纪录' : ''}`, 10);
+  }
+}
+const giftHud = { box: $('gifts'), count: $('g-count'), time: $('g-time'), near: $('g-near'), best: $('g-best') };
+const ARROWS = '↑↗→↘↓↙←↖';
+function updateGiftHud() {
+  const on = !!xmas && player.mode === 'sleigh' && xmas.gifts.running;
+  giftHud.box.hidden = !on;
+  if (!on) return;
+  const s = xmas.gifts.status(), ride = player.ride, near = xmas.gifts.nearest(ride.pos.x, ride.pos.z);
+  giftHud.count.textContent = `${s.delivered} / ${s.total}`;
+  // the time left (what the round took, once it is won)
+  giftHud.time.textContent = clockText(s.won ? s.won.seconds : Math.ceil(s.left));
+  giftHud.time.classList.toggle('low', !s.won && s.left <= 20);
+  giftHud.time.previousElementSibling.textContent = s.won ? '用时' : '剩余时间';
+  giftHud.best.parentElement.hidden = !giftBest;
+  if (giftBest) giftHud.best.textContent = clockText(giftBest);
+  if (near) {
+    // which way it is from where the camera looks, and whether a present let go now would find it
+    const turn = Math.atan2(near.target.x - ride.pos.x, -(near.target.z - ride.pos.z)) - ride.camH;
+    const reach = near.distance < xmas.gifts.reach;
+    giftHud.near.textContent = reach ? `可以投了 · ${near.distance.toFixed(0)} m` : `${ARROWS[((Math.round(turn / (Math.PI / 4)) % 8) + 8) % 8]} ${near.distance.toFixed(0)} m`;
+    giftHud.near.classList.toggle('go', reach);
+  } else {
+    giftHud.near.textContent = s.lost ? '再来一轮' : '下一轮马上开始';
+    giftHud.near.classList.remove('go');
+  }
+}
 
 // ---------------------------------------------------------------- HUD
 const prompt = $('prompt');
@@ -265,20 +360,24 @@ function nearestPlace(x, z) {
 function updateHud(fps) {
   const m = city.meta;
   const lat = m.lat0 - player.pos.z / m.mz, lon = m.lon0 + player.pos.x / m.mx;
-  hud.mode.textContent = player.mode === 'drive' ? '驾驶' : player.mode === 'fly' ? '飞行' : player.onGround ? '步行' : '下落中';
-  const tip = player.mode === 'walk' && player.active && carInReach() ? '按 E 上车' : player.mode === 'drive' && player.speed < 3 ? '按 E 下车' : '';
+  hud.mode.textContent = player.mode === 'drive' ? '驾驶' : player.mode === 'sleigh' ? '雪橇' : player.mode === 'fly' ? '飞行' : player.onGround ? '步行' : '下落中';
+  const tip = player.mode === 'walk' && player.active && carInReach() ? '按 E 上车' : player.mode === 'drive' && player.speed < 3 ? '按 E 下车' : player.mode === 'sleigh' && env.uTime.value - sleighSince < 9 ? '鼠标转向 · W/S 快慢 · Shift 冲刺 · 空格/Q 升降 · X 投礼物 · R 下雪橇' : '';
   prompt.textContent = tip;
   prompt.classList.toggle('show', !!tip);
   hud.pos.textContent = `${lat.toFixed(5)}°N  ${Math.abs(lon).toFixed(5)}°W`;
-  hud.alt.textContent = `${player.mode === 'drive' ? 0 : Math.max(0, player.pos.y - (player.mode === 'walk' ? 1.7 : 0)).toFixed(0)} m`;
+  hud.alt.textContent = `${player.mode === 'drive' ? 0 : Math.max(0, player.mode === 'sleigh' ? player.ride.pos.y : player.pos.y - (player.mode === 'walk' ? 1.7 : 0)).toFixed(0)} m`;
   hud.speed.textContent = `${(player.speed * 3.6).toFixed(0)} km/h`;
   const place = nearestPlace(player.pos.x, player.pos.z);
   hud.place.textContent = place ? place.n : '—';
+  updateGiftHud();
   hud.fps.textContent = `${fps.toFixed(0)} fps` + (post.scale < 0.995 ? ` · 画面 ${(post.scale * 100).toFixed(0)}%` : '');
 }
 
 // ---------------------------------------------------------------- loop
 const clock = new THREE.Clock();
+let xmas = null; // the Christmas edition (xmas.js)
+let street = null; // what stands on the pavements (street.js)
+let carry = null; // the sack of presents on the player's back (carry.js)
 let night = 0, hudTimer = 0, frames = 0, fpsTime = 0, fps = 60;
 const look = new THREE.Vector3(), filmed = new THREE.Vector3();
 // Day (0) or night (1): read it with no argument, or switch at once, without the usual dusk.
@@ -351,6 +450,7 @@ function frame() {
 // of many small steps within a frame (a recording's motion blur), so only what moves needs doing.
 function tick(dt, pose, fine = false) {
   env.uTime.value += dt;
+  if (xmas) xmas.update(dt);
 
   if (night !== nightTarget) {
     night += Math.sign(nightTarget - night) * dt / 1.6;
@@ -362,6 +462,22 @@ function tick(dt, pose, fine = false) {
 
   if (player) {
     player.update(dt);
+    if (toastUntil && env.uTime.value > toastUntil) {
+      toastUntil = 0;
+      toastBox.classList.remove('show');
+    }
+    if (xmas) {
+      const riding = player.mode === 'sleigh';
+      for (const e of xmas.gifts.update(dt, riding)) giftEvent(e);
+      for (const e of xmas.tour.update(dt, riding && xmas.gifts.running ? player.ride : null)) giftEvent(e);
+      // the team's bells, a beat with its gallop
+      if (riding) bellTime -= dt;
+      if (riding && !fine && bellTime <= 0) {
+        bellTime = 0.42 - Math.min(player.speed, 170) * 0.0012;
+        audio.jingle();
+      }
+      nav.marks = riding ? [...xmas.gifts.waiting(), ...xmas.tour.waiting()] : null;
+    }
     // while a shot plays the director owns the camera, and the city's life gathers around what it sees
     let eye = null;
     if (pose) {
@@ -397,7 +513,7 @@ function tick(dt, pose, fine = false) {
     }
     pedFocus.x = eye ? eye.x : v ? v.x : player.pos.x;
     pedFocus.z = eye ? eye.z : v ? v.z : player.pos.z;
-    pedFocus.y = eye ? eye.y : v ? v.y : player.mode === 'fly' ? player.pos.y : player.pos.y - 1.7;
+    pedFocus.y = eye ? eye.y : v ? v.y : player.flying ? player.pos.y : player.pos.y - 1.7;
     peds.update(dt, pedFocus, movers);
     // ...and traffic gives way to cars the player has used, the player on foot, and anyone on a crossing
     yieldTo.length = 0;
@@ -425,12 +541,14 @@ function tick(dt, pose, fine = false) {
     if (!fine) cars.updateParked(camera.position);
     cars.drawDynamic(loose.length ? traffic.cars.concat(loose) : traffic.cars, camera.position, env.uNight.value);
     if (!fine) {
-      nav.update(dt, v || player.pos, v ? player.camH + player.orbit : player.yaw, player.mode === 'fly' ? player.pos.y : 0, !!v, hudDest);
+      nav.update(dt, v || player.pos, v ? player.camH + player.orbit : player.yaw, player.flying ? player.pos.y : 0, !!v, hudDest);
       trees.update(camera.position);
+      if (street) street.update(camera.position);
     }
     lightShow.update(dt, camera.position);
     crowd.length = 0;
     if (player.visibleFigure) crowd.push(player.visibleFigure);
+    if (carry) carry.update(player.visibleFigure);
     for (const p of peds.people) crowd.push(p);
     people.draw(crowd, dt, camera.position);
     // sound follows what the player is doing
@@ -440,9 +558,9 @@ function tick(dt, pose, fine = false) {
     }
     if (!fine) {
       audio.update(dt, {
-        mode: player.mode,
+        mode: player.mode === 'sleigh' ? 'fly' : player.mode,
         speed: player.speed,
-        altitude: v ? v.y : player.mode === 'fly' ? player.pos.y : Math.max(0, player.pos.y - 1.7),
+        altitude: v ? v.y : player.flying ? player.pos.y : Math.max(0, player.pos.y - 1.7),
         onGround: player.onGround,
         throttle: v && player.active ? (player.key('KeyW') || player.key('ArrowUp') ? 1 : 0) - (player.key('KeyS') || player.key('ArrowDown') ? 1 : 0) : 0,
         boost: player.active && (player.key('ShiftLeft') || player.key('ShiftRight')),
@@ -450,10 +568,10 @@ function tick(dt, pose, fine = false) {
         slip: v ? Math.abs(v.vx * Math.cos(v.h) + v.vz * Math.sin(v.h)) : 0,
         night: env.uNight.value,
       });
-      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.mode === 'fly' ? player.pos.y : 0, env.uNight.value);
+      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value);
     }
 
-    frames++;
+    if (!fine) frames++; // (the in-between steps of a frame exposed over time are not frames)
     fpsTime += dt;
     hudTimer += dt;
     if (fpsTime >= 0.5) {
@@ -471,7 +589,7 @@ function tick(dt, pose, fine = false) {
 // ---------------------------------------------------------------- boot
 async function boot() {
   overlayText.textContent = '下载城市数据…';
-  const res = await fetch('/city.json');
+  const res = await fetch((import.meta.env?.BASE_URL ?? '/') + 'city.json'); // (relative to where the site is served from)
   if (!res.ok) throw new Error(`city.json: HTTP ${res.status}（先运行 npm run data 生成数据）`);
   city = await res.json();
   $('area').textContent = city.meta.name;
@@ -495,16 +613,23 @@ async function boot() {
       const hue = rnd(i, 3) * 6, c = [0, 4, 2].map((k) => 0.45 + 0.55 * Math.min(Math.max(Math.abs(((hue + k) % 6) - 3) - 1, 0), 1));
       lit.push(x, z, 20, c[0] * 0.3, c[1] * 0.3, c[2] * 0.3);
     }
+    lit.push(...xmasStreetLights());
     bakeStreetLight(renderer, city.meta.bounds, lit);
   }
   const bridges = addBridgeStructures(scene, city); // piers under raised roads, and the Queensboro truss
   overlayText.textContent = '种树…';
+  city.trees = clearGardens(city.trees); // (Christmas: the Channel Gardens stand open)
   trees = new Trees(scene, city.trees);
   const treeModels = await trees.loadModels();
   trees.build();
   overlayText.textContent = '计算碰撞…';
   await new Promise((r) => setTimeout(r));
   const colliders = new Colliders(city.buildings);
+  // (the landmark models as they really stand, for the sleigh: their spires and domes are not in the prisms)
+  const tops = new Tops(), topsBegan = performance.now();
+  for (const shape of landmarks.shapes) tops.add(shape);
+  tops.took = performance.now() - topsBegan;
+  colliders.tops = tops;
   overlayText.textContent = '布置屋顶…';
   await new Promise((r) => setTimeout(r));
   const roofs = addRoofDetails(scene, city.buildings, colliders, landmarks);
@@ -531,12 +656,20 @@ async function boot() {
   };
   nav.onClose = start;
 
+  overlayText.textContent = '挂彩灯、套驯鹿…';
+  xmas = await createXmas({ scene, city, trees, bridge: bridges.queensboro });
+  peds.setObstacles(xmas.obstacles()); // people on foot walk round the Christmas pieces
+  // (?street=0 leaves the pavements bare, as they were: for before-and-after pictures)
+  if (new URLSearchParams(location.search).get('street') !== '0') street = createStreet({ scene, city, colliders, lamps: world.lamps, obstacles: xmas.obstacles() });
+  carry = createCarry(scene);
+
   const p = new Player(camera, colliders, city.meta.spawn, city.meta.bounds);
   p.solids = solidsAround;
+  p.tops = tops;
   p.surfaces = new Surfaces(city.roads);
   p.update(0);
   const director = new Director(camera);
-  recorder = createRecorder({ renderer, scene, camera, tick, viewport, night: nightNow, lightShow, post });
+  recorder = createRecorder({ renderer, scene, camera, tick, viewport, night: nightNow, lightShow, post, xmas, player: () => player });
   // record a shot: silent, and with the player's own controls switched off while it runs
   const record = async (source, index, options) => {
     const muted = audio.muted, active = p.active;
@@ -564,7 +697,7 @@ async function boot() {
   overlay.classList.add('ready');
 
   // handy for debugging from the console
-  window.__game = { THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
+  window.__game = { tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
 }
 
 frame();

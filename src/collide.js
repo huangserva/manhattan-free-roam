@@ -85,3 +85,59 @@ export class Colliders {
     return best;
   }
 }
+
+// The landmark models as they really stand. The city's buildings above are prisms; a landmark's model
+// (a spire, a dome, setbacks) is not, so for each model this keeps how high its top is over every
+// FINE-metre square of the ground it covers. Whatever flies has to keep above that.
+const FINE = 2;
+
+export class Tops {
+  constructor() {
+    this.fields = [];
+  }
+
+  // geometry: a model in the world's own coordinates (as placed on the map)
+  add(geometry) {
+    const at = geometry.attributes.position, index = geometry.index;
+    geometry.computeBoundingBox();
+    const b = geometry.boundingBox, x0 = Math.floor(b.min.x / FINE) - 1, z0 = Math.floor(b.min.z / FINE) - 1;
+    const w = Math.floor(b.max.x / FINE) + 2 - x0, d = Math.floor(b.max.z / FINE) + 2 - z0, top = new Float32Array(w * d);
+    const stamp = (x, y, z) => {
+      const k = (Math.floor(z / FINE) - z0) * w + Math.floor(x / FINE) - x0;
+      if (y > top[k]) top[k] = y;
+    };
+    const count = index ? index.count : at.count;
+    for (let i = 0; i < count; i += 3) {
+      const a = index ? index.getX(i) : i, b1 = index ? index.getX(i + 1) : i + 1, c = index ? index.getX(i + 2) : i + 2;
+      const ax = at.getX(a), ay = at.getY(a), az = at.getZ(a), bx = at.getX(b1), by = at.getY(b1), bz = at.getZ(b1), cx = at.getX(c), cy = at.getY(c), cz = at.getZ(c);
+      // points over the whole triangle, close enough together that no square under it is passed over
+      const n = Math.min(400, Math.ceil(Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - ax, cz - az), Math.hypot(cx - bx, cz - bz)) / (FINE * 0.5)) || 1);
+      for (let u = 0; u <= n; u++)
+        for (let v = 0; v <= n - u; v++) {
+          const p = u / n, q = v / n, r = 1 - p - q;
+          stamp(ax * r + bx * p + cx * q, ay * r + by * p + cy * q, az * r + bz * p + cz * q);
+        }
+    }
+    this.fields.push({ x0: x0 * FINE, z0: z0 * FINE, x1: (x0 + w) * FINE, z1: (z0 + d) * FINE, gx: x0, gz: z0, w, top });
+  }
+
+  // how high the highest landmark model stands at (x, z); 0 where there is none
+  top(x, z) {
+    let best = 0;
+    for (const f of this.fields) {
+      if (x < f.x0 || x >= f.x1 || z < f.z0 || z >= f.z1) continue;
+      const y = f.top[(Math.floor(z / FINE) - f.gz) * f.w + Math.floor(x / FINE) - f.gx];
+      if (y > best) best = y;
+    }
+    return best;
+  }
+
+  // Is something of radius r whose underside is at height y at (x, z) in a landmark model?
+  hit(x, z, y, r) {
+    for (const f of this.fields) {
+      if (x + r < f.x0 || x - r >= f.x1 || z + r < f.z0 || z - r >= f.z1) continue;
+      return this.top(x, z) > y || this.top(x + r, z) > y || this.top(x - r, z) > y || this.top(x, z + r) > y || this.top(x, z - r) > y;
+    }
+    return false;
+  }
+}

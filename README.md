@@ -9,6 +9,23 @@
 
 *An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap data), plus the Blender/Cycles pipeline that rendered it as a 60-second 2K film. All code was written by AI coding assistants. The README is in Chinese; the code comments are in English.*
 
+## 第二季：平安夜
+
+**直接在浏览器里玩：<https://huangserva.github.io/manhattan-free-roam/>**（用电脑上的 Chrome；第一次打开要下载约 280 MB 的模型，请等进度走完）
+
+![第二季的第五大道：横跨大街的灯串和飘在半空的姜饼人气球](docs/s2-fifth-avenue.jpg)
+
+*上面这一张是离线渲染的：游戏里同一条街、同一批灯串和道具的数据，送到租用的显卡上用 Blender 渲染。游戏里看到的是实时画面。*
+
+第一季是一座能逛的城，但没有事情做，只有一个季节，街上是空的，东西也只适合远看。第二季把这四件事补上了：
+
+- **下雪了**：雪在空中飘，也落在屋顶、树上和路面上；洛克菲勒中心立起了圣诞树。
+- **街上亮了**：灯杆、红绿灯、街名牌、店面的雨棚都补上了，大街上空挂着一串串灯。
+- **有事做了**：走到圣诞树前按 `R` 驾上雪橇，三分钟内把礼物送进 12 个亮着光柱的烟囱（按 `X` 投）。路线穿过曼哈顿的地标：沿第五大道北上，贴着中央公园的雪地飞，沿皇后区大桥的桥顶过河，绕过克莱斯勒大厦和帝国大厦的塔冠，再钻进时代广场。一路上挂着 11 个金色光环，穿过去会放烟花、加速、还省 4 秒；穿过桥头第一个光环，整座桥的灯会从曼哈顿一头亮到另一头。全部送完，全城点灯。
+- **能走到跟前看了**：邮筒、木牌这类道具用 Meshy 7.5 的 Add Low-poly 生成：一万个面左右的低模，高模的表面细节烘进法线贴图，走到跟前字还是凸出来的。
+
+第一季的代码还在：标签 [`season-1`](https://github.com/huangserva/manhattan-free-roam/tree/season-1)。
+
 ## 里面有什么
 
 - **真实的城市**：20,077 栋楼、14,730 段道路、32,407 棵树，位置都来自 OpenStreetMap。
@@ -18,7 +35,7 @@
 - **镜头设计和录制**：在城市里摆机位，连成飞行路线，直接录成视频。
 - **电影画面**：把城市和镜头导进 Blender，用光线追踪渲染。
 
-它不是一个游戏：没有任务和玩法，近看细节也有限。离 GTA 有多远，文章里讲得很直白。
+它仍然不是一个完整的游戏：玩法只有第二季的送礼物这一个，近看的细节也只补了一部分。离 GTA 有多远，文章里讲得很直白。
 
 ## 快速开始
 
@@ -44,12 +61,14 @@ npm run dev
 | `F` | 搜索地点并导航 |
 | `T` | 白天 / 夜景 |
 | `G` | 灯光秀 |
+| `R` | 驾上圣诞雪橇 / 下雪橇（第二季） |
+| `X` | 雪橇上投礼物（第二季） |
 | `B` | 镜头设计面板 |
 | `H`、`M` | 隐藏界面、静音 |
 
 ## 模型
 
-仓库里带着成片用的全部模型，在 `public/models/` 下，共约 110 MB：45 座地标、11 种车、玩家和 6 种行人、5 种树。它们由 AI 3D 生成工具 [Tripo](https://www.tripo3d.ai/) 生成，再由 `tools/build-models.mjs` 减面、缩小贴图，处理成浏览器跑得动的小文件。授权见 [ASSETS.md](ASSETS.md)。
+仓库里带着成片用的全部模型，在 `public/models/` 下，共约 270 MB：45 座地标、11 种车、玩家和 6 种行人、5 种树（约 115 MB），以及第二季的 31 个圣诞模型（约 155 MB，由 Meshy 生成，`tools/xmas-models.mjs` 处理）。第一季的这些由 AI 3D 生成工具 [Tripo](https://www.tripo3d.ai/) 生成，再由 `tools/build-models.mjs` 减面、缩小贴图，处理成浏览器跑得动的小文件。授权见 [ASSETS.md](ASSETS.md)。
 
 模型是可选的。删掉某个模型，城市照样能跑：地标退回成按轮廓拉高的普通楼，车和人用程序画的简单形状代替。
 
@@ -145,11 +164,13 @@ node tools/assemble.mjs shots/film-cut.json --out renders/film/picture.mp4 --crf
 
 | 位置 | 内容 |
 | --- | --- |
-| `src/` | 浏览器里的城市：建楼、道路、车流、行人、树、日夜、灯光秀、镜头面板 |
+| `src/` | 浏览器里的城市：建楼、道路、车流、行人、树、日夜、灯光秀、镜头面板；第二季的雪和圣诞（`xmas.js`）、街道层（`street.js`）、地标巡游（`xmas-tour.js`） |
 | `public/city.json` | 生成好的城市数据 |
 | `tools/*.mjs` | 下载和生成城市数据、处理模型、录制、导出、合成 |
 | `tools/blender_*.py` | 在 Blender 里重建城市的材质和灯光，并渲染 |
 | `tools/render/` | 在显卡机器上排队渲染的脚本 |
+| `tools/capture/`、`tools/film/` | 第二季：让游戏自己飞一圈并逐帧录下来的脚本（`tools/xmas-capture.mjs`、`tools/xmas-film.mjs` 用） |
+| `.github/workflows/pages.yml` | 每次推送到 main，自动构建并发布到 GitHub Pages |
 | `shots/` | 成片的镜头和剪辑表 |
 | `docs/` | 制作过程文章和配图 |
 
@@ -157,7 +178,7 @@ node tools/assemble.mjs shots/film-cut.json --out renders/film/picture.mp4 --crf
 
 - **代码**：MIT，见 [LICENSE](LICENSE)。
 - **城市数据**：© OpenStreetMap contributors，ODbL 协议。
-- **3D 模型**：AI 生成，CC BY 4.0。
+- **3D 模型**：AI 生成，CC BY 4.0。第二季的圣诞模型由 Meshy 生成；每一类模型的来源见 ASSETS.md。
 - **其他素材**，以及没有放进仓库的东西（配乐、旁白）：见 [ASSETS.md](ASSETS.md)。
 
 本项目是爱好者作品，与 Rockstar Games、Take-Two Interactive 没有任何关系。
@@ -165,3 +186,5 @@ node tools/assemble.mjs shots/film-cut.json --out renders/film/picture.mp4 --crf
 ## 致谢
 
 OpenStreetMap 的贡献者们、Three.js、Blender、Tripo、CosyVoice、ffmpeg，以及写下全部代码的 Claude Code 和 Codex。
+
+第二季的圣诞模型由 [Meshy](https://www.meshy.ai/) 生成。

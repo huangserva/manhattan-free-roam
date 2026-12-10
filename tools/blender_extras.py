@@ -640,3 +640,164 @@ def add_clouds(scene, world, sun_bearing_deg, sun_elevation_deg, coverage=0.4, s
         shadow.visible_glossy = False
         shadow.data.materials.append(_shadow_material(images[0], sun, layer))
     print(f"[extras] clouds baked in {time.monotonic() - started:.2f}s", flush=True)
+
+
+# ------------------------------------------------------------------ a photographed sky (opt-in: --hdri)
+_LUMA = np.array((0.2126, 0.7152, 0.0722), dtype=np.float32)
+
+
+def _equirect_bearing(u):
+    """Compass bearing (degrees clockwise from north, +y) of an equirectangular column u in 0..1, as Cycles
+    maps it: u = (pi - atan2(y, x)) / 2 pi, so north is u = 0.25 and east u = 0.5."""
+    return ((u - 0.25) * 360.0) % 360.0
+
+
+def hdri_sky(scene, world, path, sun_bearing_deg, turn_deg=0.0, strength=1.0, sun_scale=1.0,
+             sun_angle_deg=0.9, sun_radius_deg=4.0):
+    """Make an equirectangular panorama the visible sky and the light of the scene.
+
+    The panorama is turned about the vertical so that its own sun lands on sun_bearing_deg (+ turn_deg),
+    so shadows fall the way they do under the painted sky. With sun_scale > 0 the sun is cut out of the
+    panorama for everything but camera rays and handed to a Sun lamp of the same colour and strength
+    (crisp shadows, little noise, and a clipped sun can be made up for); the camera still sees the sun
+    as photographed. Returns a dict: sun_bearing, sun_elevation (degrees, the panorama's own),
+    rotation (radians about z, for any later lookup of the same sky) and horizon (a 512 x 2 image of the
+    sky's colour just above the horizon, all round, for the distance haze)."""
+    import os
+    started = time.monotonic()
+    img = bpy.data.images.load(os.path.abspath(path), check_existing=True)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)  # row 0 is the bottom of the panorama (straight down)
+    lum = px[:, :, :3] @ _LUMA
+    elev = ((np.arange(h) + 0.5) / h - 0.5) * math.pi  # radians, per row
+    cell = (2 * math.pi / w) * (math.pi / h)  # solid angle of a pixel at the horizon
+
+    # the sun: the brightest 8 x 8 block of the upper half, then the centroid of the pixels near it
+    b = 8
+    top = lum[h // 2: h // 2 + (h // 2 // b) * b, : (w // b) * b]
+    blocks = top.reshape(top.shape[0] // b, b, top.shape[1] // b, b).mean(axis=(1, 3))
+    br, bc = np.unravel_index(int(blocks.argmax()), blocks.shape)
+    r0, c0 = h // 2 + br * b + b // 2, bc * b + b // 2
+    rows = np.arange(max(0, r0 - 2 * b), min(h, r0 + 2 * b + 1))
+    cols = (c0 + np.arange(-2 * b, 2 * b + 1)) % w
+    win = lum[np.ix_(rows, cols)]
+    hot = win >= 0.5 * win.max()
+    weight = win * hot
+    rs = float((weight.sum(axis=1) * rows).sum() / weight.sum())
+    cs = float((weight.sum(axis=0) * (c0 + np.arange(-2 * b, 2 * b + 1))).sum() / weight.sum())
+    sun_elev = ((rs + 0.5) / h - 0.5) * 180.0
+    sun_bear_pano = _equirect_bearing(((cs + 0.5) / w) % 1.0)
+    target = (sun_bearing_deg + turn_deg) % 360.0
+    rotation = math.radians(target - sun_bear_pano)  # a lookup vector turned by this (CCW) lands on the panorama's sun
+    se, sb = math.radians(sun_elev), math.radians(target)
+    sun_dir = np.array((math.sin(sb) * math.cos(se), math.cos(sb) * math.cos(se), math.sin(se)))
+    print(f"[extras] hdri {os.path.basename(path)}: {w}x{h}, sun at {sun_elev:.1f} deg elevation, "
+          f"bearing {sun_bear_pano:.1f} in the panorama -> turned by {math.degrees(rotation) % 360:.1f} deg to "
+          f"{target:.1f}; peak {float(win.max()):.0f}", flush=True)
+
+    # the pixels around the sun (up to 1.5 sun radii away), in the panorama's own frame
+    reach = math.radians(sun_radius_deg * 1.5)
+    r_lo = max(0, int((math.radians(sun_elev) - reach) / math.pi * h + h / 2) - 2)
+    r_hi = min(h, int((math.radians(sun_elev) + reach) / math.pi * h + h / 2) + 3)
+    half_cols = min(w // 2, int(reach / max(math.cos(math.radians(sun_elev) + reach), 0.05) / (2 * math.pi) * w) + 3)
+    rr = np.arange(r_lo, r_hi)
+    cc = (int(round(cs)) + np.arange(-half_cols, half_cols + 1)) % w
+    e = elev[rr][:, None]
+    bearing = np.radians(_equirect_bearing((cc + 0.5) / w))[None, :]  # in the panorama's own frame
+    sun_pano = np.array((math.sin(math.radians(sun_bear_pano)) * math.cos(se),
+                         math.cos(math.radians(sun_bear_pano)) * math.cos(se), math.sin(se)))
+    dirs = np.stack(np.broadcast_arrays(np.sin(bearing) * np.cos(e), np.cos(bearing) * np.cos(e), np.sin(e)), axis=-1)
+    angle = np.degrees(np.arccos(np.clip(dirs @ sun_pano, -1, 1)))
+    patch = px[np.ix_(rr, cc)][:, :, :3]
+    patch_lum = lum[np.ix_(rr, cc)]
+    ring = (angle >= sun_radius_deg) & (angle < sun_radius_deg * 1.5)
+    ring_rgb = np.median(patch[ring], axis=0) if ring.any() else np.zeros(3, np.float32)
+    ring_lum = float(ring_rgb @ _LUMA)
+    disc = (angle < sun_radius_deg) & (patch_lum > 6.0 * max(ring_lum, 1e-6))
+    solid = cell * np.cos(e) * np.ones_like(patch_lum)
+    sun_rgb = ((patch - ring_rgb) * (solid * disc)[:, :, None]).sum(axis=(0, 1))  # irradiance facing the sun
+    sun_rgb = np.maximum(sun_rgb, 0.0)
+    up = elev > 0
+    sky_flat = float((lum[up].sum(axis=1) * np.sin(elev[up]) * np.cos(elev[up])).sum() * cell)
+    sky_flat -= float(sun_rgb @ _LUMA) * math.sin(se)  # skylight on the ground, without the sun
+    # A sun hidden by cloud or clipped in the photo shows up weak against its sky: on a sunny day the sun
+    # facing it gives several times what the whole sky gives the ground. Then nothing is cut out and the
+    # lamp gets 4 times the sky's, in the colour of the brightest spot.
+    clipped = float(sun_rgb @ _LUMA) < 1.5 * sky_flat
+    if clipped:
+        core = patch[angle < 1.0].mean(axis=0) if (angle < 1.0).any() else np.ones(3)
+        core = core / max(float(core @ _LUMA), 1e-9)
+        sun_rgb = core * 4.0 * sky_flat
+        disc[:] = False
+    print(f"[extras] hdri light: sun {float(sun_rgb @ _LUMA):.2f} facing it ({int(disc.sum())} px cut out, "
+          f"colour {tuple(round(float(v), 3) for v in sun_rgb / max(float(sun_rgb.max()), 1e-9))}), "
+          f"sky {sky_flat:.2f} on the flat: sun facing / sky {float(sun_rgb @ _LUMA) / max(sky_flat, 1e-9):.2f}"
+          + ("  (the photo's sun is clipped or behind cloud: the lamp's strength is made up)" if clipped else ""), flush=True)
+
+    light_img = img
+    src = px
+    lamp = None
+    if sun_scale > 0 and disc.any():
+        src = px.copy()
+        sub = src[np.ix_(rr, cc)]
+        sub[disc, :3] = ring_rgb
+        src[np.ix_(rr, cc)] = sub
+        light_img = bpy.data.images.new(img.name + " (sun cut out)", w, h, alpha=False, float_buffer=True)
+        light_img.colorspace_settings.name = img.colorspace_settings.name
+        light_img.pixels.foreach_set(src.ravel())
+        light_img.update()
+
+    # the colour of the sky just above the horizon, all round, smoothed so no single cloud shows
+    band = (elev > math.radians(0.5)) & (elev < math.radians(4.0))
+    horizon = src[band][:, :, :3].mean(axis=0)  # (w, 3)
+    bins = 512
+    horizon = horizon[: (w // bins) * bins].reshape(bins, -1, 3).mean(axis=1)
+    k = np.exp(-0.5 * ((np.arange(bins) - bins // 2) * 360.0 / bins / 8.0) ** 2)
+    k /= k.sum()
+    k = np.fft.rfft(np.roll(k, -bins // 2))
+    horizon = np.stack([np.fft.irfft(np.fft.rfft(horizon[:, i]) * k, n=bins) for i in range(3)], axis=1)
+    horizon_img = bpy.data.images.new("hdri horizon", bins, 2, alpha=False, float_buffer=True)
+    horizon_img.colorspace_settings.name = img.colorspace_settings.name
+    rgba = np.concatenate([np.maximum(horizon, 0), np.ones((bins, 1))], axis=1).astype(np.float32)
+    horizon_img.pixels.foreach_set(np.concatenate([rgba, rgba]).ravel())
+    horizon_img.update()
+    del src, px, lum
+
+    # the world: the panorama turned into place; camera rays see it whole, every other ray without its sun
+    wn = world.node_tree
+    bg = next(n for n in wn.nodes if n.type == "BACKGROUND")
+    mapping = wn.nodes.new("ShaderNodeMapping")
+    mapping.vector_type = "VECTOR"
+    mapping.inputs["Rotation"].default_value = (0.0, 0.0, rotation)
+    wn.links.new(wn.nodes.new("ShaderNodeTexCoord").outputs["Generated"], mapping.inputs["Vector"])
+    seen = wn.nodes.new("ShaderNodeTexEnvironment")
+    seen.image = img
+    wn.links.new(mapping.outputs["Vector"], seen.inputs["Vector"])
+    colour = seen.outputs["Color"]
+    if light_img is not img:
+        lighting = wn.nodes.new("ShaderNodeTexEnvironment")
+        lighting.image = light_img
+        wn.links.new(mapping.outputs["Vector"], lighting.inputs["Vector"])
+        pick = wn.nodes.new("ShaderNodeMix")
+        pick.data_type = "RGBA"
+        wn.links.new(wn.nodes.new("ShaderNodeLightPath").outputs["Is Camera Ray"], pick.inputs[0])
+        wn.links.new(lighting.outputs["Color"], pick.inputs[6])
+        wn.links.new(seen.outputs["Color"], pick.inputs[7])
+        colour = pick.outputs[2]
+    if sun_scale > 0:
+        sun = bpy.data.lights.new("panorama sun", "SUN")
+        peak = float(sun_rgb.max())
+        sun.color = tuple(float(v) / peak for v in sun_rgb)
+        sun.energy = peak * strength * sun_scale
+        sun.angle = math.radians(sun_angle_deg)
+        lamp = bpy.data.objects.new("panorama sun", sun)
+        from mathutils import Vector
+        lamp.rotation_euler = Vector(tuple(sun_dir)).to_track_quat("Z", "Y").to_euler()
+        scene.collection.objects.link(lamp)
+    wn.links.new(colour, bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = strength
+    print(f"[extras] hdri sky ready in {time.monotonic() - started:.1f}s"
+          + (f"; sun lamp {lamp.data.energy:.2f} W/m2, {sun_angle_deg} deg wide" if lamp else "; no sun lamp"), flush=True)
+    return {"sun_bearing": target, "sun_elevation": sun_elev, "rotation": rotation, "horizon": horizon_img, "lamp": lamp}

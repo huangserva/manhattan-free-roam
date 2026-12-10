@@ -1,0 +1,6 @@
+[
+  {"name": "rock-plaza", "pos": [569, 35, -182], "yaw": 299, "pitch": 14, "fov": 60, "night": true},
+  {"name": "skyline", "pos": [1300, 480, -1250], "yaw": -137.6, "pitch": -22, "fov": 55, "night": true},
+  {"name": "canyon", "pos": [-74, 90, 302], "yaw": 28.8, "pitch": 4, "fov": 60, "night": true},
+  {"name": "street", "pos": [-225, 6, 190], "yaw": 5, "pitch": 6, "fov": 65, "night": true}
+]

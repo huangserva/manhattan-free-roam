@@ -565,5 +565,5 @@ export function addBridgeStructures(scene, city) {
     for (const tower of towers) addTower(boxes, tower);
   }
   const { members, triangles } = boxes.flush(scene);
-  return { piers, members, towers: towers.length, triangles };
+  return { piers, members, towers: towers.length, triangles, queensboro: bridge };
 }

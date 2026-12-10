@@ -159,7 +159,7 @@ function lightsGeometry() {
 export function bake(scene) {
   scene.updateMatrixWorld(true);
   const parts = [];
-  let map = null;
+  let map = null, bump = null;
   scene.traverse((o) => {
     if (!o.isMesh) return;
     let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
@@ -170,6 +170,7 @@ export function bake(scene) {
     parts.push(g);
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!map && m && m.map) map = m.map;
+    if (!bump && m && m.normalMap) bump = m.normalMap;
   });
   if (!parts.length) throw new Error('model has no meshes');
   if (map) {
@@ -177,7 +178,8 @@ export function bake(scene) {
     map.anisotropy = 4;
     map.needsUpdate = true;
   }
-  return { geo: parts.length === 1 ? parts[0] : mergeGeometries(parts), map };
+  // bump: the model's normal map, if it has one (a low-poly model with its fine detail baked into a texture)
+  return { geo: parts.length === 1 ? parts[0] : mergeGeometries(parts), map, bump };
 }
 
 // Put a baked model into the game's car frame: nose towards -z, wheels on y = 0, centred, and sized
@@ -247,7 +249,7 @@ export class Cars {
 
   // Load whichever real models exist (public/models/cars/manifest.json, written by tools/build-models.mjs).
   // They replace the close-up shape only; distant cars stay as the cheap stand-in. Returns the types loaded.
-  async loadModels(base = '/models/cars/') {
+  async loadModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/cars/') {
     let manifest;
     try {
       const res = await fetch(base + 'manifest.json');

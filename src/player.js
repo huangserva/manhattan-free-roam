@@ -1,4 +1,5 @@
-// First-person player with two modes: free flight, and walking with gravity.
+// First-person player with two modes: free flight, and walking with gravity. It can also get into a
+// car (drive) and take the reins of the Christmas sleigh (sleigh): both have a camera that follows behind.
 // this.pos is the eye position. Yaw 0 looks north (-z); positive yaw turns right (east).
 
 import * as THREE from 'three';
@@ -7,6 +8,8 @@ const EYE = 1.7;
 const FLY_SPEED = 55, FLY_BOOST = 250;
 const WALK_SPEED = 4.2, RUN_SPEED = 8.5; // a jog by default, a sprint with Shift
 const GRAVITY = 28, TERMINAL = 75, JUMP = 9;
+// the sleigh: slowest, its usual pace, fastest by itself, with Shift (m/s); and how low it may fly
+const SLEIGH = { slow: 18, pace: 46, fast: 110, boost: 170, floor: 4, ceiling: 1200 };
 const wrap = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 
 export class Player {
@@ -37,7 +40,139 @@ export class Player {
       return;
     }
     this.yaw += dx * 0.0022;
-    this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch - dy * 0.0022));
+    const most = this.mode === 'sleigh' ? 0.7 : 1.55; // (the sleigh climbs and dives, but not straight up)
+    this.pitch = Math.max(-most, Math.min(most, this.pitch - dy * 0.0022));
+  }
+
+  get flying() {
+    return this.mode === 'fly' || this.mode === 'sleigh';
+  }
+
+  // Take the reins of the sleigh (xmas.js: sleighRig). It comes to the player: it appears just ahead of
+  // the camera, heading the way the player was looking, so the view carries on from where it was.
+  mount(sleigh) {
+    if (this.mode === 'drive' || this.mode === 'sleigh') return false;
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    const eye = this.mode === 'walk' ? this.camera.position : this.pos;
+    const at = new THREE.Vector3(eye.x + sy * 24, Math.max(eye.y - 10.5, SLEIGH.floor + 2), eye.z - cy * 24);
+    const blocked = this._sleighBlocked(sleigh, this.yaw);
+    if (blocked(at.x, at.y, at.z)) at.set(eye.x, Math.max(eye.y, SLEIGH.floor + 2), eye.z);
+    for (let i = 0; i < 200 && blocked(at.x, at.y, at.z); i++) at.y += 4; // (between walls: up to where there is room)
+    this.ride = { sleigh, pos: at, yaw: this.yaw, pitch: 0, lean: 0, speed: SLEIGH.pace, pace: SLEIGH.pace, rise: 0, held: 0, tilt: 0, camH: this.yaw, camP: 0, pull: 1 };
+    this.mode = 'sleigh';
+    this.pitch = 0;
+    this.vel.set(0, 0, 0);
+    sleigh.take();
+    this._ride(0);
+    return true;
+  }
+
+  // Let go of the reins: the player is left flying where the camera was, the sleigh goes back to its circuit.
+  dismount() {
+    if (this.mode !== 'sleigh') return;
+    const r = this.ride;
+    this.mode = 'fly';
+    this.yaw = r.camH;
+    this.pitch = Math.max(-1.2, Math.min(0.6, r.camP - 0.1));
+    this.vel.set(Math.sin(r.yaw) * r.speed * 0.3, 0, -Math.cos(r.yaw) * r.speed * 0.3);
+    this.ride = null;
+    // (it finds its way back over the roofs, not through them)
+    r.sleigh.release((x, y, z) => y < SLEIGH.floor || this._sleighSolid(x, z, y, 5));
+  }
+
+  // Is a part of the sleigh or its team, r metres across at (x, y, z), in a building or a landmark's model?
+  _sleighSolid(x, z, y, r) {
+    return this.colliders.hit(x, z, y - 1, y + 3.5, r) || (!!this.tops && this.tops.hit(x, z, y - 1, r));
+  }
+
+  // The sleigh and its team as two points to keep out of walls: the sleigh itself and the leading deer.
+  _sleighBlocked(sleigh, yaw) {
+    const nose = sleigh.reach * 0.8;
+    return (x, y, z) => {
+      if (y < SLEIGH.floor) return true;
+      const h = this.ride ? this.ride.yaw : yaw;
+      return this._sleighSolid(x, z, y, 2.6) || this._sleighSolid(x + Math.sin(h) * nose, z - Math.cos(h) * nose, y, 2.2);
+    };
+  }
+
+  // Flying the sleigh. The mouse (and A/D) say where to head, and the team swings round to it with a
+  // little weight and leans into the turn; W/S set the pace, Shift gives a burst, Space and Q lift and
+  // sink it. A wall turns it aside and lifts it over, so a street too narrow never stops it dead.
+  _ride(dt) {
+    const r = this.ride, { f, r: turn, u, boost } = this._axes();
+    this.yaw += turn * 0.95 * dt;
+    r.pace = Math.max(SLEIGH.slow, Math.min(SLEIGH.fast, r.pace + f * 34 * dt));
+    r.speed += ((boost ? SLEIGH.boost : r.pace) - r.speed) * (1 - Math.exp(-dt * 1.6));
+    let swing = wrap(this.yaw - r.yaw) * (1 - Math.exp(-dt * 2.6));
+    // the team cannot swing its head into a wall: it keeps its heading until there is room to turn
+    const nose = r.sleigh.reach * 0.8;
+    const noseHits = (h) => this._sleighSolid(r.pos.x + Math.sin(h) * nose, r.pos.z - Math.cos(h) * nose, r.pos.y, 2.2);
+    if (swing && noseHits(r.yaw + swing) && !noseHits(r.yaw)) {
+      swing = 0;
+      this.yaw = r.yaw + Math.max(-0.4, Math.min(0.4, wrap(this.yaw - r.yaw)));
+    }
+    r.yaw += swing;
+    r.pitch += (this.pitch - r.pitch) * (1 - Math.exp(-dt * 2.6));
+    r.rise += (u * 22 - r.rise) * (1 - Math.exp(-dt * 3));
+    const rate = dt > 0 ? swing / dt : 0;
+    r.lean += (Math.max(-0.6, Math.min(0.6, -rate * 0.62)) - r.lean) * (1 - Math.exp(-dt * 4));
+
+    const cp = Math.cos(r.pitch), fx = Math.sin(r.yaw) * cp, fy = Math.sin(r.pitch), fz = -Math.cos(r.yaw) * cp;
+    const from = r.pos.clone(), dx = fx * r.speed * dt, dy = (fy * r.speed + r.rise) * dt, dz = fz * r.speed * dt;
+    const blocked = this._sleighBlocked(r.sleigh);
+    this._sweep(dx, dy, dz, blocked, r.pos);
+    const b = this.bounds, m = 1800;
+    r.pos.x = Math.max(b.x0 - m, Math.min(b.x1 + m, r.pos.x));
+    r.pos.z = Math.max(b.z0 - m, Math.min(b.z1 + m, r.pos.z));
+    r.pos.y = Math.min(r.pos.y, SLEIGH.ceiling);
+    // held up by a wall: turn along it (the way it is sliding, or the freer side), slow down, and climb
+    const want = Math.hypot(dx, dz), got = Math.hypot(r.pos.x - from.x, r.pos.z - from.z);
+    const stopped = dt > 0 && want > 1e-4 && got < want * 0.85;
+    r.held = stopped ? Math.min(r.held + dt * (1 - got / want), 2.5) : Math.max(r.held - dt * 3, 0);
+    if (stopped) {
+      let aside;
+      if (got > want * 0.08) aside = wrap(Math.atan2(r.pos.x - from.x, -(r.pos.z - from.z)) - this.yaw);
+      else {
+        const open = (a) => !blocked(r.pos.x + Math.sin(r.yaw + a) * 14, r.pos.y, r.pos.z - Math.cos(r.yaw + a) * 14);
+        aside = open(0.9) ? 0.9 : open(-0.9) ? -0.9 : 0;
+      }
+      this.yaw += aside * Math.min(1, dt * 5);
+      r.speed += (SLEIGH.slow - r.speed) * (1 - Math.exp(-dt * 2.5 * (1 - got / want)));
+      r.pace = Math.min(r.pace, Math.max(r.speed, SLEIGH.pace));
+      // (the longer the wall goes on, the faster it goes up it)
+      const climb = (24 + r.held * 34) * dt * (1 - got / want);
+      if (!blocked(r.pos.x, r.pos.y + climb, r.pos.z)) r.pos.y += climb;
+      if (this.pitch < 0) this.pitch *= Math.exp(-dt * 4);
+    }
+    this.speed = dt > 0 ? from.distanceTo(r.pos) / dt : r.speed;
+    // climbing a wall the team points up it
+    r.tilt += (Math.min(r.held * 1.6, 1) * 0.75 - r.tilt) * (1 - Math.exp(-dt * 5));
+    const up = r.pitch + r.tilt, heading = new THREE.Vector3(Math.sin(r.yaw) * Math.cos(up), Math.sin(up), -Math.cos(r.yaw) * Math.cos(up));
+    r.sleigh.fly(dt, r.pos, heading, r.lean);
+
+    // the camera follows behind and above, swinging round a beat after the sleigh does
+    r.camH += wrap(r.yaw - r.camH) * (1 - Math.exp(-dt * 3.2));
+    r.camP += (r.pitch - r.camP) * (1 - Math.exp(-dt * 2.2));
+    const fast = Math.min(Math.max(this.speed - SLEIGH.pace, 0) / (SLEIGH.boost - SLEIGH.pace), 1);
+    const back = 24 + fast * 9, above = 10.5 + fast * 1.5; // (high enough to see the team over the sleigh)
+    const cq = Math.cos(r.camP * 0.8), hx = Math.sin(r.camH), hz = -Math.cos(r.camH), hy = Math.sin(r.camP * 0.8);
+    const tx = r.pos.x, ty = r.pos.y + 2.5, tz = r.pos.z;
+    const ix = tx - hx * cq * back, iy = Math.max(ty - hy * back + above - 2.5, 1.6), iz = tz - hz * cq * back;
+    // closer in if a building comes between the camera and the sleigh (and out again more gently)
+    let t = 1;
+    for (let i = 1; i <= 14; i++) {
+      const k = i / 14, py = ty + (iy - ty) * k;
+      if (this.colliders.hitPoint(tx + (ix - tx) * k, tz + (iz - tz) * k, py - 0.4, py + 0.4)) {
+        t = Math.max((i - 1) / 14, 0.22);
+        break;
+      }
+    }
+    r.pull = t < r.pull ? t : r.pull + (t - r.pull) * (1 - Math.exp(-dt * 3));
+    this.pos.set(tx + (ix - tx) * r.pull, ty + (iy - ty) * r.pull, tz + (iz - tz) * r.pull);
+    this.camera.position.copy(this.pos);
+    const lead = r.sleigh.reach * 0.9;
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(tx + fx * lead, ty + fy * lead - 0.5, tz + fz * lead);
   }
 
   // Get into a car (walk -> drive).
@@ -109,7 +244,7 @@ export class Player {
   }
 
   toggleMode() {
-    if (this.mode === 'drive') return;
+    if (this.mode === 'drive' || this.mode === 'sleigh') return;
     this.mode = this.mode === 'fly' ? 'walk' : 'fly';
     if (this.mode === 'walk') {
       this.vel.set(0, Math.min(this.vel.y, 0), 0);
@@ -126,6 +261,10 @@ export class Player {
   update(dt) {
     if (this.mode === 'drive') {
       this._drive(dt);
+      return;
+    }
+    if (this.mode === 'sleigh') {
+      this._ride(dt);
       return;
     }
     const before = this.pos.clone();
@@ -235,12 +374,11 @@ export class Player {
   }
 
   // Move in small steps, sliding along whichever axis is still free.
-  _sweep(dx, dy, dz, blocked) {
+  _sweep(dx, dy, dz, blocked, p = this.pos) {
     const dist = Math.hypot(dx, dy, dz);
     if (dist < 1e-6) return;
     const steps = Math.min(Math.ceil(dist / 1.5), 60);
     const sx = dx / steps, sy = dy / steps, sz = dz / steps;
-    const p = this.pos;
     for (let i = 0; i < steps; i++) {
       // If we are somehow already inside something (e.g. the collision shape changed with the mode),
       // let the move through so the player can never get stuck.

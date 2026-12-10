@@ -70,9 +70,27 @@ ap.add_argument("--landmark-maps", type=int, default=1, help="a landmark drawn f
 ap.add_argument("--night-sky", type=float, default=2.6, help="night: strength of the glow the sky gives back, which fills every unlit road and wall (0.6: the dark streets of the first probes)")
 ap.add_argument("--lamp-glow", type=float, default=520.0, help="night: brightness of a street lamp, and with it of its pool on the pavement and its halo (300: the first probes)")
 ap.add_argument("--look", default="AgX - Medium High Contrast", help="the view transform's look, e.g. 'AgX - Base Contrast' for softer shadows")
+ap.add_argument("--meter-frames", default=None, help="a shot: meter the exposure over these frames (first:end:step, like --frames) rather than the ones rendered, e.g. to render a single frame exposed as in the whole shot")
+ap.add_argument("--hdri", default=None, help="day: a photographed sky (equirectangular .hdr/.exr) as the sky and the light, instead of the Nishita sky and the painted clouds; its sun is turned onto --sun-bearing (its elevation is the photo's own)")
+ap.add_argument("--hdri-rotation", type=float, default=0.0, help="with --hdri: degrees to turn the panorama clockwise beyond putting its sun on --sun-bearing (the sun lamp turns with it)")
+ap.add_argument("--hdri-strength", type=float, default=1.0, help="with --hdri: brightness of the panorama (and its sun)")
+ap.add_argument("--hdri-sun", type=float, default=1.0, help="with --hdri: the sun is cut out of the panorama's light and given to a Sun lamp of the same strength times this (crisp shadows; >1 makes up for a clipped sun); 0 keeps the photographed sun and adds no lamp")
+ap.add_argument("--xmas", default=None, help="the Christmas layer: a scene written by tools/still.mjs --export (models, lamps, sparks, the camera); fixed.json beside it holds the strings of lights")
+ap.add_argument("--no-street", action="store_true", help="with --xmas: leave out what stands on the pavements (<view>.street.json beside the scene)")
+ap.add_argument("--xmas-light", type=float, default=1.0, help="with --xmas: brightness of the lamps on the tree and the sleigh")
+ap.add_argument("--snowfall", type=float, default=1.0, help="with --xmas: how thickly snow is falling (0: none)")
+ap.add_argument("--xmas-sparks", type=float, default=1.0, help="the Christmas layer: brightness of the sleigh's trail of dust")
+ap.add_argument("--xmas-spark-gold", type=float, default=0.0, help="the Christmas layer: 0 the dust's pale warm colours .. 1 deep gold (for a trail seen end-on, which burns out to white)")
 args = ap.parse_args(argv)
+XMAS = json.load(open(args.xmas)) if args.xmas else None
+if XMAS and not args.camera and not args.shot:
+    args.camera = json.dumps(XMAS["camera"])
+    if XMAS["camera"].get("night") and args.night == 0:
+        args.night = 1.0
 
 SHOT = json.load(open(args.shot)) if args.shot else None
+if SHOT and SHOT.get("xmas") and not XMAS:  # a flight of the Christmas sleigh brings its own Christmas layer
+    XMAS = {"xmas": SHOT["xmas"]}
 if SHOT and SHOT.get("night") and args.night == 0:
     args.night = 1.0
 
@@ -624,6 +642,10 @@ log("landmarks drawn from their originals:", ", ".join(originals) or "none")
 # ------------------------------------------------------------------ trees
 def scatter_trees():
     inst = np.array(data["trees"]["instances"], dtype=np.float64).reshape(-1, 5)
+    if XMAS:  # at Christmas the Channel Gardens stand open for the heralds (as src/xmas-circuit.js clears them)
+        ge = (inst[:, 0] - 465.0) * 0.8746 + (inst[:, 1] + 239.5) * 0.4848
+        gn = (inst[:, 0] - 465.0) * 0.4848 - (inst[:, 1] + 239.5) * 0.8746
+        inst = inst[~((ge > 25) & (ge < 94) & (np.abs(gn) < 9.5))]
     sources = bpy.data.collections.new("tree sources")  # not linked to the scene: only instanced
     group = bpy.data.node_groups.new("scatter", "GeometryNodeTree")
     group.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
@@ -1141,6 +1163,10 @@ if args.night > 0.3 and data.get("lamps"):
     lamp_lib = bpy.data.collections.new("lamp")
     lamp_lib.objects.link(bpy.data.objects.new("lamp", lamp_mesh))
     lp = np.array(data["lamps"], dtype=np.float64).reshape(-1, 3)
+    if XMAS:  # the Channel Gardens' own lamps are out at Christmas: the heralds and the tree light the walk
+        ge = (lp[:, 0] - 465.0) * 0.8746 + (lp[:, 2] + 239.5) * 0.4848
+        gn = (lp[:, 0] - 465.0) * 0.4848 - (lp[:, 2] + 239.5) * 0.8746
+        lp = lp[~((ge > 25) & (ge < 84) & (np.abs(gn) < 9.5))]
     zeros = np.zeros(len(lp))
     holder = point_cloud("street lamps", np.stack([lp[:, 0], -lp[:, 2], lp[:, 1]], axis=1), floats={"turn": zeros, "pitch": zeros, "size": zeros + 1}, ints={"kind": zeros})
     attach_scatter(holder, pick_scatter_group("lamp scatter"), lamp_lib)
@@ -1159,7 +1185,15 @@ wn.nodes.clear()
 bg = wn.nodes.new("ShaderNodeBackground")
 wout = wn.nodes.new("ShaderNodeOutputWorld")
 wn.links.new(bg.outputs["Background"], wout.inputs["Surface"])
-if day > 0.5:
+HDRI = None
+if day > 0.5 and args.hdri:
+    # a photographed sky instead (tools/blender_extras.py): the panorama is both the sky seen and the light,
+    # turned so that its sun stands on the usual bearing; its sun goes to a Sun lamp for crisp shadows
+    import blender_extras as _extras
+    HDRI = _extras.hdri_sky(scene, world, args.hdri, args.sun_bearing, turn_deg=args.hdri_rotation,
+                            strength=args.hdri_strength, sun_scale=args.hdri_sun)
+    log("hdri sky: sun %.1f deg up (the painted sky's: %.1f), bearing %.1f" % (HDRI["sun_elevation"], args.sun_elevation, HDRI["sun_bearing"]))
+elif day > 0.5:
     sky = wn.nodes.new("ShaderNodeTexSky")
     sky.sky_type = "NISHITA"
     sky.sun_disc = True
@@ -1216,7 +1250,7 @@ except ImportError:
 if blender_extras and not args.no_extras:
     if "outer" not in city:  # (an export from before the game had its own outer city)
         blender_extras.add_surroundings(scene, data)
-    if day > 0.5:
+    if day > 0.5 and not HDRI:  # (a photographed sky brings its own clouds)
         blender_extras.add_clouds(scene, world, sun_bearing_deg=args.sun_bearing, sun_elevation_deg=args.sun_elevation)
     log("extras added")
 
@@ -1231,9 +1265,40 @@ scene.collection.objects.link(cam)
 scene.camera = cam
 # the game sets camera.rotation = (pitch, -yaw, 0) in 'YXZ' order; a Blender camera looks down its own
 # -z with +y up just like a three.js one, so only the world axes need converting
-yaw, pitch = math.radians(pose["yaw"]), math.radians(pose["pitch"])
-game_cam = Matrix.Translation(pose["pos"]) @ Matrix.Rotation(-yaw, 4, "Y") @ Matrix.Rotation(pitch, 4, "X")
+if "quat" in pose:  # (as the game's recorder writes it: three.js order)
+    x, y, z, w = pose["quat"]
+    game_cam = Matrix.Translation(pose["pos"]) @ Quaternion((w, x, y, z)).to_matrix().to_4x4()
+else:
+    yaw, pitch = math.radians(pose["yaw"]), math.radians(pose["pitch"])
+    game_cam = Matrix.Translation(pose["pos"]) @ Matrix.Rotation(-yaw, 4, "Y") @ Matrix.Rotation(pitch, 4, "X")
 cam.matrix_world = GAME_TO_BLENDER @ game_cam
+
+# ------------------------------------------------------------------ Christmas (tools/blender_xmas.py)
+XMAS_STATE, PEOPLE_KEPT = None, None
+if XMAS:
+    import blender_xmas
+    fixed = os.path.join(os.path.dirname(os.path.abspath(args.xmas or args.shot)), "fixed.json")
+    xmas_eye, xmas_fov, xmas_eyes = tuple(cam.matrix_world.translation), pose.get("fov", 70), None
+    if SHOT and not args.camera:  # the layer is built for the shot's first frame, and moved on frame by frame (pose_frame)
+        game_eye = lambda f: (f["cam"]["pos"][0], -f["cam"]["pos"][2], f["cam"]["pos"][1])
+        xmas_eye, xmas_fov = game_eye(SHOT["frame"][0]), SHOT["frame"][0]["cam"]["fov"]
+        xmas_eyes = [game_eye(f) for f in SHOT["frame"][::12]] + [game_eye(SHOT["frame"][-1])]
+    XMAS_STATE = blender_xmas.build(globals(), XMAS["xmas"], json.load(open(fixed)) if os.path.exists(fixed) else None,
+                                    os.path.join(args.root, "models", "xmas"), xmas_eye, xmas_fov,
+                                    args.height, args.night, light=args.xmas_light, falling=args.snowfall, eyes=xmas_eyes,
+                                    spark_gain=args.xmas_sparks, spark_gold=args.xmas_spark_gold)
+    street_file = os.path.splitext(os.path.abspath(args.xmas))[0] + ".street.json" if args.xmas else None
+    if street_file and os.path.exists(street_file) and not args.no_street:
+        blender_xmas.street_layer(globals(), street_file, args.night, globals().get("XMAS_SNOW"))
+    if SHOT and PEOPLE and len({len(f["people"]) for f in SHOT["frame"]}) == 1:
+        # nobody walks through a nutcracker: whoever would, at any moment of the shot, is left out of all of it
+        zones = blender_xmas.keep_out(XMAS_STATE)
+        PEOPLE_KEPT = np.ones(len(SHOT["frame"][0]["people"]) // 9, dtype=bool)
+        for f in SHOT["frame"][::3]:
+            p = np.array(f["people"], dtype=np.float64).reshape(-1, 9)
+            for x, y, r in zones:
+                PEOPLE_KEPT &= np.hypot(p[:, 0] - x, -p[:, 2] - y) > r + 0.4
+        log("xmas: %d of %d people kept clear of %d pieces" % (PEOPLE_KEPT.sum(), len(PEOPLE_KEPT), len(zones)))
 
 FRAMES = []
 if SHOT:
@@ -1269,6 +1334,8 @@ if SHOT:
         for i in (0, len(SHOT["frame"])):
             layer["drift_seconds"] = i / SHOT["fps"]
             layer.keyframe_insert('["drift_seconds"]', frame=i)
+    if XMAS_STATE and "xmas" in SHOT["frame"][0]:
+        blender_xmas.key_motion(globals(), XMAS_STATE, [f["xmas"] for f in SHOT["frame"]])
     log("shot \"%s\": %d frames at %g fps, rendering %d of them" % (SHOT.get("name", ""), len(SHOT["frame"]), SHOT["fps"], len(FRAMES)))
 
 
@@ -1278,13 +1345,17 @@ def pose_frame(i):
     if TRAFFIC:
         place_traffic(SHOT["frame"][i]["cars"])
     if PEOPLE:
-        place_people(SHOT["frame"][i]["people"], i / SHOT["fps"])
+        people = SHOT["frame"][i]["people"]
+        place_people(people if PEOPLE_KEPT is None else np.array(people, dtype=np.float64).reshape(-1, 9)[PEOPLE_KEPT], i / SHOT["fps"])
     if ORBS:
         place_orbs(SHOT["frame"][i].get("orbs") or [])
     if BEAMS:
         place_beams(SHOT["frame"][i].get("beams") or [])
     if DRONES:
         place_drones(SHOT["frame"][i].get("drones") or [], SHOT["frame"][i]["cam"]["pos"])
+    if XMAS_STATE and "xmas" in SHOT["frame"][i] and not args.camera:
+        c = SHOT["frame"][i]["cam"]
+        blender_xmas.update(globals(), XMAS_STATE, SHOT["frame"][i]["xmas"], (c["pos"][0], -c["pos"][2], c["pos"][1]), c["fov"])
 
 # ------------------------------------------------------------------ render settings
 scene.render.engine = "CYCLES"
@@ -1323,6 +1394,7 @@ cy.sample_clamp_indirect = 8.0
 cy.caustics_reflective = cy.caustics_refractive = False
 scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = args.width, args.height, 100
 scene.render.image_settings.file_format = "PNG"
+scene.render.dither_intensity = 1.0  # or a night sky's slow gradient shows as bands in 8 bits
 scene.render.filepath = os.path.abspath(args.out)
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = args.look
@@ -1353,11 +1425,23 @@ def add_aerial_perspective():
     flat.inputs[1].default_value = (1.0, 1.0, 0.0)
     L(flat.outputs[0], low.inputs[0])
     low.inputs[1].default_value = (0.0, 0.0, 0.035)
-    far_sky = n.new("ShaderNodeTexSky")
-    far_sky.sky_type, far_sky.sun_disc = "NISHITA", False
-    far_sky.sun_elevation, far_sky.sun_rotation = math.radians(args.sun_elevation), math.radians(args.sun_bearing)
-    far_sky.air_density, far_sky.dust_density, far_sky.ozone_density = 1.0, args.sky_dust, args.sky_ozone
-    L(low.outputs[0], far_sky.inputs["Vector"])
+    if HDRI:
+        # under a photographed sky: that sky's own colour just above the horizon, all round (smoothed so no
+        # single cloud streaks the haze), turned the same way as the panorama
+        turn = n.new("ShaderNodeMapping")
+        turn.vector_type = "VECTOR"
+        turn.inputs["Rotation"].default_value = (0.0, 0.0, HDRI["rotation"])
+        L(low.outputs[0], turn.inputs["Vector"])
+        far_sky = n.new("ShaderNodeTexEnvironment")
+        far_sky.image = HDRI["horizon"]
+        L(turn.outputs["Vector"], far_sky.inputs["Vector"])
+        air.inputs["Strength"].default_value = args.hdri_strength
+    else:
+        far_sky = n.new("ShaderNodeTexSky")
+        far_sky.sky_type, far_sky.sun_disc = "NISHITA", False
+        far_sky.sun_elevation, far_sky.sun_rotation = math.radians(args.sun_elevation), math.radians(args.sun_bearing)
+        far_sky.air_density, far_sky.dust_density, far_sky.ozone_density = 1.0, args.sky_dust, args.sky_ozone
+        L(low.outputs[0], far_sky.inputs["Vector"])
     L(far_sky.outputs["Color"], air.inputs["Color"])
     blend = n.new("ShaderNodeMixShader")
     L(amount, blend.inputs[0])
@@ -1460,6 +1544,9 @@ else:
     scene.render.use_persistent_data = True  # the city is the same in every frame: keep it on the GPU
     # one exposure for the whole shot (measured at its start, middle and end), so brightness never pumps
     probes = sorted({FRAMES[0], FRAMES[len(FRAMES) // 2], FRAMES[-1]}) if FRAMES else []
+    if args.meter_frames:
+        metered = list(range(len(SHOT["frame"])))[slice(*[int(v) if v else None for v in (args.meter_frames.split(":") + ["", ""])[:3]])]
+        probes = sorted({metered[0], metered[len(metered) // 2], metered[-1]})
     levels = []
     for i in probes:
         pose_frame(i)

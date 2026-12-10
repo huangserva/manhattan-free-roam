@@ -157,7 +157,7 @@ function lightShow(shot, cameras, fps, colliders) {
 }
 
 function* shotJSON(meta, cameras, views, traffic, peds, carIndex, seed) {
-  yield JSON.stringify({ ...meta, orbs: undefined, beams: undefined, drones: undefined }).slice(0, -1) + ',"frame":[\n';
+  yield JSON.stringify({ ...meta, orbs: undefined, beams: undefined, drones: undefined, xmasFrames: undefined }).slice(0, -1) + ',"frame":[\n';
   if (cameras.length) {
     const dt = 1 / meta.fps;
     const random = seededRandom(seed);
@@ -211,6 +211,7 @@ function* shotJSON(meta, cameras, views, traffic, peds, carIndex, seed) {
       }
       const frame = { cam: cameras[i], cars, people };
       for (const key of ['orbs', 'beams', 'drones']) if (meta[key]?.[i]?.length) frame[key] = meta[key][i];
+      if (meta.xmasFrames) frame.xmas = meta.xmasFrames[i];
       yield (i ? ',\n' : '') + JSON.stringify(frame);
     }
   }
@@ -229,8 +230,8 @@ async function main() {
   if (positionals.length !== 1) {
     throw new Error('Usage: node tools/bake-shots.mjs <shots.json> [--out export/shots] [--fps 60] [--seed 1]');
   }
-  const fps = Number(values.fps), seed = Number(values.seed);
-  if (!Number.isFinite(fps) || fps <= 0 || !Number.isSafeInteger(Math.ceil(WARMUP_SECONDS * fps))) {
+  const askedFps = Number(values.fps), seed = Number(values.seed);
+  if (!Number.isFinite(askedFps) || askedFps <= 0 || !Number.isSafeInteger(Math.ceil(WARMUP_SECONDS * askedFps))) {
     throw new Error('--fps must be a positive frame rate');
   }
   if (!values.seed.trim() || !Number.isSafeInteger(seed)) throw new Error('--seed must be an integer');
@@ -241,10 +242,15 @@ async function main() {
     readJSON(new URL('../public/models/cars/manifest.json', import.meta.url)),
     readJSON(new URL('../public/models/people/manifest.json', import.meta.url)),
   ]);
-  if (data?.version !== 1 || !Array.isArray(data.shots)) throw new Error('Expected Director.toJSON() version 1');
+  // A flight of the Christmas sleigh (tools/still.mjs --export): its cameras are already frame by frame,
+  // at its own frame rate, and each frame brings what moved of the Christmas layer.
+  const flight = Array.isArray(data?.cameras) ? data : null;
+  if (!flight && (data?.version !== 1 || !Array.isArray(data.shots))) throw new Error('Expected Director.toJSON() version 1, or a flight');
   const director = new Director();
-  director.fromJSON(data);
-  const { frames } = director.bake(fps);
+  if (!flight) director.fromJSON(data);
+  const fps = flight ? flight.fps : askedFps;
+  const frames = flight ? flight.cameras.map((c) => ({ ...c, shot: 0 })) : director.bake(fps).frames;
+  const shots = flight ? [{ name: flight.name, night: flight.night }] : director.shots;
 
   const available = Object.keys(carManifest).filter((type) => Object.hasOwn(CAR_TYPES, type));
   const carTypes = Object.keys(CAR_TYPES).filter((type) => !EXTRA_TYPES.includes(type) || available.includes(type));
@@ -256,7 +262,7 @@ async function main() {
   await mkdir(values.out, { recursive: true });
 
   let offset = 0;
-  for (const [index, shot] of director.shots.entries()) {
+  for (const [index, shot] of shots.entries()) {
     const cameras = [];
     while (frames[offset]?.shot === index) {
       const { pos, quat, fov } = frames[offset++];
@@ -266,6 +272,7 @@ async function main() {
     const name = shot?.name ?? '';
     const meta = { name, fps, frames: cameras.length };
     if (shot && Object.hasOwn(shot, 'night')) meta.night = shot.night;
+    if (flight) Object.assign(meta, { xmas: flight.xmas, xmasFrames: flight.xmasFrames });
     const show = lightShow(shot, cameras, fps, colliders);
     if (show) {
       meta.waves = show.waves;
@@ -282,10 +289,11 @@ async function main() {
       }
     }
 
-    const filename = join(values.out, `${String(index + 1).padStart(2, '0')}-${slug(String(name))}.json`);
+    const filename = join(values.out, flight ? `${slug(String(name))}.json` : `${String(index + 1).padStart(2, '0')}-${slug(String(name))}.json`);
     const temp = `${filename}.${randomUUID()}.tmp`;
     const traffic = new ShotTraffic(new RoadGraph(city.roads), available);
     const peds = new Pedestrians(city.roads, { count: PED_COUNT, radius: PED_RADIUS, kinds: peopleKinds.length });
+    if (flight?.xmas?.obstacles) peds.setObstacles(flight.xmas.obstacles); // people walk round the Christmas pieces, as in the game
     try {
       await pipeline(
         shotJSON(meta, cameras, views, traffic, peds, carIndex, seed + Math.imul(index, 0x9e3779b9)),

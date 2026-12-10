@@ -35,6 +35,8 @@
         <span><kbd>Space</kbd>/<kbd>E</kbd> 上升 · 步行时 <kbd>Space</kbd> 跳</span>
         <span><kbd>Q</kbd>/<kbd>C</kbd> 下降</span>
         <span><kbd>V</kbd> 飞行 / 落地步行</span>
+        <span><kbd>R</kbd> 驾驶圣诞雪橇 / 下雪橇</span>
+        <span><kbd>X</kbd> 雪橇上投礼物</span>
         <span><kbd>C</kbd> 步行时切换第一 / 第三人称</span>
         <span><kbd>E</kbd> 步行时走到车旁上车 / 下车</span>
         <span>开车：<kbd>W</kbd> 油门 <kbd>S</kbd> 刹车倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <kbd>Space</kbd> 手刹</span>
@@ -48,6 +50,13 @@
       </div>
 
       <div id="prompt"></div>
+      <div id="toast"></div>
+      <div id="gifts" class="panel" hidden>
+        <div><i>礼物</i><b id="g-count">0 / 12</b></div>
+        <div><i>剩余时间</i><b id="g-time">0:00</b></div>
+        <div><i>最近的烟囱</i><b id="g-near">—</b></div>
+        <div hidden><i>最佳</i><b id="g-best">—</b></div>
+      </div>
 
       <div id="attribution">© OpenStreetMap contributors</div>
     </div>

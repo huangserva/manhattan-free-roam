@@ -41,6 +41,8 @@ export const env = {
   // the show's colours: 1 = one palette for the whole city (cyan through violet to pink, a few towers in gold),
   // 0 = every tower its own colour of the rainbow
   uShowPalette: { value: 1 },
+  // how much snow has settled, 0..1 (the Christmas edition: see xmas.js)
+  uSnow: { value: 0 },
 };
 export const SUN_DIR = DAY.sunDir; // where the daytime sun is, for the shadow pass
 
@@ -123,7 +125,7 @@ uniform highp sampler2DShadow uShadowMap; // compared and filtered by the GPU
 uniform mat4 uShadowMatrix;
 uniform vec4 uShadowInfo; // centre x, centre z, radius covered (m), strength 0..1
 uniform vec4 uWaves[4];
-uniform float uShowPalette;
+uniform float uShowPalette, uSnow;
 uniform sampler2D uStreet;
 uniform vec4 uStreetBox;
 vec3 applyFog(vec3 col, float dist) {
@@ -188,6 +190,37 @@ float fbm(vec2 p) {
     a *= 0.5;
   }
   return s;
+}
+// Snow. It settles on what faces up; 'keep' says how much of it is left there (1 an untouched roof or
+// lawn, 0.3 a street that traffic has worn back to wet asphalt), and the noise decides where it went.
+const vec3 SNOW = vec3(0.8, 0.85, 0.93);
+float snowOn(vec3 n, vec3 wp, float keep) {
+  if (uSnow <= 0.001) return 0.0;
+  float up = smoothstep(0.45, 0.85, n.y);
+  float drift = 0.5 * vnoise(wp.xz * 0.13) + 0.3 * vnoise(wp.xz * 0.9 + 7.0) + 0.2 * vnoise(wp.xz * 4.7 + 3.0);
+  float t = 1.0 - keep * uSnow;
+  return up * smoothstep(t - 0.16, t + 0.16, drift * 0.9 + 0.05);
+}
+// the same for things that move (cars): no pattern fixed to the ground
+float snowTop(vec3 n) {
+  return uSnow * smoothstep(0.62, 0.93, n.y);
+}
+// At night snow gives back the glow of the whole lit city, so away from the lamps it is still the
+// lightest thing in the picture; under a lamp it is lit by the lamp like anything else.
+// (The night sky's own light is deep blue; the city's glow is warm, which brings the snow back to near white.)
+vec3 snowNight(vec3 wp) {
+  if (uNight <= 0.001) return vec3(1.0);
+  vec3 l = streetLight(wp, vec3(0.0, 1.0, 0.0));
+  float lamp = max(l.r, max(l.g, l.b));
+  vec3 glow = mix(vec3(4.7, 3.9, 3.1), vec3(1.0), clamp(lamp * 1.6, 0.0, 1.0)) / (1.0 + 0.3 * lamp * lamp);
+  return mix(vec3(1.0), glow, uNight);
+}
+// fresh snow up close: a faint grain, and glints where a crystal faces the eye
+vec3 snowColour(vec3 wp, float dist) {
+  float near = clamp(1.0 - dist / 140.0, 0.0, 1.0);
+  float grain = vnoise(wp.xz * 9.0) - 0.5;
+  float glint = step(0.992, hash21(floor(wp.xz * 37.0 + 0.5 * sin(wp.zx * 3.1)))) * near * near * near;
+  return (SNOW * (1.0 + 0.07 * grain * near) + glint * 0.16) * snowNight(wp);
 }
 `;
 
@@ -394,7 +427,8 @@ export function buildingMaterial() {
           float tone = 0.86 + 0.24 * hash21(vec2(seed * 61.0, 4.0));
           float stain = vnoise(vWorld.xz * 0.11 + seed * 20.0);
           float grain = hash21(floor(vWorld.xz * 2.0)) - 0.5;
-          col = vColor * tone * (0.9 + 0.16 * stain + 0.07 * grain * clamp(1.0 - dist / 200.0, 0.0, 1.0)) * light;
+          vec3 felt = vColor * tone * (0.9 + 0.16 * stain + 0.07 * grain * clamp(1.0 - dist / 200.0, 0.0, 1.0));
+          col = mix(felt, snowColour(vWorld, dist), snowOn(n, vWorld, 0.96)) * light;
           col += vec3(0.45, 0.8, 1.0) * showAt(vWorld.xz).x * 0.45;
         } else {
           float u = vUv4.x, y = vUv4.y, base = vUv4.z, top = vUv4.w, crownY = vB.x, bayM = max(vB.y, 0.5);
@@ -774,6 +808,23 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
           base = mix(base, paintCol, paint * 0.9);
         }
         #endif
+        if (uSnow > 0.001) {
+          float eyeS = length(cameraPosition - vWorld);
+          #if SURFACE == 3
+            // streets: ploughed and driven on, so wet and dark, with what is left of the snow in patches
+            base *= mix(1.0, 0.72, uSnow);
+            float keep = 0.34;
+          #elif SURFACE == 5
+            float keep = 0.5;
+          #elif SURFACE == 2
+            float keep = 1.0;
+          #elif SURFACE == 1 || SURFACE == 4
+            float keep = 0.8;
+          #else
+            float keep = 0.93;
+          #endif
+          base = mix(base, snowColour(vWorld, eyeS), snowOn(n, vWorld, keep));
+        }
         vec3 col = base * lambert(n, vWorld) + uEmissive * uNight;
         col += vec3(0.35, 0.7, 1.0) * showAt(vWorld.xz).x * 0.55;
         gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
@@ -849,9 +900,12 @@ export function lightsMaterial() {
 
 // ---------- textured car models (instanced; the texture is multiplied by the car's paint) ----------
 // Works instanced (cars, trees) or as a plain mesh (landmarks). glow: how brightly it is floodlit at night.
-export function carMaterial(map, gloss = 0.25, glow = 0) {
+// bump: a normal map (optional). A low-poly model that carries its fine detail in one (a "baked low-poly")
+// is then lit as if the detail were modelled: letters, rivets and panel edges catch the light.
+export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = null) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...env, uMap: { value: map }, uGloss: { value: gloss }, uGlow: { value: glow } },
+    defines: bump ? { USE_BUMP: 1 } : {},
+    uniforms: { ...env, uMap: { value: map }, uBump: { value: bump }, uGloss: { value: gloss }, uGlow: { value: glow }, uSnowKeep: { value: snow } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
@@ -874,14 +928,33 @@ export function carMaterial(map, gloss = 0.25, glow = 0) {
     fragmentShader: /* glsl */ `
       ${COMMON}
       uniform sampler2D uMap;
-      uniform float uGloss, uGlow;
+      uniform float uGloss, uGlow, uSnowKeep;
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
+      #ifdef USE_BUMP
+        uniform sampler2D uBump;
+        // The normal map's own axes on this surface, worked out from how position and texture coordinate
+        // change across the pixel (so the model needs no tangents). glTF: v runs downwards, hence -y.
+        vec3 bumped(vec3 n) {
+          vec3 q0 = dFdx(vWorld), q1 = dFdy(vWorld);
+          vec2 s0 = dFdx(vUv), s1 = dFdy(vUv);
+          vec3 q1p = cross(q1, n), q0p = cross(n, q0);
+          vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
+          float det = max(dot(T, T), dot(B, B));
+          float k = det == 0.0 ? 0.0 : inversesqrt(det);
+          vec3 m = texture2D(uBump, vUv).xyz * 2.0 - 1.0;
+          return normalize(T * (m.x * k) - B * (m.y * k) + n * m.z);
+        }
+      #endif
       void main() {
         vec3 n = normalize(vNormal);
+        #ifdef USE_BUMP
+          n = bumped(n);
+        #endif
         vec3 toCam = cameraPosition - vWorld;
         float dist = length(toCam);
         vec3 albedo = texture2D(uMap, vUv).rgb * vColor;
+        albedo = mix(albedo, SNOW * snowNight(vWorld), snowTop(n) * uSnowKeep);
         vec3 col = albedo * lambert(n, vWorld) + albedo * vec3(1.0, 0.9, 0.72) * (uGlow * uNight);
         // a touch of paint gloss from the sun (none for trees)
         float spec = pow(max(dot(reflect(-uSunDir, n), toCam / dist), 0.0), 40.0);
@@ -896,9 +969,9 @@ export function carMaterial(map, gloss = 0.25, glow = 0) {
 // accent colour at the very top), and some of its windows (the dark openings in its texture) are lit.
 // ground, height: where the building stands and how tall it is (m); accent: the colour of the light at the top.
 // windows: how brightly lit windows show (0 for buildings whose texture has dark ornament rather than plain openings).
-export function landmarkMaterial(map, { ground = 0, height = 100, accent = [1, 0.9, 0.72], seed = 0, windows = 0 } = {}) {
+export function landmarkMaterial(map, { ground = 0, height = 100, accent = [1, 0.9, 0.72], top = accent, seed = 0, windows = 0 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...env, uMap: { value: map }, uSpan: { value: new THREE.Vector3(ground, height, seed) }, uAccent: { value: V(...accent) }, uWindows: { value: windows } },
+    uniforms: { ...env, uMap: { value: map }, uSpan: { value: new THREE.Vector3(ground, height, seed) }, uAccent: { value: V(...accent) }, uTop: { value: V(...top) }, uWindows: { value: windows } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld, vNormal;
       varying vec2 vUv;
@@ -912,7 +985,7 @@ export function landmarkMaterial(map, { ground = 0, height = 100, accent = [1, 0
     fragmentShader: /* glsl */ `
       ${COMMON}
       uniform sampler2D uMap;
-      uniform vec3 uSpan, uAccent;
+      uniform vec3 uSpan, uAccent, uTop;
       uniform float uWindows;
       varying vec3 vWorld, vNormal;
       varying vec2 vUv;
@@ -920,18 +993,22 @@ export function landmarkMaterial(map, { ground = 0, height = 100, accent = [1, 0
         vec3 n = normalize(vNormal);
         vec3 toCam = cameraPosition - vWorld;
         float dist = length(toCam);
-        vec3 albedo = texture2D(uMap, vUv).rgb;
+        vec3 stone = texture2D(uMap, vUv).rgb;
+        float snow = snowOn(n, vWorld, 0.95);
+        vec3 albedo = mix(stone, snowColour(vWorld, dist), snow);
         vec3 col = albedo * lambert(n, vWorld);
         float spec = pow(max(dot(reflect(-uSunDir, n), toCam / dist), 0.0), 40.0);
         col += uSunCol * spec * 0.08 * (1.0 - uNight);
         if (uNight > 0.001) {
           float h = clamp((vWorld.y - uSpan.x) / uSpan.y, 0.0, 1.0);
           // floodlights stand on the setbacks and shine up: the shaft is dim, the crown bright
-          float wash = 0.2 + 1.05 * smoothstep(0.42, 0.9, h);
+          // (and they light walls, not the snow lying on a roof: a white roof under them burns out)
+          float wash = (0.2 + 1.05 * smoothstep(0.42, 0.9, h)) * (1.0 - 0.8 * snow);
           vec3 washCol = mix(vec3(1.0, 0.9, 0.72), uAccent, smoothstep(0.78, 0.9, h));
+          washCol = mix(washCol, uTop, smoothstep(0.915, 0.935, h));
           col += albedo * washCol * wash * uNight;
           // windows: one in three or so still lit, floor by floor
-          float lum = dot(albedo, vec3(0.3, 0.59, 0.11));
+          float lum = dot(stone, vec3(0.3, 0.59, 0.11));
           float opening = smoothstep(0.3, 0.17, lum);
           vec3 cell = floor(vec3(vWorld.x / 3.4, vWorld.y / 3.7, vWorld.z / 3.4));
           float lit = step(0.66, hash21(cell.xz * 1.3 + cell.y * 17.7 + uSpan.z));

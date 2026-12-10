@@ -7,7 +7,8 @@
 | 内容 | 位置 | 来源 | 授权 |
 | --- | --- | --- | --- |
 | 城市数据 | `public/city.json` | 由 `tools/build-city.mjs` 从 OpenStreetMap 数据生成 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。© OpenStreetMap contributors。你再分发或修改这份数据，也要按 ODbL 署名并以同样的协议公开 |
-| 地标、车、行人、树的 3D 模型 | `public/models/*/*.glb` | **AI 生成内容**：用 [Tripo](https://www.tripo3d.ai/) 的付费积分生成，再由 `tools/build-models.mjs` 减面和压缩 | CC BY 4.0。使用时请注明来自本项目、由 Tripo 生成。模型表现的是真实建筑的外形，这份授权不包含建筑所有者可能拥有的商标等权利 |
+| 地标、车、行人、树的 3D 模型 | `public/models/landmarks/`、`cars/`、`people/`、`trees/` 下的 `.glb` | **AI 生成内容**：用 [Tripo](https://www.tripo3d.ai/) 的付费积分生成，再由 `tools/build-models.mjs` 减面和压缩 | CC BY 4.0。使用时请注明来自本项目、由 Tripo 生成。模型表现的是真实建筑的外形，这份授权不包含建筑所有者可能拥有的商标等权利 |
+| 第二季的圣诞模型（圣诞树、雪橇、驯鹿、礼物、烟囱、气球、邮筒、木牌等） | `public/models/xmas/*.glb` | **AI 生成内容**：用 [Meshy](https://www.meshy.ai/) 的付费积分生成，再由 `tools/xmas-models.mjs` 减面和压缩；名字以 `_lp` 结尾的是 Meshy 7.5 的 Add Low-poly 低模，带法线贴图 | CC BY 4.0。使用时请注明来自本项目、由 Meshy 生成 |
 | 树的贴图 | `public/models/trees/tree-*.png` | 由 `tools/tree-bake.mjs` 用程序画出 | 随代码，MIT |
 | 时代广场的广告海报 | `assets/ads.png` | 由 `tools/make_ads.py` 用程序画出。品牌名全部是编的，如与真实品牌重名纯属巧合 | CC BY 4.0 |
 | 镜头和剪辑表 | `shots/` | 本项目 | 随代码，MIT |

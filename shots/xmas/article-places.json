@@ -1,0 +1,80 @@
+[
+ {
+  "name": "esb-approach",
+  "pos": [
+   -259.94,
+   300,
+   387.66
+  ],
+  "yaw": 166.17,
+  "pitch": 8.71,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "castle-close",
+  "pos": [
+   945.43,
+   26,
+   -1116.52
+  ],
+  "yaw": 253.58,
+  "pitch": -5.39,
+  "fov": 50,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "hab-close",
+  "pos": [
+   903.55,
+   135,
+   -1236.92
+  ],
+  "yaw": 254,
+  "pitch": 2.31,
+  "fov": 55,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "tower-close",
+  "pos": [
+   -55.84,
+   12,
+   -285.82
+  ],
+  "yaw": 242.34,
+  "pitch": 1.26,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "park-pond",
+  "pos": [
+   950.75,
+   55,
+   -1136.44
+  ],
+  "yaw": 243.1,
+  "pitch": -13.95,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "ts-ball",
+  "pos": [
+   -182.66,
+   130,
+   -61.14
+  ],
+  "yaw": 194.68,
+  "pitch": -17.18,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ }
+]

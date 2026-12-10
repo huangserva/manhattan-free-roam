@@ -100,4 +100,5 @@ function capture() {
   };
 }
 
-export default defineConfig({ plugins: [capture()] });
+// BASE_PATH: the path the built site is served under (a GitHub project page: /<repository>/)
+export default defineConfig({ base: process.env.BASE_PATH || '/', plugins: [capture()] });

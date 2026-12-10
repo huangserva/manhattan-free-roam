@@ -30,13 +30,14 @@ const breathe = () =>
 // viewport(w, h): draw at exactly w x h pixels; returns a function that puts the window's own size back
 // night(v): read the game's day (0) or night (1) with no argument, or switch to it at once
 // post: the picture pipeline (post.js): render() for one sample, renderExposure() for a frame exposed over time
-export function createRecorder({ renderer, scene, camera, tick, viewport, night, lightShow, post }) {
+export function createRecorder({ renderer, scene, camera, tick, viewport, night, lightShow, post, xmas, player: who }) {
   const badge = document.createElement('div');
   badge.style.cssText =
     'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:50;padding:8px 14px;border-radius:10px;' +
     'background:rgba(12,14,20,.82);color:#ffd76a;font:600 13px/1.4 system-ui,sans-serif;pointer-events:none;display:none';
   document.body.append(badge);
   let hideTimer = 0;
+  let flight = null, played = null;
   const show = (text, seconds = 0) => {
     clearTimeout(hideTimer);
     badge.textContent = text;
@@ -73,11 +74,18 @@ export function createRecorder({ renderer, scene, camera, tick, viewport, night,
         night(view.night ? 1 : 0);
         lightShow.reset();
         const steps = Math.round(settle * 60);
+        // sleigh: where round its circuit (0..1) the sleigh is when the picture is taken;
+        // chase: [right, above, behind] in metres, a camera flying with it; aim: { lead, lift }
+        if (xmas && view.sleigh != null) {
+          xmas.sleigh.arriveAt(view.sleigh, steps / 60);
+          if (view.chase) Object.assign(pose, xmas.sleigh.chase(view.sleigh, view.chase, view.aim));
+        }
         if (view.drones) lightShow.startDrones(view.drones, env.uTime.value + settle - (view.drones.ago || 0));
         for (let i = steps; i > 0; i--) {
           tick(1 / 60, pose);
           for (const b of view.bursts || []) if (Math.round(b[2] * 60) === i) lightShow.burst(b[0], b[1]);
         }
+        self.lastPose = { pos: Array.from(pose.pos), quat: Array.from(pose.quat), fov: pose.fov, night: !!view.night };
         // sixteen jittered renders of the still scene: smooth edges and calm window grids
         post.renderExposure(16, () => {});
         return renderer.domElement.toDataURL('image/png');
@@ -86,6 +94,125 @@ export function createRecorder({ renderer, scene, camera, tick, viewport, night,
         night(before);
         self.busy = false;
       }
+    },
+
+    // A flight: the sleigh's run past a designed camera, stepped frame by frame and written down for the
+    // offline renderer (tools/still.mjs --export, then tools/bake-shots.mjs and tools/blender_scene.py).
+    // spec: { sleigh: where round its circuit (0..1) the sleigh is in the first frame, seconds, fps, warm: seconds
+    //   of run-up (so its dust is already trailing), ease: 0 a steady move .. 1 from rest to rest,
+    //   keys: [{ t: 0..1, fov, and either
+    //            chase: [right, above, behind] metres from the sleigh, lead, lift (see xmas.sleigh.chase), or
+    //            from: [x, y, z] the camera, at: [x, y, z] what it looks at,
+    //            track: 0..1 how far the look is pulled from `at` to the sleigh, lift: metres above it }] }
+    // flightStart returns the scene as the first frame has it; flightStep(n) the next n frames, each
+    // { cam: { pos, quat, fov }, xmas: what moved }; with picture, also the game's own picture of the last.
+    flightStart(spec, { width = 1280, height = 720 } = {}) {
+      if (self.busy) throw new Error('正在录制');
+      if (!xmas) throw new Error('no Christmas layer');
+      self.busy = true;
+      const fps = spec.fps || 24, frames = Math.round(spec.seconds * fps), sleigh = xmas.sleigh;
+      const lerp = (a, b, k) => a + (b - a) * k, eye = new THREE.Vector3(), target = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+      const cameraAt = (i, u) => {
+        let k = frames > 1 ? i / (frames - 1) : 0;
+        k = lerp(k, k * k * (3 - 2 * k), spec.ease || 0);
+        // between keys every setting follows a smooth curve through its values (no jolt as a key goes by)
+        const keys = spec.keys, last = keys.length - 1;
+        let b = keys.findIndex((key) => key.t >= k);
+        if (b < 0) b = last;
+        const a = Math.max(0, b - 1), span = keys[b].t - keys[a].t, w = span > 0 ? (k - keys[a].t) / span : 0;
+        const through = (value) => {
+          const v = (i) => value(keys[Math.max(0, Math.min(last, i))]);
+          const slope = (i) => (i <= 0 || i >= last ? (i <= 0 ? (v(1) - v(0)) / (keys[1].t - keys[0].t) : (v(last) - v(last - 1)) / (keys[last].t - keys[last - 1].t)) : (v(i + 1) - v(i - 1)) / (keys[i + 1].t - keys[i - 1].t));
+          if (!last || span <= 0) return v(a);
+          const w2 = w * w, w3 = w2 * w;
+          return (2 * w3 - 3 * w2 + 1) * v(a) + (w3 - 2 * w2 + w) * span * slope(a) + (-2 * w3 + 3 * w2) * v(b) + (w3 - w2) * span * slope(b);
+        };
+        const A = keys[a];
+        const mix = (name, fallback) => through((key) => key[name] ?? fallback);
+        const mix3 = (name) => A[name].map((_, j) => through((key) => key[name][j]));
+        const fov = mix('fov', 50);
+        if (A.chase) return { ...sleigh.chase(u, mix3('chase'), { lead: mix('lead', 6), lift: mix('lift', 1.5) }), fov };
+        eye.fromArray(mix3('from'));
+        target.fromArray(mix3('at')).lerp(sleigh.poseAt(u).pos.clone().addScaledVector(UP, mix('lift', 0)), mix('track', 0));
+        return { pos: eye.toArray(), quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, target, UP)).toArray(), fov };
+      };
+      const step = sleigh.speed / fps / sleigh.length, warm = Math.round((spec.warm ?? 4) * fps);
+      flight = { fps, frames, at: 0, cameraAt, step, from: spec.sleigh, restore: viewport(width, height), before: night() };
+      night(1);
+      lightShow.reset();
+      sleigh.arriveAt(spec.sleigh, warm / fps);
+      const first = cameraAt(0, spec.sleigh);
+      for (let i = 0; i < warm; i++) tick(1 / fps, first);
+      return { frames, fps, scene: xmas.exportScene() };
+    },
+    flightStep(count, picture = false) {
+      const out = [];
+      let pose = null;
+      for (let n = 0; n < count && flight.at < flight.frames; n++, flight.at++) {
+        pose = flight.cameraAt(flight.at, flight.from + flight.at * flight.step);
+        tick(flight.at ? 1 / flight.fps : 0, pose);
+        out.push({ cam: { pos: Array.from(pose.pos), quat: Array.from(pose.quat), fov: pose.fov }, xmas: xmas.movingState() });
+      }
+      const result = { frames: out };
+      if (picture && pose) {
+        post.renderExposure(16, () => {});
+        result.picture = renderer.domElement.toDataURL('image/png');
+      }
+      return result;
+    },
+    flightEnd() {
+      if (!flight) return;
+      flight.restore();
+      night(flight.before);
+      flight = null;
+      self.busy = false;
+    },
+
+    // The game played with the player's own camera, a stretch at a time, with a picture after each: for
+    // trying controls without a screen (tools/still.mjs, a view with "play": [...]). Between the stretches
+    // the caller presses keys and so on through window.__game.player; the game stands still meanwhile.
+    playStart({ width = 1280, height = 720, dark = true } = {}) {
+      if (self.busy) throw new Error('正在录制');
+      self.busy = self.playing = true;
+      played = { restore: viewport(width, height), before: night() };
+      night(dark ? 1 : 0);
+    },
+    // One frame of a capture (tools/xmas-capture.mjs): the game moves on 1/fps second and is drawn on the
+    // page, exposed over `sub` renders across that time (motion blur, smooth edges). The caller photographs
+    // the page, so the picture has the game's own panels on it.
+    // draw: false only moves the game on, in the same steps (for a second pass that needs no picture).
+    playFrame(fps = 60, sub = 4, draw = true) {
+      const step = (i) => tick(1 / fps / sub, undefined, i < sub - 1);
+      if (draw) post.renderExposure(sub, step);
+      else for (let i = 0; i < sub; i++) step(i);
+    },
+    // One step of the game for a film (tools/xmas-film.mjs): on by dt, with the camera at pose
+    // ({ pos, quat, fov }) if one is given, else where the player's own camera is.
+    playTick(dt, pose, fine = false) {
+      tick(dt, pose || undefined, fine);
+    },
+    playStep(seconds, { fps = 60, look = null, picture = true } = {}) {
+      const frames = Math.round(seconds * fps), player = who();
+      for (let i = 0; i < frames; i++) {
+        if (look) player.look(look[0] / frames, look[1] / frames); // (the mouse moved this far, in pixels, over the stretch)
+        tick(1 / fps);
+      }
+      if (picture) post.renderExposure(16, () => {});
+      const round = (v) => +v.toFixed(2), ride = player.ride, rig = xmas?.sleigh.rig.position;
+      return {
+        picture: picture ? renderer.domElement.toDataURL('image/png') : null,
+        state: {
+          mode: player.mode, speed: round(player.speed), camera: camera.position.toArray().map(round),
+          ...(ride ? { sleigh: ride.pos.toArray().map(round), yaw: round(ride.yaw), lean: round(ride.lean), pace: round(ride.pace) } : rig ? { rig: rig.toArray().map(round), u: +xmas.sleigh.u.toFixed(4) } : {}),
+        },
+      };
+    },
+    playEnd() {
+      if (!played) return;
+      played.restore();
+      night(played.before);
+      played = null;
+      self.busy = self.playing = false;
     },
 
     // How long the game takes to draw a frame from a given view, in milliseconds (the median of `frames`

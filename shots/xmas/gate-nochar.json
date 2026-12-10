@@ -1,0 +1,80 @@
+[
+ {
+  "name": "t-wide",
+  "pos": [
+   553.28,
+   3.0,
+   -194.57
+  ],
+  "yaw": 345.4,
+  "pitch": -2.37,
+  "fov": 40,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "t-mid",
+  "pos": [
+   551.24,
+   2.8,
+   -199.13
+  ],
+  "yaw": 344.0,
+  "pitch": -2.7,
+  "fov": 40,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "t-close",
+  "pos": [
+   550.43,
+   2.9,
+   -202.21
+  ],
+  "yaw": 333.38,
+  "pitch": -2.49,
+  "fov": 40,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "t-letters",
+  "pos": [
+   549.77,
+   3.0,
+   -203.49
+  ],
+  "yaw": 328.98,
+  "pitch": -1.91,
+  "fov": 40,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "t-sign",
+  "pos": [
+   538.34,
+   1.9,
+   -177.92
+  ],
+  "yaw": 302.43,
+  "pitch": -3.43,
+  "fov": 40,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "t-sign-close",
+  "pos": [
+   536.64,
+   1.8,
+   -178.98
+  ],
+  "yaw": 302.81,
+  "pitch": -3.81,
+  "fov": 40,
+  "night": true,
+  "sleigh": 0.9
+ }
+]

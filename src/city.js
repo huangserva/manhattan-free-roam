@@ -367,7 +367,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   onProgress('铺设路网…');
   const layers = [newRoad(), newFlat(), newRoad()];
   const elevated = newRoad();
-  const lamps = [];
+  const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
   // How many street ends meet at each point: 3 or more is a junction, where lane paint stops.
   const degree = new Map();
   for (const r of city.roads) {
@@ -409,6 +409,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
         const y = r.y ? r.y[i / 2] + (r.y[i / 2 + 1] - r.y[i / 2]) * t : 0;
         const off = (r.w / 2 + 0.8) * side;
         lamps.push(x0 + (x1 - x0) * t + nx * off, y + (path ? 4 : 8), z0 + (z1 - z0) * t + nz * off);
+        lampAim.push(-nx * side, -nz * side);
         if (!path) side = -side;
         carry += path ? 32 : 40;
       }
@@ -458,5 +459,5 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   }
 
 
-  return { stats, lights };
+  return { stats, lights, lamps: { position: lamps, aim: lampAim } };
 }

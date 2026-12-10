@@ -1,0 +1,86 @@
+[
+ {
+  "name": "s2-gate-night",
+  "pos": [
+   572,
+   7,
+   -183
+  ],
+  "yaw": 299,
+  "pitch": -6,
+  "fov": 50,
+  "night": true
+ },
+ {
+  "name": "s2-gate-day",
+  "pos": [
+   572,
+   7,
+   -183
+  ],
+  "yaw": 299,
+  "pitch": -6,
+  "fov": 50,
+  "night": false
+ },
+ {
+  "name": "s2-pair-night",
+  "pos": [
+   562,
+   4.5,
+   -193
+  ],
+  "yaw": 299,
+  "pitch": -3,
+  "fov": 50,
+  "night": true
+ },
+ {
+  "name": "mb-close-day",
+  "pos": [
+   554.3,
+   2.6,
+   -202.6
+  ],
+  "yaw": 299,
+  "pitch": 0,
+  "fov": 40,
+  "night": false
+ },
+ {
+  "name": "mb-close-night",
+  "pos": [
+   554.3,
+   2.6,
+   -202.6
+  ],
+  "yaw": 299,
+  "pitch": 0,
+  "fov": 40,
+  "night": true
+ },
+ {
+  "name": "mb-letters-night",
+  "pos": [
+   551.2,
+   3.0,
+   -204.3
+  ],
+  "yaw": 299,
+  "pitch": 0,
+  "fov": 40,
+  "night": true
+ },
+ {
+  "name": "s2-sign-night",
+  "pos": [
+   545,
+   2.6,
+   -178
+  ],
+  "yaw": 285,
+  "pitch": 0,
+  "fov": 45,
+  "night": true
+ }
+]

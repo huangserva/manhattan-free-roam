@@ -1,0 +1,158 @@
+[
+ {
+  "name": "ts-sleigh",
+  "pos": [
+   -64.01,
+   132,
+   -304.07
+  ],
+  "yaw": 207.09,
+  "pitch": -27.06,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "ts-street",
+  "pos": [
+   -73.31,
+   3,
+   -274.92
+  ],
+  "yaw": 209,
+  "pitch": 7.37,
+  "fov": 70,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "esb-orbit",
+  "pos": [
+   -240.09,
+   400,
+   836.56
+  ],
+  "yaw": 119,
+  "pitch": -2.39,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "esb-approach",
+  "pos": [
+   -259.94,
+   300,
+   387.66
+  ],
+  "yaw": 166.17,
+  "pitch": 8.71,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "esb-south",
+  "pos": [
+   -197.1,
+   412,
+   994.15
+  ],
+  "yaw": 31.94,
+  "pitch": -5.85,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "park-in",
+  "pos": [
+   984.59,
+   240,
+   -1300.62
+  ],
+  "yaw": 185.8,
+  "pitch": -33.29,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "park-low",
+  "pos": [
+   959.59,
+   180,
+   -1028.64
+  ],
+  "yaw": 193.88,
+  "pitch": -32.05,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "park-pond",
+  "pos": [
+   950.75,
+   55,
+   -1136.44
+  ],
+  "yaw": 243.1,
+  "pitch": -13.95,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "park-snowmen",
+  "pos": [
+   968.34,
+   30,
+   -1023.79
+  ],
+  "yaw": 269.02,
+  "pitch": -20.13,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "ts-balloons",
+  "pos": [
+   -69.54,
+   112,
+   -289.98
+  ],
+  "yaw": 205.91,
+  "pitch": -17.1,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "ts-ball",
+  "pos": [
+   -182.66,
+   130,
+   -61.14
+  ],
+  "yaw": 194.68,
+  "pitch": -17.18,
+  "fov": 62,
+  "night": true,
+  "sleigh": 0.9
+ },
+ {
+  "name": "esb-wreath",
+  "pos": [
+   -199.47,
+   330,
+   649.84
+  ],
+  "yaw": 166.3,
+  "pitch": 2.33,
+  "fov": 50,
+  "night": true,
+  "sleigh": 0.9
+ }
+]
