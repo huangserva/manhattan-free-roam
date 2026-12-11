@@ -317,7 +317,7 @@ const PIECES = [
   // the low buildings of the gardens, tied up as presents: a bow on each front that faces the plaza
   { name: 'xmas_gift_bow_hd', height: 11, glow: 0.5, gloss: 0.45, at: [[24.0, 19.5, 17, 180, 1], [24.0, -19.5, 17, 180, 1]] },
   // North Pole mailboxes on the Fifth Avenue pavement, either side of the gardens' gate, and a carved
-  // "reindeer parking" sign south of them. Meshy "baked low-poly" models (13,006 and 7,464 triangles): the
+  // "reindeer parking" sign south of them. Meshy "baked low-poly" models (15,770 and 7,464 triangles): the
   // crisp edges of the raised and the cut lettering come from their normal maps (see carMaterial).
   { name: 'xmas_mailbox_lp', height: 4.2, glow: 0.7, gloss: 0.35, snow: 0.15, at: [[89, 11, 0, 0, 1], [89, -11, 0, 0, 1]] },
   { name: 'xmas_sign_lp', height: 2.8, glow: 0.7, gloss: 0.2, snow: 0.15, at: [[89, -18, 0, 0, 1]] },
