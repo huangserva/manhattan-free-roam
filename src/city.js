@@ -4,6 +4,7 @@
 // with depth testing off (ground, parks, water, piers, footpaths, roads, crossings), which avoids
 // z-fighting entirely. Buildings and bridges are ordinary depth-tested geometry drawn afterwards.
 
+import { L } from './lang.js';
 import * as THREE from 'three';
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { buildingMaterial, flatMaterial, waterMaterial, lightsMaterial } from './shaders.js';
@@ -322,7 +323,7 @@ const GROUND_COLOUR = [150, 149, 145];
 // ---------------------------------------------------------------- everything
 // skip: landmark numbers that have their own model, whose plain extruded pieces should be left out.
 export async function buildCity(city, scene, onProgress = () => {}, skip = new Set()) {
-  const stats = { triangles: 0, buildings: city.buildings.length, roads: city.roads.length, trees: city.trees.length / 3 };
+  const stats = { triangles: 0, buildings: city.mapped ?? city.buildings.length, roads: city.roads.length, trees: city.trees.length / 3 };
 
   // ground
   {
@@ -338,7 +339,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   }
 
   // parks, water, piers, plazas
-  onProgress('铺设公园与河道…');
+  onProgress(L('铺设公园与河道…', 'Laying out parks and rivers…'));
   const green = newFlat(), water = newFlat(), hard = newFlat();
   for (const a of city.areas) {
     if (a.k === 'water') addPolygon(water, a, [0, 0, 0]);
@@ -364,7 +365,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   await tick();
 
   // roads
-  onProgress('铺设路网…');
+  onProgress(L('铺设路网…', 'Laying the streets…'));
   const layers = [newRoad(), newFlat(), newRoad()];
   const elevated = newRoad();
   const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
@@ -454,7 +455,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     scene.add(mesh);
     stats.triangles += o.idx.length / 3;
     done += list.length;
-    onProgress(`建造楼宇 ${done.toLocaleString()} / ${city.buildings.length.toLocaleString()}`);
+    onProgress(L('建造楼宇', 'Putting up buildings') + ` ${done.toLocaleString()} / ${city.buildings.length.toLocaleString()}`);
     await tick();
   }
 

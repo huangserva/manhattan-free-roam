@@ -1,5 +1,6 @@
 // Finding your way: the round minimap, place search, and a route with a light beam at the destination.
 
+import { L } from './lang.js';
 import * as THREE from 'three';
 import { env } from './shaders.js';
 
@@ -144,7 +145,7 @@ export class Nav {
         });
         list.append(li);
       });
-      if (!results.length && input.value.trim()) list.innerHTML = '<li class="none">没有找到。试试英文名，比如 Empire State</li>';
+      if (!results.length && input.value.trim()) list.innerHTML = L('<li class="none">没有找到。试试英文名，比如 Empire State</li>', '<li class="none">Nothing found. Try another name, such as Empire State</li>');
     };
     input.addEventListener('input', () => {
       results = this.find(input.value);
@@ -261,7 +262,7 @@ export class Nav {
     } else if (this.arrived > 0) {
       this.arrived -= dt;
       hudDest.row.hidden = false;
-      hudDest.text.textContent = `已到达 ${this.arrivedName}`;
+      hudDest.text.textContent = L('已到达 ', 'Arrived: ') + this.arrivedName;
     } else hudDest.row.hidden = true;
 
     if (++this.frame % 2 === 0) this._drawMinimap(focus, heading, altitude);

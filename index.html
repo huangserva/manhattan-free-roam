@@ -11,66 +11,66 @@
 
     <div id="hud">
       <div id="brand" class="panel">
-        <b>曼哈顿漫游</b>
-        <span><span id="area">—</span> · 真实 OSM 楼块与路网</span>
+        <b data-en="Manhattan Free Roam">曼哈顿漫游</b>
+        <span><span id="area">—</span><span data-en=" · real OSM buildings and streets"> · 真实 OSM 楼块与路网</span></span>
         <span id="counts"></span>
       </div>
 
       <div id="status" class="panel">
-        <div><i>模式</i><b id="s-mode">—</b></div>
-        <div><i>位置</i><b id="s-pos">—</b></div>
-        <div><i>高度</i><b id="s-alt">—</b></div>
-        <div><i>速度</i><b id="s-speed">—</b></div>
-        <div><i>附近</i><b id="s-place">—</b></div>
-        <div><i>帧率</i><b id="s-fps">—</b></div>
-        <div id="row-dest" hidden><i>目的地</i><b id="s-dest"></b></div>
+        <div><i data-en="Mode">模式</i><b id="s-mode">—</b></div>
+        <div><i data-en="Position">位置</i><b id="s-pos">—</b></div>
+        <div><i data-en="Height">高度</i><b id="s-alt">—</b></div>
+        <div><i data-en="Speed">速度</i><b id="s-speed">—</b></div>
+        <div><i data-en="Near">附近</i><b id="s-place">—</b></div>
+        <div><i data-en="Frame rate">帧率</i><b id="s-fps">—</b></div>
+        <div id="row-dest" hidden><i data-en="Going to">目的地</i><b id="s-dest"></b></div>
       </div>
 
       <canvas id="minimap"></canvas>
 
       <div id="help" class="panel">
-        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
-        <span><kbd>鼠标</kbd> <span id="mouse-hint">转向</span></span>
-        <span><kbd>Shift</kbd> 加速</span>
-        <span><kbd>Space</kbd>/<kbd>E</kbd> 上升 · 步行时 <kbd>Space</kbd> 跳</span>
-        <span><kbd>Q</kbd>/<kbd>C</kbd> 下降</span>
-        <span><kbd>V</kbd> 飞行 / 落地步行</span>
-        <span><kbd>R</kbd> 驾驶圣诞雪橇 / 下雪橇</span>
-        <span><kbd>X</kbd> 雪橇上投礼物</span>
-        <span><kbd>C</kbd> 步行时切换第一 / 第三人称</span>
-        <span><kbd>E</kbd> 步行时走到车旁上车 / 下车</span>
-        <span>开车：<kbd>W</kbd> 油门 <kbd>S</kbd> 刹车倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <kbd>Space</kbd> 手刹</span>
-        <span><kbd>F</kbd> 搜索地点并导航</span>
-        <span><kbd>T</kbd> 白天 / 夜景</span>
-        <span><kbd>G</kbd> 发射光球，引爆全城灯光秀</span>
-        <span><kbd>M</kbd> 静音</span>
-        <span><kbd>H</kbd> 隐藏界面</span>
-        <span><kbd>B</kbd> 镜头设计</span>
-        <span><kbd>Esc</kbd> 释放鼠标</span>
+        <span data-en="&lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; move"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+        <span><kbd data-en="Mouse">鼠标</kbd> <span id="mouse-hint" data-en="look">转向</span></span>
+        <span data-en="&lt;kbd&gt;Shift&lt;/kbd&gt; faster"><kbd>Shift</kbd> 加速</span>
+        <span data-en="&lt;kbd&gt;Space&lt;/kbd&gt;/&lt;kbd&gt;E&lt;/kbd&gt; up · on foot &lt;kbd&gt;Space&lt;/kbd&gt; jumps"><kbd>Space</kbd>/<kbd>E</kbd> 上升 · 步行时 <kbd>Space</kbd> 跳</span>
+        <span data-en="&lt;kbd&gt;Q&lt;/kbd&gt;/&lt;kbd&gt;C&lt;/kbd&gt; down"><kbd>Q</kbd>/<kbd>C</kbd> 下降</span>
+        <span data-en="&lt;kbd&gt;V&lt;/kbd&gt; fly / land and walk"><kbd>V</kbd> 飞行 / 落地步行</span>
+        <span data-en="&lt;kbd&gt;R&lt;/kbd&gt; take the sleigh / leave it"><kbd>R</kbd> 驾驶圣诞雪橇 / 下雪橇</span>
+        <span data-en="&lt;kbd&gt;X&lt;/kbd&gt; drop a present from the sleigh"><kbd>X</kbd> 雪橇上投礼物</span>
+        <span data-en="&lt;kbd&gt;C&lt;/kbd&gt; on foot: first / third person"><kbd>C</kbd> 步行时切换第一 / 第三人称</span>
+        <span data-en="&lt;kbd&gt;E&lt;/kbd&gt; on foot by a car: get in / out"><kbd>E</kbd> 步行时走到车旁上车 / 下车</span>
+        <span data-en="Driving: &lt;kbd&gt;W&lt;/kbd&gt; gas &lt;kbd&gt;S&lt;/kbd&gt; brake, reverse &lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; steer &lt;kbd&gt;Space&lt;/kbd&gt; handbrake">开车：<kbd>W</kbd> 油门 <kbd>S</kbd> 刹车倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <kbd>Space</kbd> 手刹</span>
+        <span data-en="&lt;kbd&gt;F&lt;/kbd&gt; find a place and be guided there"><kbd>F</kbd> 搜索地点并导航</span>
+        <span data-en="&lt;kbd&gt;T&lt;/kbd&gt; day / night"><kbd>T</kbd> 白天 / 夜景</span>
+        <span data-en="&lt;kbd&gt;G&lt;/kbd&gt; fire a light: the whole city answers"><kbd>G</kbd> 发射光球，引爆全城灯光秀</span>
+        <span data-en="&lt;kbd&gt;M&lt;/kbd&gt; mute"><kbd>M</kbd> 静音</span>
+        <span data-en="&lt;kbd&gt;H&lt;/kbd&gt; hide these panels"><kbd>H</kbd> 隐藏界面</span>
+        <span data-en="&lt;kbd&gt;B&lt;/kbd&gt; camera shots"><kbd>B</kbd> 镜头设计</span>
+        <span data-en="&lt;kbd&gt;Esc&lt;/kbd&gt; free the mouse"><kbd>Esc</kbd> 释放鼠标</span>
       </div>
 
       <div id="prompt"></div>
       <div id="toast"></div>
       <div id="gifts" class="panel" hidden>
-        <div><i>礼物</i><b id="g-count">0 / 12</b></div>
-        <div><i>剩余时间</i><b id="g-time">0:00</b></div>
-        <div><i>最近的烟囱</i><b id="g-near">—</b></div>
-        <div hidden><i>最佳</i><b id="g-best">—</b></div>
+        <div><i data-en="Presents">礼物</i><b id="g-count">0 / 12</b></div>
+        <div><i data-en="Time left">剩余时间</i><b id="g-time">0:00</b></div>
+        <div><i data-en="Nearest chimney">最近的烟囱</i><b id="g-near">—</b></div>
+        <div hidden><i data-en="Best">最佳</i><b id="g-best">—</b></div>
       </div>
 
       <div id="attribution">© OpenStreetMap contributors</div>
     </div>
 
     <div id="search">
-      <input id="search-input" type="text" placeholder="搜索地点：帝国大厦、中央公园、Times Square…" autocomplete="off" spellcheck="false" />
+      <input id="search-input" type="text" placeholder="搜索地点：帝国大厦、中央公园、Times Square…" data-en-placeholder="Find a place: Empire State, Central Park, Times Square…" autocomplete="off" spellcheck="false" />
       <ul id="search-results"></ul>
-      <p><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 设为目的地　<kbd>Esc</kbd> 取消</p>
+      <p data-en="&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; choose　&lt;kbd&gt;Enter&lt;/kbd&gt; go there　&lt;kbd&gt;Esc&lt;/kbd&gt; cancel"><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 设为目的地　<kbd>Esc</kbd> 取消</p>
     </div>
 
     <div id="overlay">
       <div class="card">
-        <h1 id="overlay-title">正在加载纽约…</h1>
-        <p id="overlay-text">准备中…</p>
+        <h1 id="overlay-title" data-en="Loading New York…">正在加载纽约…</h1>
+        <p id="overlay-text" data-en="Getting ready…">准备中…</p>
       </div>
     </div>
 

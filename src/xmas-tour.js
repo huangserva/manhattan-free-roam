@@ -7,6 +7,7 @@
 // Nothing here knows about presents: xmas.js puts the round's chimneys along the same way (ANCHORS) and
 // main.js turns what update() returns into sound and words. Everything is a function of the game's own
 // time (env.uTime), so a capture stepped frame by frame shows the same thing every time.
+import { L } from './lang.js';
 import * as THREE from 'three';
 import { env } from './shaders.js';
 
@@ -21,12 +22,12 @@ const over = (from, t, y, radius) => [from[0] + N[0] * t, y, from[1] + N[1] * t,
 // steelwork (bridgeRings below).
 export const SIGHTS = [
   // (the teddy bear balloon floats at 32 to 57 m just short of this ring: the ring hangs clear above its head)
-  { id: 'fifth', name: '第五大道', rings: [over(FIFTH, 480, 78, 15)] },
-  { id: 'park', name: '中央公园', rings: [[809, 34, -1064, 335, 16], [690, 38, -1380, 345, 16], [764, 27, -1682, 20, 16]] },
-  { id: 'bridge', name: '皇后区大桥', rings: [] },
-  { id: 'chrysler', name: '克莱斯勒大厦', rings: [[757, 292, 606, 250, 16]] },
-  { id: 'empire', name: '帝国大厦', rings: [[-118, 408, 946, 250, 16]] },
-  { id: 'times', name: '时代广场', rings: [over(SEVENTH, 145, 44, 14)] },
+  { id: 'fifth', name: L('第五大道', 'Fifth Avenue'), rings: [over(FIFTH, 480, 78, 15)] },
+  { id: 'park', name: L('中央公园', 'Central Park'), rings: [[809, 34, -1064, 335, 16], [690, 38, -1380, 345, 16], [764, 27, -1682, 20, 16]] },
+  { id: 'bridge', name: L('皇后区大桥', 'Queensboro Bridge'), rings: [] },
+  { id: 'chrysler', name: L('克莱斯勒大厦', 'Chrysler Building'), rings: [[757, 292, 606, 250, 16]] },
+  { id: 'empire', name: L('帝国大厦', 'Empire State Building'), rings: [[-118, 408, 946, 250, 16]] },
+  { id: 'times', name: L('时代广场', 'Times Square'), rings: [over(SEVENTH, 145, 44, 14)] },
 ];
 // Where the round's chimneys are looked for, in the order of the tour: [x, z] (xmas.js takes the nearest
 // roof fit for one within a few blocks of each).

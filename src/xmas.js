@@ -823,6 +823,19 @@ async function giftRun(scene, sleigh) {
     const at = ringGeometry.attributes.position, uv = ringGeometry.attributes.uv;
     for (let i = 0; i < at.count; i++) uv.setX(i, (Math.hypot(at.getX(i), at.getZ(i)) - 15) / 6);
   }
+  // The model is a chimney on a piece of roof, and the stack stands to one side of it: the model is set down
+  // with the stack's mouth (the middle of its topmost sixth), not the middle of the roof, over the place the
+  // light stands on and the presents make for.
+  const stack = (() => {
+    const p = chimney.geo.attributes.position, from = chimney.size.y * (5 / 6);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) < from) continue;
+      x0 = Math.min(x0, p.getX(i)); x1 = Math.max(x1, p.getX(i));
+      z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i));
+    }
+    return [(x0 + x1) / 2, (z0 + z1) / 2];
+  })();
   // every chimney of a round is made once and moved to its roof when the round begins
   const targets = [];
   for (let i = 0; i < ROUND; i++) {
@@ -859,7 +872,9 @@ async function giftRun(scene, sleigh) {
     ring.position.y = chimney.size.y + 1.5;
     ring.frustumCulled = false;
     ring.renderOrder = 20;
-    group.add(new THREE.Mesh(chimney.geo, chimneyMaterial), light, ring, glow);
+    const body = new THREE.Mesh(chimney.geo, chimneyMaterial);
+    body.position.set(-stack[0], 0, -stack[1]);
+    group.add(body, light, ring, glow);
     group.visible = false;
     scene.add(group);
     targets.push({ group, light, glow, x: 0, z: 0, top: 0, live: false, claimed: false, shown: 0, done: 0 });
@@ -921,9 +936,12 @@ async function giftRun(scene, sleigh) {
     }
     return out;
   };
-  const burst = (x, y, z, count, speed, lift) => {
+  // (`every`: only each so-many-th spark is shown, the others drawn from the dice all the same, so that a
+  // thinner burst leaves everything after it as it was)
+  const burst = (x, y, z, count, speed, lift, every = 1) => {
     for (let i = 0; i < count; i++) {
       const a = r() * Math.PI * 2, up = r(), s = speed * (0.35 + 0.65 * r());
+      if (i % every) continue;
       sleigh.spark(x, y, z, Math.cos(a) * s * (1 - up * 0.6), lift * (0.3 + up), Math.sin(a) * s * (1 - up * 0.6));
     }
   };
@@ -1047,9 +1065,12 @@ async function giftRun(scene, sleigh) {
         if (!t.live) t.done += dt;
         // waiting: the beam; delivered: a flash of green, then only the warm mouth of the chimney
         const fade = t.live ? 1 : Math.max(0, 1 - t.done / 1.2);
-        t.light.material.uniforms.uLevel.value = t.shown * fade;
+        // (with a present on its way down the beam is turned low, so the present is seen all the way to the chimney)
+        t.hush = t.live && t.claimed ? Math.min(1, (t.hush || 0) + dt * 6) : 0;
+        // (the flash of green is kept under the level at which the picture's glow burns it out to white)
+        t.light.material.uniforms.uLevel.value = t.shown * fade * (t.live ? 1 - 0.82 * t.hush : 0.45);
         t.light.visible = fade > 0;
-        t.glow.material.uniforms.uPower.value = t.live ? 1.2 : 0.55 + 1.6 * fade;
+        t.glow.material.uniforms.uPower.value = t.live ? 1.2 * (1 - 0.6 * t.hush) : 0.5 + 0.3 * fade;
       }
       for (const g of flying) {
         if (!g.busy) continue;
@@ -1067,7 +1088,7 @@ async function giftRun(scene, sleigh) {
             t.light.material.uniforms.uColour.value.set(0.35, 1, 0.45);
             delivered++;
             if (g.close) perfect++;
-            burst(t.x, mouth(t), t.z, 260, 7, 9);
+            burst(t.x, mouth(t), t.z, 260, 7, 9, 2); // (half of them: all 260 over one chimney burn out to a white blot)
             out.push({ type: 'delivered', perfect: g.close, delivered, x: t.x, y: mouth(t), z: t.z });
             if (!lost && !targets.some((it) => it.live)) {
               won = { seconds: clock, perfect, missed, count: delivered, stars: clock <= STARS[0] ? 3 : clock <= STARS[1] ? 2 : 1 };

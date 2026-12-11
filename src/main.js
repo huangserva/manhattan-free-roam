@@ -1,3 +1,4 @@
+import { L } from './lang.js'; // (first: it puts the page into the visitor's language)
 import * as THREE from 'three';
 import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shaders.js';
 import { buildCity } from './city.js';
@@ -196,9 +197,9 @@ function start() {
   overlay.classList.add('hidden');
   // Some embedded browsers refuse pointer lock; dragging with the mouse button held still works there.
   try {
-    canvas.requestPointerLock?.()?.catch?.(() => $('mouse-hint').textContent = '按住拖动转向');
+    canvas.requestPointerLock?.()?.catch?.(() => $('mouse-hint').textContent = L('按住拖动转向', 'hold the button and drag to look'));
   } catch {
-    $('mouse-hint').textContent = '按住拖动转向';
+    $('mouse-hint').textContent = L('按住拖动转向', 'hold the button and drag to look');
   }
 }
 overlay.addEventListener('click', start);
@@ -209,8 +210,8 @@ document.addEventListener('pointerlockchange', () => {
   if (!player) return;
   if (!locked() && player.active) {
     // Esc releases the mouse; keep the world visible but say how to get back in
-    overlayTitle.textContent = '已暂停';
-    overlayText.textContent = '点击画面继续';
+    overlayTitle.textContent = L('已暂停', 'Paused');
+    overlayText.textContent = L('点击画面继续', 'Click to go on');
     overlay.classList.remove('hidden');
     player.active = false;
     player.keys.clear();
@@ -287,24 +288,24 @@ try { giftBest = Number(localStorage.getItem(BEST)) || 0; } catch { /* (no stora
 function giftEvent(e) {
   if (e.type === 'begin') {
     xmas.tour.begin();
-    toast(e.count ? `第 ${e.round} 轮 · ${clockText(xmas.gifts.status().limit)} 内把礼物送进 ${e.count} 个亮着光柱的烟囱（按 X 投礼物）· 穿过金色光环：加速，再省 ${xmas.tour.bonus} 秒` : '这附近没有合适的屋顶，换个地方再上雪橇', 7);
+    toast(e.count ? L(`第 ${e.round} 轮 · ${clockText(xmas.gifts.status().limit)} 内把礼物送进 ${e.count} 个亮着光柱的烟囱（按 X 投礼物）· 穿过金色光环：加速，再省 ${xmas.tour.bonus} 秒`, `Round ${e.round} · ${e.count} lit chimneys in ${clockText(xmas.gifts.status().limit)} (X drops a present) · a gold ring: a burst of speed and ${xmas.tour.bonus} s saved`) : L('这附近没有合适的屋顶，换个地方再上雪橇', 'No roofs to deliver to round here: take the sleigh somewhere else'), 7);
   } else if (e.type === 'ring') {
     // through a ring: seconds back, and the sight answers with fireworks
     xmas.gifts.bonus(e.bonus);
     audio.ring(e.complete);
-    toast(e.complete ? `${e.name} · 点亮！省 ${e.bonus} 秒` : `${e.name} · 省 ${e.bonus} 秒`, 1.8);
+    toast(e.complete ? L(`${e.name} · 点亮！省 ${e.bonus} 秒`, `${e.name} · lit!  −${e.bonus} s`) : L(`${e.name} · 省 ${e.bonus} 秒`, `${e.name} · −${e.bonus} s`), 1.8);
   }
   else if (e.type === 'delivered') {
     audio.chime(e.perfect);
-    toast(e.perfect ? '完美投递！' : '送达！', 1.5);
+    toast(e.perfect ? L('完美投递！', 'Perfect drop!') : L('送达！', 'Delivered!'), 1.5);
   } else if (e.type === 'missed') {
     audio.miss();
-    toast(`没投中 · 少 ${e.cost} 秒`, 1.5);
+    toast(L(`没投中 · 少 ${e.cost} 秒`, `Missed · ${e.cost} s lost`), 1.5);
   } else if (e.type === 'tick') audio.tick(e.left <= 3);
   else if (e.type === 'lost') {
     xmas.tour.finish(e.x, e.z, false);
     audio.fail();
-    toast(`时间到 · 送达 ${e.delivered} / ${e.total} · 马上再来一轮`, 8);
+    toast(L(`时间到 · 送达 ${e.delivered} / ${e.total} · 马上再来一轮`, `Time is up · ${e.delivered} of ${e.total} delivered · another round in a moment`), 8);
   } else if (e.type === 'won') {
     // the whole city lights up from the last chimney
     audio.fanfare();
@@ -316,7 +317,8 @@ function giftEvent(e) {
       giftBest = e.seconds;
       try { localStorage.setItem(BEST, String(e.seconds)); } catch { /* (kept for this visit) */ }
     }
-    toast(`全部送达！${'★'.repeat(e.stars)}${'☆'.repeat(3 - e.stars)} 用时 ${clockText(e.seconds)} · 完美投递 ${e.perfect} 次${record ? ' · 新纪录' : ''}`, 10);
+    const stars = '★'.repeat(e.stars) + '☆'.repeat(3 - e.stars);
+    toast(L(`全部送达！${stars} 用时 ${clockText(e.seconds)} · 完美投递 ${e.perfect} 次${record ? ' · 新纪录' : ''}`, `All delivered! ${stars} ${clockText(e.seconds)} · ${e.perfect} perfect${record ? ' · a new best' : ''}`), 10);
   }
 }
 const giftHud = { box: $('gifts'), count: $('g-count'), time: $('g-time'), near: $('g-near'), best: $('g-best') };
@@ -330,17 +332,17 @@ function updateGiftHud() {
   // the time left (what the round took, once it is won)
   giftHud.time.textContent = clockText(s.won ? s.won.seconds : Math.ceil(s.left));
   giftHud.time.classList.toggle('low', !s.won && s.left <= 20);
-  giftHud.time.previousElementSibling.textContent = s.won ? '用时' : '剩余时间';
+  giftHud.time.previousElementSibling.textContent = s.won ? L('用时', 'Time taken') : L('剩余时间', 'Time left');
   giftHud.best.parentElement.hidden = !giftBest;
   if (giftBest) giftHud.best.textContent = clockText(giftBest);
   if (near) {
     // which way it is from where the camera looks, and whether a present let go now would find it
     const turn = Math.atan2(near.target.x - ride.pos.x, -(near.target.z - ride.pos.z)) - ride.camH;
     const reach = near.distance < xmas.gifts.reach;
-    giftHud.near.textContent = reach ? `可以投了 · ${near.distance.toFixed(0)} m` : `${ARROWS[((Math.round(turn / (Math.PI / 4)) % 8) + 8) % 8]} ${near.distance.toFixed(0)} m`;
+    giftHud.near.textContent = reach ? L('可以投了', 'Drop now') + ` · ${near.distance.toFixed(0)} m` : `${ARROWS[((Math.round(turn / (Math.PI / 4)) % 8) + 8) % 8]} ${near.distance.toFixed(0)} m`;
     giftHud.near.classList.toggle('go', reach);
   } else {
-    giftHud.near.textContent = s.lost ? '再来一轮' : '下一轮马上开始';
+    giftHud.near.textContent = s.lost ? L('再来一轮', 'Another round') : L('下一轮马上开始', 'Next round in a moment');
     giftHud.near.classList.remove('go');
   }
 }
@@ -360,8 +362,8 @@ function nearestPlace(x, z) {
 function updateHud(fps) {
   const m = city.meta;
   const lat = m.lat0 - player.pos.z / m.mz, lon = m.lon0 + player.pos.x / m.mx;
-  hud.mode.textContent = player.mode === 'drive' ? '驾驶' : player.mode === 'sleigh' ? '雪橇' : player.mode === 'fly' ? '飞行' : player.onGround ? '步行' : '下落中';
-  const tip = player.mode === 'walk' && player.active && carInReach() ? '按 E 上车' : player.mode === 'drive' && player.speed < 3 ? '按 E 下车' : player.mode === 'sleigh' && env.uTime.value - sleighSince < 9 ? '鼠标转向 · W/S 快慢 · Shift 冲刺 · 空格/Q 升降 · X 投礼物 · R 下雪橇' : '';
+  hud.mode.textContent = player.mode === 'drive' ? L('驾驶', 'Driving') : player.mode === 'sleigh' ? L('雪橇', 'Sleigh') : player.mode === 'fly' ? L('飞行', 'Flying') : player.onGround ? L('步行', 'On foot') : L('下落中', 'Falling');
+  const tip = player.mode === 'walk' && player.active && carInReach() ? L('按 E 上车', 'E: get in') : player.mode === 'drive' && player.speed < 3 ? L('按 E 下车', 'E: get out') : player.mode === 'sleigh' && env.uTime.value - sleighSince < 9 ? L('鼠标转向 · W/S 快慢 · Shift 冲刺 · 空格/Q 升降 · X 投礼物 · R 下雪橇', 'Mouse steers · W/S faster, slower · Shift sprints · Space/Q up, down · X drops a present · R leaves the sleigh') : '';
   prompt.textContent = tip;
   prompt.classList.toggle('show', !!tip);
   hud.pos.textContent = `${lat.toFixed(5)}°N  ${Math.abs(lon).toFixed(5)}°W`;
@@ -370,7 +372,7 @@ function updateHud(fps) {
   const place = nearestPlace(player.pos.x, player.pos.z);
   hud.place.textContent = place ? place.n : '—';
   updateGiftHud();
-  hud.fps.textContent = `${fps.toFixed(0)} fps` + (post.scale < 0.995 ? ` · 画面 ${(post.scale * 100).toFixed(0)}%` : '');
+  hud.fps.textContent = `${fps.toFixed(0)} fps` + (post.scale < 0.995 ? L(' · 画面 ', ' · picture ') + `${(post.scale * 100).toFixed(0)}%` : '');
 }
 
 // ---------------------------------------------------------------- loop
@@ -588,13 +590,21 @@ function tick(dt, pose, fine = false) {
 
 // ---------------------------------------------------------------- boot
 async function boot() {
-  overlayText.textContent = '下载城市数据…';
+  overlayText.textContent = L('下载城市数据…', 'Fetching the city…');
   const res = await fetch((import.meta.env?.BASE_URL ?? '/') + 'city.json'); // (relative to where the site is served from)
   if (!res.ok) throw new Error(`city.json: HTTP ${res.status}（先运行 npm run data 生成数据）`);
   city = await res.json();
+  // The map gives the Queensboro Bridge's two towers as thin slabs 110 m high standing across the roadway. Put
+  // up as buildings they are two office blocks astride the bridge, which has its own towers (bridges.js): left out.
+  city.mapped = city.buildings.length;
+  city.buildings = city.buildings.filter((b) => {
+    if (b.h < 100 || b.p.length !== 8) return true;
+    const dx = (b.p[0] + b.p[4]) / 2 - 2091, dz = (b.p[1] + b.p[5]) / 2 + 280, along = dx * 0.875 + dz * 0.485, off = Math.abs(dz * 0.875 - dx * 0.485);
+    return !(along > -20 && along < 600 && off < 20);
+  });
   $('area').textContent = city.meta.name;
 
-  overlayText.textContent = '安放地标…';
+  overlayText.textContent = L('安放地标…', 'Setting down the landmarks…');
   const landmarks = placeLandmarks(scene, city, await loadLandmarkModels());
   world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks);
   {
@@ -617,12 +627,12 @@ async function boot() {
     bakeStreetLight(renderer, city.meta.bounds, lit);
   }
   const bridges = addBridgeStructures(scene, city); // piers under raised roads, and the Queensboro truss
-  overlayText.textContent = '种树…';
+  overlayText.textContent = L('种树…', 'Planting trees…');
   city.trees = clearGardens(city.trees); // (Christmas: the Channel Gardens stand open)
   trees = new Trees(scene, city.trees);
   const treeModels = await trees.loadModels();
   trees.build();
-  overlayText.textContent = '计算碰撞…';
+  overlayText.textContent = L('计算碰撞…', 'Working out what is solid…');
   await new Promise((r) => setTimeout(r));
   const colliders = new Colliders(city.buildings);
   // (the landmark models as they really stand, for the sleigh: their spires and domes are not in the prisms)
@@ -630,11 +640,11 @@ async function boot() {
   for (const shape of landmarks.shapes) tops.add(shape);
   tops.took = performance.now() - topsBegan;
   colliders.tops = tops;
-  overlayText.textContent = '布置屋顶…';
+  overlayText.textContent = L('布置屋顶…', 'Fitting out the roofs…');
   await new Promise((r) => setTimeout(r));
   const roofs = addRoofDetails(scene, city.buildings, colliders, landmarks);
   addSurroundings(scene, city);
-  overlayText.textContent = '停车、发车…';
+  overlayText.textContent = L('停车、发车…', 'Parking cars, starting traffic…');
   await new Promise((r) => setTimeout(r));
   const graph = new RoadGraph(city.roads);
   cars = new Cars(scene);
@@ -656,7 +666,7 @@ async function boot() {
   };
   nav.onClose = start;
 
-  overlayText.textContent = '挂彩灯、套驯鹿…';
+  overlayText.textContent = L('挂彩灯、套驯鹿…', 'Hanging the lights, harnessing the reindeer…');
   xmas = await createXmas({ scene, city, trees, bridge: bridges.queensboro });
   peds.setObstacles(xmas.obstacles()); // people on foot walk round the Christmas pieces
   // (?street=0 leaves the pavements bare, as they were: for before-and-after pictures)
@@ -691,9 +701,9 @@ async function boot() {
   resize();
 
   const s = world.stats;
-  $('counts').textContent = `${s.buildings.toLocaleString()} 栋楼 · ${s.roads.toLocaleString()} 段路 · ${s.trees.toLocaleString()} 棵树 · ${cars.parkedCount.toLocaleString()} 辆停着的车`;
+  $('counts').textContent = L(`${s.buildings.toLocaleString()} 栋楼 · ${s.roads.toLocaleString()} 段路 · ${s.trees.toLocaleString()} 棵树 · ${cars.parkedCount.toLocaleString()} 辆停着的车`, `${s.buildings.toLocaleString()} buildings · ${s.roads.toLocaleString()} road segments · ${s.trees.toLocaleString()} trees · ${cars.parkedCount.toLocaleString()} parked cars`);
   overlayTitle.textContent = city.meta.name;
-  overlayText.textContent = '点击画面开始';
+  overlayText.textContent = L('点击画面开始', 'Click to begin');
   overlay.classList.add('ready');
 
   // handy for debugging from the console
@@ -703,6 +713,6 @@ async function boot() {
 frame();
 boot().catch((err) => {
   console.error(err);
-  overlayTitle.textContent = '加载失败';
+  overlayTitle.textContent = L('加载失败', 'It did not load');
   overlayText.textContent = String(err.message || err);
 });
