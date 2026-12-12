@@ -9,6 +9,7 @@
 // are made when the camera comes within NEAR and thrown away beyond FAR.
 import * as THREE from 'three';
 import { env, flatMaterial, carMaterial } from './shaders.js';
+import { sightBlocked } from './xmas-circuit.js';
 
 const CHUNK = 160, NEAR = 380, FAR = 500;
 const GRID_SIN = 0.4848, GRID_COS = 0.8746; // the street grid lies 29 degrees off north
@@ -342,6 +343,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     list.push(x, z, r);
   };
   const free = (x, z, r) => {
+    if (sightBlocked(x, z, r)) return false; // (not in front of the lettered Christmas pieces: xmas-circuit.js)
     const i0 = Math.floor((x - r - 2) / CELL), i1 = Math.floor((x + r + 2) / CELL), j0 = Math.floor((z - r - 2) / CELL), j1 = Math.floor((z + r + 2) / CELL);
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++) {
@@ -409,13 +411,30 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         const ux = aim[2 * i], uz = aim[2 * i + 1];
         stand({ piece: 'lamp', x, y: 0, z, ux, uz });
         // a string of lights from this lamp over the road to the far pavement
-        let on = false, far = 0;
-        for (let d = 1.5; d <= 36 && !far; d += 0.5) {
-          const k = toKerb(x + ux * d, z + uz * d);
-          if (k < -0.5) on = true;
-          else if (on && k > 1.1) far = d;
+        const across = (ux, uz) => {
+          let on = false, far = 0;
+          for (let d = 1.5; d <= 36 && !far; d += 0.5) {
+            const k = toKerb(x + ux * d, z + uz * d);
+            if (k < -0.5) on = true;
+            else if (on && k > 1.1) far = d;
+          }
+          return far;
+        };
+        let wx = ux, wz = uz, far = across(ux, uz);
+        // its far pole would stand in front of a lettered Christmas piece: the wire is swung a few degrees
+        // along the street, to the nearest place clear of it (and of trees) on the far pavement
+        if (far > 7 && sightBlocked(x + ux * far, z + uz * far, 0.3)) {
+          far = 0;
+          for (let deg = 2; deg <= 20 && !far; deg += 2)
+            for (const turn of [deg, -deg]) {
+              const a = (turn * Math.PI) / 180, tx = ux * Math.cos(a) - uz * Math.sin(a), tz = ux * Math.sin(a) + uz * Math.cos(a), d = across(tx, tz);
+              if (d > 7 && free(x + tx * d, z + tz * d, 0.3) && onPavement(x + tx * d, z + tz * d, 0.3)) {
+                [wx, wz, far] = [tx, tz, d];
+                break;
+              }
+            }
         }
-        if (far > 7 && onPavement(x + ux * far, z + uz * far, 0.3)) stand({ garland: true, x, z, ux, uz, d: Math.round(far * 2) / 2, style: Math.floor(hash(i, 7, 3) * 3) });
+        if (far > 7 && onPavement(x + wx * far, z + wz * far, 0.3)) stand({ garland: true, x, z, ux: wx, uz: wz, d: Math.round(far * 2) / 2, style: Math.floor(hash(i, 7, 3) * 3) });
       }
     }
   }

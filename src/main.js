@@ -24,7 +24,7 @@ import { createDirectorUI } from './director-ui.js';
 import { createRecorder } from './recorder.js';
 import { createPost } from './post.js';
 import { createXmas, xmasStreetLights, TREE } from './xmas.js';
-import { clearGardens } from './xmas-circuit.js';
+import { clearGardens, grid } from './xmas-circuit.js';
 import { createStreet } from './street.js';
 import { createCarry } from './carry.js';
 
@@ -102,6 +102,12 @@ function carInReach() {
       const d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
       if (d < bd) { bd = d; best = c; }
     }
+  // beside a car that is only on show (xmas.js), the one to get into must be the one being looked at:
+  // a car off to the side or behind is not offered
+  if (best && xmas && xmas.showpieceNear(p.x, p.z, 4.5)) {
+    const dx = best.x - p.x, dz = best.z - p.z, ahead = (Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / (Math.hypot(dx, dz) || 1);
+    if (ahead < 0.7) best = null;
+  }
   return best;
 }
 function enterCar() {
@@ -677,6 +683,16 @@ async function boot() {
   p.solids = solidsAround;
   p.tops = tops;
   p.surfaces = new Surfaces(city.roads);
+  // ?start=xmas: straight into Christmas Eve. Night, on foot in the Channel Gardens between the two rows of
+  // heralds, looking up the walk at the tree. (Without it the game starts as it always has, high over Midtown.)
+  if (new URLSearchParams(location.search).get('start') === 'xmas') {
+    const [sx, , sz] = grid(53.5, 0.2, 0), yaw = Math.atan2(TREE.x - sx, -(TREE.z - sz));
+    p.mode = 'walk';
+    p.pos.set(sx, colliders.floor(sx, sz, 1e5) + 1.7, sz);
+    p.yaw = p.figure.h = yaw;
+    p.pitch = 0.1;
+    nightNow(1);
+  }
   p.update(0);
   const director = new Director(camera);
   recorder = createRecorder({ renderer, scene, camera, tick, viewport, night: nightNow, lightShow, post, xmas, player: () => player });

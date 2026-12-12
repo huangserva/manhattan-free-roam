@@ -17,12 +17,28 @@ export const CLEARINGS = [
   [-116, 968, 12], // the bears
   [-503, -250, 13], // the tower of presents in Duffy Square
 ];
+// The lettered pieces on Fifth Avenue's west pavement (xmas.js PIECES: the two mailboxes, the "reindeer
+// parking" sign, the "sleigh stop" sign) face the roadway, grid east: [east, north, half their width].
+// In front of each, out to the roadway, nothing tall may stand between their lettering and someone
+// looking at it from the road side, straight on or up to 30 degrees either way: a wedge that starts
+// half a metre wider than the piece each side and widens as it goes. No street tree stands in it
+// (clearGardens), nor anything that street.js puts up (sightBlocked).
+export const SIGHTLINES = [[89, 11, 1.08], [89, -11, 1.08], [89, -18, 1.83], [89, 23, 1.06]];
+const SIGHT_DEPTH = 7, SIGHT_SPREAD = Math.tan(Math.PI / 6);
+const inSightline = (e, n, r) => SIGHTLINES.some(([se, sn, half]) => {
+  const d = e - se;
+  return d > -1 && d < SIGHT_DEPTH && Math.abs(n - sn) < half + 0.5 + Math.max(d, 0) * SIGHT_SPREAD + r;
+});
+// (x, z, r in the world: does a thing r metres across there stand in the way of the lettering?)
+export const sightBlocked = (x, z, r = 0) => inSightline(...toGrid(x, z), r);
+
 export function clearGardens(trees) {
   const kept = [];
   for (let i = 0; i < trees.length; i += 3) {
     const [e, n] = toGrid(trees[i], trees[i + 1]);
     if (e > GARDENS.e[0] && e < GARDENS.e[1] && Math.abs(n) < GARDENS.n) continue;
     if (CLEARINGS.some(([ce, cn, r]) => Math.hypot(e - ce, n - cn) < r)) continue;
+    if (inSightline(e, n, 0.4)) continue; // (a trunk is about this thick)
     kept.push(trees[i], trees[i + 1], trees[i + 2]);
   }
   return kept;

@@ -235,6 +235,34 @@ const placed = [], lamps = [], strings = {}, bars = [];
 const standing = [];
 
 // ---------------------------------------------------------------- the tree at Rockefeller Center
+// The presents under the tree: [x, z (metres from the tree's foot, along the world's axes), size, turn
+// (radians about the vertical), wrapping (an index into wraps)]. Each keeps the turn and wrapping that the
+// first, random layout gave it; places and the largest sizes were then adjusted until no two boxes, and no box
+// and the toy train, ran into each other (the 2026-12-12 art review: 18 cm kept clear round each).
+const GIFTS = [
+  [10.000, 1.368, 2.650, 0.0007, 5],
+  [10.412, 4.372, 2.650, 2.3928, 0],
+  [8.062, 6.065, 2.146, 3.9925, 0],
+  [5.331, 7.265, 2.650, 4.6921, 2],
+  [2.436, 7.171, 2.650, 5.1561, 2],
+  [0.871, 11.247, 2.650, 4.5939, 1],
+  [-2.896, 9.000, 1.708, 4.5977, 0],
+  [-4.967, 7.578, 2.650, 5.7989, 1],
+  [-7.920, 7.752, 2.123, 0.7723, 2],
+  [-9.778, 5.596, 1.538, 6.2231, 0],
+  [-7.482, 1.059, 1.906, 3.7173, 2],
+  [-8.537, -1.531, 2.650, 1.4300, 1],
+  [-9.379, -4.282, 2.155, 5.2522, 2],
+  [-7.904, -6.428, 2.312, 3.7696, 2],
+  [-5.777, -7.975, 2.650, 1.8868, 2],
+  [-3.175, -10.803, 2.650, 3.7637, 3],
+  [-0.274, -10.510, 2.444, 6.1769, 4],
+  [1.873, -7.391, 2.650, 5.2427, 5],
+  [4.006, -6.150, 1.672, 0.4820, 3],
+  [8.616, -7.089, 2.650, 0.5202, 2],
+  [7.323, -3.339, 2.303, 3.8146, 3],
+  [9.617, -1.423, 2.650, 1.8922, 1],
+];
 const BULBS = [
   [1.0, 0.78, 0.42], [1.0, 0.78, 0.42], [1.0, 0.78, 0.42], // mostly warm white
   [1.0, 0.16, 0.12], [0.2, 0.9, 0.3], [0.25, 0.5, 1.0], [1.0, 0.62, 0.1], [0.95, 0.3, 0.85],
@@ -268,16 +296,18 @@ async function rockefellerTree(scene) {
   lamps.push({ node: star, colour: [1.0, 0.86, 0.55], radius: 0.9, power: 1, role: 'star' });
 
 
-  // presents heaped round the foot of it, each a different size and wrapping
+  // presents heaped round the foot of it, each a different size and wrapping (GIFTS: laid out so that
+  // no two boxes, nor a box and the train, run into each other)
   const gift = await prop('xmas_gift_box_hd', { height: 1 });
   const gifts = new THREE.InstancedMesh(gift.geo, carMaterial(gift.map, 0.2, 0.35, 0.5), 22);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   const wraps = [[1, 1, 1], [1, 1, 1], [0.75, 1, 0.8], [1, 0.85, 0.6], [0.75, 0.85, 1.1], [1.1, 0.8, 0.95]];
   for (let i = 0; i < gifts.count; i++) {
-    const a = (i / gifts.count) * Math.PI * 2 + r() * 0.2, d = TREE.height * 0.2 + 1.5 + r() * 4, s = 1.5 + r() * 2.1;
-    m.compose(new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d), q.setFromAxisAngle(up, r() * 6.283), new THREE.Vector3(s, s, s));
+    for (let k = 0; k < 5; k++) r(); // (they were once drawn from r, five numbers each: it still moves on as far)
+    const [x, z, s, turn, wrap] = GIFTS[i];
+    m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s, s));
     gifts.setMatrixAt(i, m);
-    gifts.setColorAt(i, tint.setRGB(...wraps[Math.floor(r() * wraps.length)]));
+    gifts.setColorAt(i, tint.setRGB(...wraps[wrap]));
   }
   gifts.instanceMatrix.needsUpdate = true;
   gifts.instanceColor.needsUpdate = true;
@@ -313,7 +343,9 @@ const PIECES = [
   { name: 'xmas_market_stall_hd', length: 5.2, glow: 0.6, at: [-3, 4, 11, 18].map((e) => [e, 24, 0, 270, 1]) },
   { name: 'xmas_gingerbread_house_hd', height: 6.5, glow: 0.6, at: [[-19, 9, 0, 36, 1]] },
   { name: 'xmas_toy_train_hd', length: 13, glow: 0.5, gloss: 0.45, at: [[1, -17, 0, 0, 1]] },
-  { name: 'xmas_taxi_hd', length: 4.9, glow: 0.3, gloss: 0.6, at: [[96.5, -19, 0, 90, 1]] },
+  // (a model to look at, not a car to drive: on show in the plaza's south-east corner, clear of the road and
+  // of the parked cars, lengthwise along the avenues; main.js keeps "E: get in" from pointing past it)
+  { name: 'xmas_taxi_hd', length: 4.9, glow: 0.3, gloss: 0.6, showpiece: true, at: [[17, -25.5, 0, 0, 1]] },
   // the low buildings of the gardens, tied up as presents: a bow on each front that faces the plaza
   { name: 'xmas_gift_bow_hd', height: 11, glow: 0.5, gloss: 0.45, at: [[24.0, 19.5, 17, 180, 1], [24.0, -19.5, 17, 180, 1]] },
   // North Pole mailboxes on the Fifth Avenue pavement, either side of the gardens' gate, and a carved
@@ -1248,6 +1280,18 @@ export async function createXmas({ scene, city, trees, bridge = null }) {
         lamps: lamps.filter((l) => l.role !== 'star').flatMap((l) => round(l.node.getWorldPosition(p).toArray())),
         dust: round(sleigh.dustNow(), 2),
       };
+    },
+    // Is one of the cars on show (PIECES, showpiece) within r metres of (x, z)? Then the nearest one, as { x, z }.
+    showpieceNear(x, z, r) {
+      let best = null, bd = r * r;
+      for (const piece of PIECES) {
+        if (!piece.showpiece) continue;
+        for (const [e, n] of piece.at) {
+          const [sx, , sz] = grid(e, n, 0), d = (sx - x) ** 2 + (sz - z) ** 2;
+          if (d < bd) [bd, best] = [d, { x: sx, z: sz }];
+        }
+      }
+      return best;
     },
     update(dt) {
       sleigh.update(dt);
