@@ -15,6 +15,16 @@
 | 制作过程文章和配图 | `docs/` | 本项目 | CC BY 4.0，下面两项除外 |
 | 文章里的 OpenStreetMap 网站截图 | `docs/11-osm-site.jpg`、`docs/12-osm-building.jpg` | openstreetmap.org | 地图 © OpenStreetMap contributors，瓦片为 CC BY-SA 2.0 |
 | 文章里的 Tripo 网站截图 | `docs/16-tripo-list.jpg`、`docs/17-tripo-model.jpg` | tripo3d.ai | 仅作说明工具用途的截图，界面版权归 Tripo |
+| 第二季教程文章、原图与预览动图 | `docs/season2/`（`making-of.md`、`README.md`、`season2-preview.gif`、`images/*.jpg`） | 本项目（游戏实机截屏 + Blender 4.5 Cycles 4K 渲染） | CC BY 4.0，下面一项除外 |
+| 第二季教程里的 Meshy 网站截图 | `docs/season2/images/13-meshy-web-add-lowpoly-ui.jpg`、`docs/season2/images/14-meshy-web-retexture-download.jpg` | meshy.ai | 仅作说明工具用途的截图，界面版权归 Meshy |
+| 第二季资产元信息 JSON | `docs/season2/metadata/*.json` | 本项目 | 随代码，MIT |
+
+## GitHub Releases 中的大体积素材
+
+| 内容 | 位置 | 来源 | 授权 |
+| --- | --- | --- | --- |
+| 第一季完整成片（2K，630 MiB） | Release [`film-2k`](https://github.com/huangserva/manhattan-free-roam/releases/tag/film-2k) | 本项目 | CC BY 4.0（配乐与旁白归属见下方说明） |
+| 第二季 2K 实机展示片、实机演示片段与 4K 无损 Cycles 渲染图（7 个附件，共 1.16 GiB） | Release [`season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media) | 本项目（Three.js 实机录制 + Blender 4.5 Cycles 4K 渲染） | CC BY 4.0；3D 圣诞道具由 Meshy 生成 |
 
 ## 仓库里没有的
 

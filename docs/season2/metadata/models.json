@@ -1,0 +1,707 @@
+{
+  "schema_version": "1.0",
+  "project": "manhattan-free-roam",
+  "season": 2,
+  "summary": {
+    "total_models": 31,
+    "in_repo_directory": "public/models/xmas/",
+    "total_bytes": 155239092,
+    "add_low_poly_models": 3,
+    "local_decimation_models": 28,
+    "note": "All 31 game-ready Meshy GLB models are committed in public/models/xmas/. The 3 *_lp.glb close-up lettered props use Meshy 7.5 Add Low-poly with baked normal maps and PBR metallic-roughness maps; the earlier 28 props were generated with Meshy and decimated via tools/xmas-models.mjs."
+  },
+  "models": [
+    {
+      "id": "xmas_candy_cane_arch_hd",
+      "filename": "xmas_candy_cane_arch_hd.glb",
+      "path": "public/models/xmas/xmas_candy_cane_arch_hd.glb",
+      "bytes": 5128092,
+      "sha256": "b94b7a3de955412367572ab393bddff22c82d82fdffd85e7d0c4c20715bb8669",
+      "triangles": 90000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Fifth Avenue Plaza Entrance",
+        "role": "plaza-prop",
+        "length_m": 13,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_chimney_roof",
+      "filename": "xmas_chimney_roof.glb",
+      "path": "public/models/xmas/xmas_chimney_roof.glb",
+      "bytes": 3888984,
+      "sha256": "189def5aa075511cd1f939cea8532bbdde8663abebe1d854519c80ab4239f798",
+      "triangles": 14739,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "12 Rooftops Along Landmark Route",
+        "role": "gameplay-target",
+        "height_m": 6.5,
+        "instances": 12
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_christmas_tree_hd",
+      "filename": "xmas_christmas_tree_hd.glb",
+      "path": "public/models/xmas/xmas_christmas_tree_hd.glb",
+      "bytes": 9089468,
+      "sha256": "aa8e5372b7cc997c99914477c91351d603875dca8687cddcbc904bab4a41a869",
+      "triangles": 240000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Center Plaza",
+        "role": "hero-landmark",
+        "height_m": 28,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_gift_bow_hd",
+      "filename": "xmas_gift_bow_hd.glb",
+      "path": "public/models/xmas/xmas_gift_bow_hd.glb",
+      "bytes": 3903208,
+      "sha256": "07226652322ccaae71987289441876ce4c97f3309d7b2e319821c77f9ea549cd",
+      "triangles": 90000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Center Facade",
+        "role": "facade-prop",
+        "height_m": 11,
+        "instances": 2
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_gift_box_hd",
+      "filename": "xmas_gift_box_hd.glb",
+      "path": "public/models/xmas/xmas_gift_box_hd.glb",
+      "bytes": 2011468,
+      "sha256": "72dba7d298d11e7090d6c29088ce45d1c904f620e5dd0a4273ef895e72999f4d",
+      "triangles": 30000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Plaza & Sleigh Delivery",
+        "role": "gameplay-prop",
+        "height_m": 1.0,
+        "delivery_height_m": 3.2
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_gift_tower_hd",
+      "filename": "xmas_gift_tower_hd.glb",
+      "path": "public/models/xmas/xmas_gift_tower_hd.glb",
+      "bytes": 4549196,
+      "sha256": "4048bede8dbf67439b2cdf11b6472df01ac160a424703007f938347cf95951bc",
+      "triangles": 89996,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Times Square",
+        "role": "landmark-prop",
+        "height_m": 26,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_gingerbread_balloon_hd",
+      "filename": "xmas_gingerbread_balloon_hd.glb",
+      "path": "public/models/xmas/xmas_gingerbread_balloon_hd.glb",
+      "bytes": 4585652,
+      "sha256": "dcc38f63ae4ffe92f0e9008f7fd3dc9596c5b49ede2e50420ec7fb776023f183",
+      "triangles": 110000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Fifth Avenue",
+        "role": "floating-balloon",
+        "height_m": 27,
+        "floats": true,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_gingerbread_house_hd",
+      "filename": "xmas_gingerbread_house_hd.glb",
+      "path": "public/models/xmas/xmas_gingerbread_house_hd.glb",
+      "bytes": 4425064,
+      "sha256": "5131fdeefcc354270c830412e951b847b562f8ef4e1640323204698e4c0ebd96",
+      "triangles": 90000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Center Plaza",
+        "role": "plaza-prop",
+        "height_m": 6.5,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_herald_angel_hd",
+      "filename": "xmas_herald_angel_hd.glb",
+      "path": "public/models/xmas/xmas_herald_angel_hd.glb",
+      "bytes": 2634424,
+      "sha256": "0c6a2b9b87b116e329e6e9842c9aa5da9edb345de1e78b4bb1222c47b3e8d197",
+      "triangles": 60000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Channel Gardens Corridor",
+        "role": "plaza-prop",
+        "height_m": 3.4,
+        "instances": 12
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_hot_air_balloon_hd",
+      "filename": "xmas_hot_air_balloon_hd.glb",
+      "path": "public/models/xmas/xmas_hot_air_balloon_hd.glb",
+      "bytes": 6270468,
+      "sha256": "f73d1da5abe345444fd4d988db18e139df17fddb26abec92b679da22b85b73ee",
+      "triangles": 110000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Central Park Sky",
+        "role": "floating-balloon",
+        "height_m": 34,
+        "floats": true,
+        "instances": 3
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_ice_castle_hd",
+      "filename": "xmas_ice_castle_hd.glb",
+      "path": "public/models/xmas/xmas_ice_castle_hd.glb",
+      "bytes": 5251960,
+      "sha256": "7d29ee4952086103e368aa51261e861aa596a0f9b7092f323714f7834d5ef0c5",
+      "triangles": 119998,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Central Park",
+        "role": "landmark-prop",
+        "height_m": 36,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_liberty_hd",
+      "filename": "xmas_liberty_hd.glb",
+      "path": "public/models/xmas/xmas_liberty_hd.glb",
+      "bytes": 4084948,
+      "sha256": "e2d815a8ef400ed058c937dc334ff3e24e10ca1ef33baf85b82d56536805fc56",
+      "triangles": 90000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Fifth Avenue",
+        "role": "landmark-prop",
+        "height_m": 19,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_mailbox_lp",
+      "filename": "xmas_mailbox_lp.glb",
+      "path": "public/models/xmas/xmas_mailbox_lp.glb",
+      "bytes": 7149344,
+      "sha256": "36f2447537438d10e0e6ec468d2151e85ff9a8e6abe93db1a8e53a9fed15e217",
+      "triangles": 15770,
+      "pipeline": "meshy-7.5-add-low-poly + meshy-7-retexture",
+      "textures": {
+        "count": 3,
+        "has_normal_map": true,
+        "has_metallic_roughness": true
+      },
+      "placement": {
+        "zone": "Rockefeller Fifth Ave Sidewalk",
+        "role": "close-up-lettered-prop",
+        "height_m": 4.2,
+        "instances": 2,
+        "high_poly_triangles": 997796,
+        "meshy_credits": 45,
+        "inscription": "NORTH POLE MAIL / LETTERS TO SANTA"
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_market_stall_hd",
+      "filename": "xmas_market_stall_hd.glb",
+      "path": "public/models/xmas/xmas_market_stall_hd.glb",
+      "bytes": 4647512,
+      "sha256": "7c8873890dd4a2c27b609edd51462711844f9bae280ac33d4e7f14bb728437a3",
+      "triangles": 65826,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Christmas Market",
+        "role": "plaza-prop",
+        "length_m": 5.2,
+        "instances": 4
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_nutcracker_hd",
+      "filename": "xmas_nutcracker_hd.glb",
+      "path": "public/models/xmas/xmas_nutcracker_hd.glb",
+      "bytes": 4887696,
+      "sha256": "d87617f8dd34dbcd8241e9ddc6bd23e83437a7a5d7faacf5bca73805df869ef4",
+      "triangles": 110000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Center & Channel Gardens",
+        "role": "plaza-prop",
+        "height_m": 9.5,
+        "instances": 4
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_ornaments_hd",
+      "filename": "xmas_ornaments_hd.glb",
+      "path": "public/models/xmas/xmas_ornaments_hd.glb",
+      "bytes": 4165472,
+      "sha256": "b1f4845f520dc7f7408c809cfb2c7292431853decb07423928f311aa58ab52a2",
+      "triangles": 90000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Center Plaza",
+        "role": "plaza-prop",
+        "length_m": 9,
+        "instances": 2
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_penguin_balloon_hd",
+      "filename": "xmas_penguin_balloon_hd.glb",
+      "path": "public/models/xmas/xmas_penguin_balloon_hd.glb",
+      "bytes": 4366056,
+      "sha256": "7cda6e6017e93c423760407de001b68d8e3e7d9210dc68841357fdd338a3e4bf",
+      "triangles": 109998,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Times Square",
+        "role": "floating-balloon",
+        "height_m": 26,
+        "floats": true,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_polar_bears_hd",
+      "filename": "xmas_polar_bears_hd.glb",
+      "path": "public/models/xmas/xmas_polar_bears_hd.glb",
+      "bytes": 3975608,
+      "sha256": "871cc8e49366c55718eab78a70c19005a16e21671e4b66935859125888add936",
+      "triangles": 89998,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Central Park",
+        "role": "landmark-prop",
+        "height_m": 13,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_reindeer_hd",
+      "filename": "xmas_reindeer_hd.glb",
+      "path": "public/models/xmas/xmas_reindeer_hd.glb",
+      "bytes": 3218424,
+      "sha256": "4b6379032f486f9eaf8022a33c71b8e2f63fa078d6dbe25e4716421f5d3023ba",
+      "triangles": 80000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Player Rideable Sleigh Team",
+        "role": "player-vehicle",
+        "height_m": 2.35
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_santa_balloon_hd",
+      "filename": "xmas_santa_balloon_hd.glb",
+      "path": "public/models/xmas/xmas_santa_balloon_hd.glb",
+      "bytes": 4581296,
+      "sha256": "026e12f896a62af4e69510a5f68b167856406d0ffe6c0e8415d19dd19b1d6dd0",
+      "triangles": 110000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Times Square",
+        "role": "floating-balloon",
+        "height_m": 30,
+        "floats": true,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_santa_hat_hd",
+      "filename": "xmas_santa_hat_hd.glb",
+      "path": "public/models/xmas/xmas_santa_hat_hd.glb",
+      "bytes": 4643792,
+      "sha256": "9853771f3053785050dc4e9b36034ad0c87b89719f8738e643c092b7c0324d16",
+      "triangles": 110000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Empire State Building Spire",
+        "role": "landmark-prop",
+        "height_m": 58,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_santa_hd",
+      "filename": "xmas_santa_hd.glb",
+      "path": "public/models/xmas/xmas_santa_hd.glb",
+      "bytes": 5376200,
+      "sha256": "6cdd6b3eac54959dda5bb7a0610511a98a8247829b7387d2c0ae88c7bb147ac0",
+      "triangles": 130000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Player Rideable Sleigh",
+        "role": "player-character",
+        "height_m": 2.05
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_sign_lp",
+      "filename": "xmas_sign_lp.glb",
+      "path": "public/models/xmas/xmas_sign_lp.glb",
+      "bytes": 8315052,
+      "sha256": "3d67729aadb3516e08c4656d6e5f7d52e86a5acd8ce62adf7e623d3b656ed50a",
+      "triangles": 7464,
+      "pipeline": "meshy-7.5-add-low-poly + meshy-7-retexture",
+      "textures": {
+        "count": 3,
+        "has_normal_map": true,
+        "has_metallic_roughness": true
+      },
+      "placement": {
+        "zone": "Rockefeller Fifth Ave Sidewalk",
+        "role": "close-up-lettered-prop",
+        "height_m": 2.8,
+        "instances": 1,
+        "high_poly_triangles": 490494,
+        "meshy_credits": 45,
+        "inscription": "REINDEER PARKING"
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_sleigh_hd",
+      "filename": "xmas_sleigh_hd.glb",
+      "path": "public/models/xmas/xmas_sleigh_hd.glb",
+      "bytes": 6537540,
+      "sha256": "a9bca6979d67c29bf3532d04680b956213a19de05318484c69ca19a0dac4ec91",
+      "triangles": 160000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Player Rideable Sleigh",
+        "role": "player-vehicle",
+        "length_m": 4.6
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_snowman_hd",
+      "filename": "xmas_snowman_hd.glb",
+      "path": "public/models/xmas/xmas_snowman_hd.glb",
+      "bytes": 3288168,
+      "sha256": "98185bcc42e6f9f45d47b32ff6a35b6d67a67474c29e30aad310c34145fa1d6b",
+      "triangles": 90000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Central Park",
+        "role": "landmark-prop",
+        "height_m": 20,
+        "instances": 3
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_star_ball_hd",
+      "filename": "xmas_star_ball_hd.glb",
+      "path": "public/models/xmas/xmas_star_ball_hd.glb",
+      "bytes": 5830844,
+      "sha256": "b51014a0e7c93272dede09125737c7ae6b5396335d6c36600031075c46dffef7",
+      "triangles": 89994,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Times Square",
+        "role": "landmark-prop",
+        "height_m": 24,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_stop_lp",
+      "filename": "xmas_stop_lp.glb",
+      "path": "public/models/xmas/xmas_stop_lp.glb",
+      "bytes": 9076812,
+      "sha256": "228dfe30055440f41b09d4ebddc9e8c34752af4fb0dedf4a5d3ce13f33f485ec",
+      "triangles": 11480,
+      "pipeline": "meshy-7.5-add-low-poly + meshy-7-retexture",
+      "textures": {
+        "count": 3,
+        "has_normal_map": true,
+        "has_metallic_roughness": true
+      },
+      "placement": {
+        "zone": "Rockefeller Fifth Ave Sidewalk",
+        "role": "close-up-lettered-prop",
+        "height_m": 3.2,
+        "instances": 1,
+        "meshy_credits": 45,
+        "inscription": "SLEIGH STOP"
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_taxi_hd",
+      "filename": "xmas_taxi_hd.glb",
+      "path": "public/models/xmas/xmas_taxi_hd.glb",
+      "bytes": 4540544,
+      "sha256": "589c593a8e86c60cea080640ca58e0f862bb8cee8e2819c4415de45fee9d2f88",
+      "triangles": 90000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Fifth Avenue Showpiece",
+        "role": "street-prop",
+        "length_m": 4.9,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_teddy_balloon_hd",
+      "filename": "xmas_teddy_balloon_hd.glb",
+      "path": "public/models/xmas/xmas_teddy_balloon_hd.glb",
+      "bytes": 4554132,
+      "sha256": "215ee87206321cf21b4fabb7b9930d6b9e53ff5fc7e25d31a39a944bd8598618",
+      "triangles": 110000,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Fifth Avenue",
+        "role": "floating-balloon",
+        "height_m": 25,
+        "floats": true,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_toy_train_hd",
+      "filename": "xmas_toy_train_hd.glb",
+      "path": "public/models/xmas/xmas_toy_train_hd.glb",
+      "bytes": 4506888,
+      "sha256": "0541b88b1a727bc0884a04425616161b34531c96922ffe7f8710e66b965d5378",
+      "triangles": 89998,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Rockefeller Center Plaza",
+        "role": "plaza-prop",
+        "length_m": 13,
+        "instances": 1
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "xmas_wreath_hd",
+      "filename": "xmas_wreath_hd.glb",
+      "path": "public/models/xmas/xmas_wreath_hd.glb",
+      "bytes": 5754780,
+      "sha256": "2709bdaadb9cd92a4d1037c66163b6e011535e038dfe6e9b287d52eaaf6d1d1a",
+      "triangles": 87846,
+      "pipeline": "meshy-generation + tools/xmas-models.mjs local-decimation",
+      "textures": {
+        "count": 1,
+        "has_normal_map": false,
+        "has_metallic_roughness": false
+      },
+      "placement": {
+        "zone": "Empire State Building Crown",
+        "role": "landmark-prop",
+        "height_m": 30,
+        "instances": 2
+      },
+      "generator": "Meshy AI",
+      "license": "CC-BY-4.0"
+    }
+  ]
+}

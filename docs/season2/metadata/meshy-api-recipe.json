@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0",
+  "project": "manhattan-free-roam",
+  "season": 2,
+  "provider": "Meshy OpenAPI v1",
+  "base_url": "https://api.meshy.ai",
+  "auth_header_template": "Authorization: Bearer $MESHY_API_KEY",
+  "security_rules": [
+    "Store MESHY_API_KEY exclusively in environment variables; never paste into prompts, logs, or git repositories.",
+    "Always redact Authorization headers as Bearer *** in diagnostic logs.",
+    "Do NOT pass Add Low-poly outputs through tools/xmas-models.mjs, which strips normal maps and re-decimates geometry."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "name": "image_to_3d_with_add_low_poly",
+      "method": "POST",
+      "endpoint": "https://api.meshy.ai/openapi/v1/image-to-3d",
+      "headers": {
+        "Authorization": "Bearer $MESHY_API_KEY",
+        "Content-Type": "application/json"
+      },
+      "payload_template": {
+        "image_url": "data:image/png;base64,<BASE64_OF_CONCEPT_PNG>",
+        "model_type": "standard",
+        "ai_model": "meshy-7.5",
+        "geometry_resolution": "2k",
+        "should_texture": false,
+        "target_formats": [
+          "glb"
+        ],
+        "add_low_poly": true,
+        "low_poly_detail": "high",
+        "low_poly_target_formats": [
+          "glb"
+        ]
+      },
+      "measured_benchmark": {
+        "credits": 35,
+        "elapsed_seconds": 37.5,
+        "high_poly_triangles": 997796,
+        "low_poly_triangles": 15770,
+        "baked_normal_map": true
+      }
+    },
+    {
+      "step": 2,
+      "name": "retexture_low_poly_with_pbr",
+      "method": "POST",
+      "endpoint": "https://api.meshy.ai/openapi/v1/retexture",
+      "headers": {
+        "Authorization": "Bearer $MESHY_API_KEY",
+        "Content-Type": "application/json"
+      },
+      "payload_template": {
+        "input_task_id": "<LOW_POLY_TASK_ID_FROM_STEP_1>",
+        "image_style_url": "data:image/png;base64,<BASE64_OF_SAME_CONCEPT_PNG>",
+        "ai_model": "meshy-7",
+        "enable_pbr": true,
+        "enable_original_uv": true,
+        "texture_resolution": "2k",
+        "target_formats": [
+          "glb"
+        ]
+      },
+      "measured_benchmark": {
+        "credits": 10,
+        "elapsed_seconds": 25.4,
+        "output_triangles": 15770,
+        "output_bytes": 7149344,
+        "output_file_in_repo": "public/models/xmas/xmas_mailbox_lp.glb",
+        "textures_included": [
+          "baseColor",
+          "normal",
+          "metallicRoughness"
+        ]
+      }
+    }
+  ],
+  "total_measured_cost_per_prop": {
+    "credits": 45,
+    "elapsed_seconds": 62.9,
+    "triangle_reduction_vs_high_poly": "997,796 -> 15,770 (~63x reduction)",
+    "triangle_reduction_vs_legacy_decimation": "89,996 -> 15,770 (~5.7x reduction with cleaner relief lighting)"
+  },
+  "verified_low_poly_props_in_repo": [
+    {
+      "file": "public/models/xmas/xmas_mailbox_lp.glb",
+      "high_poly_tris": 997796,
+      "low_poly_tris": 15770,
+      "bytes": 7149344
+    },
+    {
+      "file": "public/models/xmas/xmas_sign_lp.glb",
+      "high_poly_tris": 490494,
+      "low_poly_tris": 7464,
+      "bytes": 8315052
+    },
+    {
+      "file": "public/models/xmas/xmas_stop_lp.glb",
+      "high_poly_tris": null,
+      "low_poly_tris": 11480,
+      "bytes": 9076812
+    }
+  ]
+}

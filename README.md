@@ -11,7 +11,13 @@
 
 ## 第二季：平安夜
 
-**直接在浏览器里玩：<https://huangserva.github.io/manhattan-free-roam/>**（用电脑上的 Chrome；第一次打开要下载约 280 MB 的模型，请等进度走完）
+**直接在浏览器里玩：<https://huangserva.github.io/manhattan-free-roam/?start=xmas>**（用电脑上的 Chrome；英文界面加 `&lang=en`；第一次打开要下载约 280 MB 的模型，请等进度走完）
+
+![第二季实机精华：洛克菲勒圣诞树、中央公园光环、皇后区大桥、帝国大厦圣诞帽、终场灯光秀](docs/season2/season2-preview.gif)
+
+- **第二季成片（1 分 37 秒，2K 原画，英文旁白 + 中文字幕）**：[下载原片（465.7 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-zh-sub-2k.mp4) ｜ [英文版（465.6 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-showcase-en-2k.mp4) ｜ [轻量预览版（32.9 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-web-light.mp4)
+- **第二季开源全教程（写给新手）**：[docs/season2/making-of.md](docs/season2/making-of.md)
+- **原图、视频 Release 与元信息素材包（含提示词 / Meshy 7.5 API 配方 / 31 个模型清册）**：[docs/season2/README.md](docs/season2/README.md) · [Release `season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)
 
 ![第二季的第五大道：横跨大街的灯串和飘在半空的姜饼人气球](docs/s2-fifth-avenue.jpg)
 

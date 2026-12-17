@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0",
+  "project": "manhattan-free-roam",
+  "season": 2,
+  "language": "zh-CN / en",
+  "prompts": [
+    {
+      "id": "prompt-mailbox-concept",
+      "section": "03-christmas-props",
+      "title": "Christmas Mailbox Concept Art Prompt (English)",
+      "target_tool": "Concept Image Generator -> Meshy 7.5 Image-to-3D",
+      "prompt": "The same cast-iron Christmas mailbox: three-quarter front view, deep red enamel, gold trim, snow cap, pedestal, raised letters NORTH POLE MAIL above the slot. The words LETTERS TO SANTA are RAISED, cast in bold relief, thick chunky capital letters in three lines that fill the panel. Nothing is engraved or recessed. Plain light grey background, soft even studio lighting. No other text.",
+      "tips": [
+        "Verify letter spelling on the 2D concept image before spending 3D generation credits.",
+        "Raised chunky relief letters reconstruct reliably in 3D; engraved lettering only holds when carved deep and large (as on REINDEER PARKING).",
+        "Specify single object, three-quarter front view, plain light grey background, and soft even lighting to prevent baked hard shadows."
+      ]
+    },
+    {
+      "id": "prompt-place-prop-in-city",
+      "section": "03-christmas-props",
+      "title": "Place Meshy Prop into Browser City (Claude Code)",
+      "target_tool": "Claude Code",
+      "prompt": "我把一个圣诞道具模型放在 public/models/xmas/ 里，文件名是 mailbox.glb。\n请把它摆进城里：立在第五大道洛克菲勒中心入口的人行道上，高约 4 米，\n正面朝向马路。放好以后截一张白天、一张夜里的图给我看，\n并告诉我它有多少个三角面、浏览器帧率有没有掉。"
+    },
+    {
+      "id": "prompt-city-snow-shader",
+      "section": "04-city-snow",
+      "title": "Procedural Upward-Facing Snow Shader Rule (Claude Code)",
+      "target_tool": "Claude Code",
+      "prompt": "给整座城加一场雪，规则只有一条：朝上的面才积雪，越朝上越多，墙面不积。\n草地积满，楼顶接近积满，人行道少一点，马路被车压过只剩零星几块并且整体变暗。\n每种地面的积雪量写成一个单独的数字，方便我调。\n再加飘雪，只在镜头附近生成。改完给我同一机位的前后对比图。",
+      "parameters": {
+        "snow_coverage": {
+          "grass": 1.0,
+          "roof": 0.96,
+          "sidewalk": 0.8,
+          "park_path": 0.5,
+          "road": 0.34
+        },
+        "road_asphalt_darken_ratio": 0.3
+      }
+    },
+    {
+      "id": "prompt-procedural-street-layer",
+      "section": "05-street-layer",
+      "title": "Procedural Street Furniture & Chunk Streaming (Claude Code)",
+      "target_tool": "Claude Code",
+      "prompt": "人行道现在是空的。请按地图数据把街道这一层补齐：\n路灯杆放在每个已有路灯光源的正下方；每根灯杆往马路对面拉一串灯；\n路口对角放红绿灯和街名牌，用地图里的真实街名；朝街的楼面挂遮阳篷和店名。\n不要手摆任何一件。把地图切成 160 米一格，只搭我周围 380 米内的格子，\n超过 500 米就拆掉。加一个网址参数，能关掉这一层做前后对比。",
+      "parameters": {
+        "total_procedural_items": 27853,
+        "breakdown": {
+          "traffic_lights_and_street_signs": 1784,
+          "awnings_and_shopfronts": 13144,
+          "lampposts_and_cross_street_light_strings": 12925
+        },
+        "grid_cell_meters": 160,
+        "load_radius_meters": 380,
+        "unload_radius_meters": 500,
+        "hysteresis_margin_meters": 120,
+        "debug_toggle_url_param": "?street=0"
+      }
+    },
+    {
+      "id": "prompt-gift-delivery-gameplay",
+      "section": "06-gift-delivery-gameplay",
+      "title": "3-Minute Landmark Sleigh Gift Delivery Loop (Claude Code)",
+      "target_tool": "Claude Code",
+      "prompt": "在城里做一个 3 分钟的送礼物玩法：12 个烟囱，每个上方一道光柱，按 X 投礼物，\n投空罚 5 秒，送完全城亮灯。把烟囱沿一条经过主要地标的航线排开，\n沿途挂光环，穿过一个减 4 秒、加速、放烟花。撞到楼不要停死，顺着墙滑开。\n做完以后，你自己玩一遍，列出还不好玩的三个地方，再提议下一步。",
+      "parameters": {
+        "city_buildings": 20077,
+        "city_road_segments": 14730,
+        "city_trees": 32407,
+        "chimneys_per_round": 12,
+        "time_limit_seconds": 180,
+        "miss_penalty_seconds": 5,
+        "golden_rings": 11,
+        "ring_time_bonus_seconds": 4,
+        "landmarks_on_route": [
+          "Rockefeller Center",
+          "Fifth Avenue",
+          "Central Park",
+          "Queensboro Bridge",
+          "Chrysler Building",
+          "Empire State Building",
+          "Times Square"
+        ],
+        "queensboro_bridge_bulbs": 1584,
+        "star_thresholds_seconds": {
+          "three_stars_lte": 100,
+          "two_stars_lte": 140
+        }
+      }
+    },
+    {
+      "id": "prompt-claude-code-meshy-api",
+      "section": "07-meshy-api",
+      "title": "Automated Meshy 7.5 Add Low-poly + Retexture API Workflow (Claude Code)",
+      "target_tool": "Claude Code + Meshy OpenAPI v1",
+      "prompt": "用 Meshy API 把 concept.png 做成一个能进浏览器游戏的道具，保存为 mailbox.glb。\n密钥在环境变量 MESHY_API_KEY 里，不要打印、不要写进任何文件。步骤：\n1. 查余额；\n2. POST /openapi/v1/image-to-3d：ai_model 用 meshy-7.5，geometry_resolution 2k，\n   should_texture false，add_low_poly true，low_poly_detail high，格式 glb；\n3. 每 10 秒查一次，直到 SUCCEEDED；\n4. POST /openapi/v1/retexture：input_task_id 用低模的任务 id，ai_model 用 meshy-7，\n   image_style_url 用同一张概念图，enable_pbr true，texture_resolution 2k；\n5. 下载高模、低模、上色后的低模，报告每个文件的三角面数、贴图和花掉的积分；\n6. 把上色后的低模放进游戏，不要走减面脚本，确认材质用上了法线贴图，\n   夜里给我拍一张走到跟前的截图。"
+    }
+  ]
+}
