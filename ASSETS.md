@@ -12,10 +12,11 @@
 | 树的贴图 | `public/models/trees/tree-*.png` | 由 `tools/tree-bake.mjs` 用程序画出 | 随代码，MIT |
 | 时代广场的广告海报 | `assets/ads.png` | 由 `tools/make_ads.py` 用程序画出。品牌名全部是编的，如与真实品牌重名纯属巧合 | CC BY 4.0 |
 | 镜头和剪辑表 | `shots/` | 本项目 | 随代码，MIT |
-| 制作过程文章和配图 | `docs/` | 本项目 | CC BY 4.0，下面两项除外 |
+| 制作过程文章和配图 | `docs/` | 本项目 | CC BY 4.0，网站截图和电影封面见各自条目 |
 | 文章里的 OpenStreetMap 网站截图 | `docs/11-osm-site.jpg`、`docs/12-osm-building.jpg` | openstreetmap.org | 地图 © OpenStreetMap contributors，瓦片为 CC BY-SA 2.0 |
 | 文章里的 Tripo 网站截图 | `docs/16-tripo-list.jpg`、`docs/17-tripo-model.jpg` | tripo3d.ai | 仅作说明工具用途的截图，界面版权归 Tripo |
-| 第二季教程文章、原图与预览动图 | `docs/season2/`（`making-of.md`、`README.md`、`season2-preview.gif`、`images/*.jpg`） | 本项目（游戏实机截屏 + Blender 4.5 Cycles 4K 渲染） | CC BY 4.0，下面一项除外 |
+| 第二季教程文章、原图与预览动图 | `docs/season2/`（`making-of.md`、`README.md`、`season2-preview.gif`、`images/*.jpg`） | 本项目（游戏实机截屏 + Blender 4.5 Cycles 4K 渲染） | CC BY 4.0，Meshy 网站截图和 UE5 电影封面除外 |
+| 第二季 UE5 电影封面 | [东河烟花](docs/season2/images/poster-04-christmas-eve-ue5.jpg) | 《Three Minutes to Christmas》画面 | 随电影版，见下方说明 |
 | 第二季教程里的 Meshy 网站截图 | `docs/season2/images/13-meshy-web-add-lowpoly-ui.jpg`、`docs/season2/images/14-meshy-web-retexture-download.jpg` | meshy.ai | 仅作说明工具用途的截图，界面版权归 Meshy |
 | 第二季资产元信息 JSON | `docs/season2/metadata/*.json` | 本项目 | 随代码，MIT |
 
@@ -24,6 +25,7 @@
 | 内容 | 位置 | 来源 | 授权 |
 | --- | --- | --- | --- |
 | 第一季完整成片（2K，630 MiB） | Release [`film-2k`](https://github.com/huangserva/manhattan-free-roam/releases/tag/film-2k) | 本项目 | CC BY 4.0（配乐与旁白归属见下方说明） |
+| 第二季《Three Minutes to Christmas》电影版与预览 | [4K 电影版](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-4k.mp4) · [轻量预览](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4) | 本项目使用游戏资产，以 Unreal Engine 5 离线渲染 | 电影、音轨与电影封面未另行声明开放许可 |
 | 第二季 2K 实机展示片、实机演示片段与 4K 无损 Cycles 渲染图（7 个附件，共 1.16 GiB） | Release [`season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media) | 本项目（Three.js 实机录制 + Blender 4.5 Cycles 4K 渲染） | CC BY 4.0；3D 圣诞道具由 Meshy 生成 |
 
 ## 仓库里没有的
@@ -32,8 +34,8 @@
 | --- | --- | --- |
 | 生成工具给出的原始模型 | 体积大（约 4 GB），仓库里带的是处理后的版本 | 自己生成，见 [README](README.md) 的“模型”一节 |
 | 成片的配乐 | 本项目自有配乐，保留在成片音轨中 | 随成片收听 |
-| 成片的旁白音频 | 用 CosyVoice 合成，可以自己重新生成 | 旁白稿在 `docs/making-of.md` 第六步 |
-| 渲染出的画面和成片 | 体积大（近 10 GB） | 成片链接见 README；也可以按 README 自己渲染 |
+| 第一季成片的旁白音频 | 用 CosyVoice 合成，可以自己重新生成 | 旁白稿在 `docs/making-of.md` 第六步 |
+| 渲染出的画面和成片 | 体积大（近 10 GB） | 成片链接见 README。第一季的渲染流程见 README，第二季电影版的 UE5 工程未随附 |
 | OpenStreetMap 原始下载 | 可以随时重新下载 | `npm run data:fetch` |
 
 ## 用到的开源软件
@@ -41,7 +43,7 @@
 - [Three.js](https://threejs.org/)（MIT）：浏览器里的 3D 绘制。
 - [Vite](https://vitejs.dev/)（MIT）：开发服务器。
 - [glTF-Transform](https://gltf-transform.dev/)、[meshoptimizer](https://github.com/zeux/meshoptimizer)、[Draco](https://github.com/google/draco)、[sharp](https://sharp.pixelplumbing.com/)：处理模型和贴图。
-- [Blender](https://www.blender.org/)（GPL）：渲染成片。本仓库不包含 Blender，`tools/blender_*.py` 是在 Blender 里运行的脚本。
+- [Blender](https://www.blender.org/)（GPL）：渲染第一季短片和第二季第五大道静帧。本仓库不包含 Blender，`tools/blender_*.py` 是在 Blender 里运行的脚本。
 - [CosyVoice](https://github.com/FunAudioLLM/CosyVoice)（Apache-2.0）：合成旁白。
 - [ffmpeg](https://ffmpeg.org/)：录制和合成视频。
 

@@ -1,11 +1,15 @@
 # 曼哈顿第二季 · 平安夜｜原图、视频与元信息素材包
 # Manhattan Season 2: Christmas Eve — Assets & Metadata Pack
 
-本目录集中存放《曼哈顿 2 · 平安夜》的全部开源教程、高分辨率原图、机器可读元信息与 2K 视频 Release 索引，供品牌方（Meshy）、创作者与开发者直接查阅、校验与复用。
+**Three Minutes to Christmas · 平安夜**
 
-*This directory bundles the complete Season 2 tutorial, high-resolution original images, machine-readable metadata JSONs, and direct download links to the 2K videos & lossless 4K renders hosted on GitHub Releases (`season-2-media`).*
+**[下载 4K 电影版（762.62 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-4k.mp4)**　·　[轻量预览（58.08 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4)　·　[在线试玩](https://huangserva.github.io/manhattan-free-roam/?start=xmas)
 
-![第二季精华预览：洛克菲勒圣诞树、中央公园光环、皇后区大桥、帝国大厦圣诞帽、终场无人机灯光秀](season2-preview.gif)
+[![东河两岸的烟花照亮曼哈顿天际线，点击下载电影预览](images/poster-04-christmas-eve-ue5.jpg)](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4)
+
+电影版共 25 个镜头，68.04 秒。我们在 Unreal Engine 5 里重建了部分街道和建筑立面，沿用游戏里的雪橇、驯鹿和礼物。下方另有浏览器实机录制的 2K 演示、制作教程、原图与资产清单。
+
+*Download the 4K film or its smaller preview above. Both editions include English narration and captions. The 2K showcase below was captured in the browser game.*
 
 ---
 
@@ -13,7 +17,7 @@
 
 - **在线试玩 / Play in Browser**：<https://huangserva.github.io/manhattan-free-roam/?start=xmas>（英文界面加 `&lang=en`）
 - **完整开源教程 / Full Making-of Tutorial (ZH)**：[making-of.md](making-of.md)
-- **GitHub Release（2K 成片与 4K 无损原图）**：[`season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)
+- **GitHub Release（4K 电影、实机演示与无损原图）**：[`season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)
 - **31 个游戏版 Meshy 3D 模型 / 31 In-Repo Meshy GLB Models**：[`public/models/xmas/`](../../public/models/xmas/)（共 148.05 MiB）
 - **第二季镜头与航线配置 / Camera & Route JSONs**：[`shots/xmas/`](../../shots/xmas/)
 
@@ -23,21 +27,23 @@
 
 | 文件 / File | 说明 / Description |
 | --- | --- |
-| [`metadata/manifest.json`](metadata/manifest.json) | 全量资产总索引：25 张原图 + 1 个 GIF + 7 个 Release 附件 + 31 个 `.glb` 模型，含精确分辨率、时长、字节数、SHA-256、来源工具、教程章节与许可证 |
+| [`metadata/manifest.json`](metadata/manifest.json) | 全量资产总索引：26 张图片 + 1 个 GIF + 9 个 Release 附件 + 31 个 `.glb` 模型，含精确分辨率、时长、字节数、SHA-256、来源工具、教程章节与许可证 |
 | [`metadata/models.json`](metadata/models.json) | `public/models/xmas/` 全部 31 个 Meshy 圣诞模型清册（含三角面数、贴图通道、是否带法线贴图、游戏场景摆放与尺寸参数、SHA-256） |
 | [`metadata/prompts.json`](metadata/prompts.json) | 第二季 6 段核心创作与工程提示词（邮筒概念图、摆道具、着色器积雪、27,853 件程序街景、地标送礼物玩法、Claude Code 调 Meshy API）及全部代码数值参数 |
 | [`metadata/meshy-api-recipe.json`](metadata/meshy-api-recipe.json) | Meshy 7.5 Add Low-poly（35 积分）+ Meshy 7 Retexture（10 积分）无密钥复现模板（`Authorization: Bearer $MESHY_API_KEY`）与 997,796 → 15,770 面实测基准 |
 
 ---
 
-## 2. 2K 原画视频与 4K 无损渲染图 / GitHub Release (`season-2-media`)
+## 2. 4K 电影、2K 实机演示与 4K 无损渲染图 / GitHub Release (`season-2-media`)
 
-为保持 Git 仓库轻量与 GitHub Pages 快速加载，全部大体积 2K 原画视频与 4K 无损 Cycles PNG 统一托管在 GitHub Release [`season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)（直链下载，无需 Git LFS）：
+视频和无损 PNG 存放在 [GitHub Release](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)，共 9 个文件，约 1.95 GiB。可以按需单独下载。
 
 | 文件名 / Filename | 分辨率 / 帧率 | 时长 | 大小 | 说明 / Description | 下载直链 |
 | --- | --- | ---: | ---: | --- | --- |
-| `season2-trailer-zh-sub-2k.mp4` | 2560×1072 @ 24fps | 97.5s | 465.66 MiB | 主展示片（英文旁白 + 中文字幕，2K 原画） | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-zh-sub-2k.mp4) |
-| `season2-showcase-en-2k.mp4` | 2560×1072 @ 24fps | 97.5s | 465.62 MiB | 国际展示帖成片（英文，2K 原画） | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-showcase-en-2k.mp4) |
+| `season2-christmas-eve-ue5-4k.mp4` | 3840×1608 @ 24fps | 68.04s | 762.62 MiB | UE5 电影版，英文旁白与英文字幕 | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-4k.mp4) |
+| `season2-christmas-eve-ue5-preview.mp4` | 1280×536 @ 24fps | 68.04s | 58.08 MiB | UE5 电影版完整预览 | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4) |
+| `season2-trailer-zh-sub-2k.mp4` | 2560×1072 @ 24fps | 97.5s | 465.66 MiB | 实机演示（英文旁白 + 中文字幕，2K 原画） | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-zh-sub-2k.mp4) |
+| `season2-showcase-en-2k.mp4` | 2560×1072 @ 24fps | 97.5s | 465.62 MiB | 实机演示（英文，2K 原画） | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-showcase-en-2k.mp4) |
 | `season2-gameplay-route-2k.mp4` | 2560×1440 @ 30fps | 11.5s | 83.00 MiB | 实机片段：第五大道起飞穿光环入中央公园（无声） | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-gameplay-route-2k.mp4) |
 | `season2-normal-map-closeup-2k.mp4` | 2560×1440 @ 30fps | 19.0s | 46.12 MiB | 实机片段：夜里走近看邮筒凸字与木牌凿字（无声） | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-normal-map-closeup-2k.mp4) |
 | `season2-trailer-web-light.mp4` | 2560×1072 @ 24fps | 97.5s | 32.93 MiB | 97.5 秒展示片轻码率版（适合快速预览下载） | [Download](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-web-light.mp4) |
@@ -46,9 +52,11 @@
 
 ---
 
-## 3. 原图目录清单 / Original Images (`images/`, 25 JPGs, 40.67 MiB)
+## 3. 图片清单 / Images (`images/`, 26 JPGs, 40.98 MiB)
 
-所有 25 张图片均为原始无损再编码直出的高清 JPG（不含二次压缩），精确校验值见 [`metadata/manifest.json`](metadata/manifest.json)：
+下图为游戏实机预览。原图及封面的分辨率、文件大小和 SHA-256 见 [资产清单](metadata/manifest.json)。
+
+![第二季精华预览：洛克菲勒圣诞树、中央公园光环、皇后区大桥、帝国大厦圣诞帽、终场无人机灯光秀](season2-preview.gif)
 
 | 文件 / File | 分辨率 | 大小 | 对应章节 / 用途 |
 | --- | --- | ---: | --- |
@@ -75,6 +83,7 @@
 | [`poster-01-trailer.jpg`](images/poster-01-trailer.jpg) | 2560×1072 | 0.34 MiB | 视频封面：`season2-trailer-zh-sub-2k.mp4` |
 | [`poster-02-gift-run.jpg`](images/poster-02-gift-run.jpg) | 2560×1440 | 0.51 MiB | 视频封面：`season2-gameplay-route-2k.mp4` |
 | [`poster-03-walk-up.jpg`](images/poster-03-walk-up.jpg) | 2560×1440 | 0.52 MiB | 视频封面：`season2-normal-map-closeup-2k.mp4` |
+| [`poster-04-christmas-eve-ue5.jpg`](images/poster-04-christmas-eve-ue5.jpg) | 1600×670 | 0.31 MiB | 电影封面，取自东河烟花镜头 |
 | [`render-4k-fifth-ave-lights.jpg`](images/render-4k-fifth-ave-lights.jpg) | 3840×2160 | 1.59 MiB | 第五大道圣诞灯串与气球 Cycles 4K 渲染图（无损 PNG 见 Release） |
 | [`render-4k-fifth-ave-uptown.jpg`](images/render-4k-fifth-ave-uptown.jpg) | 3840×2160 | 1.69 MiB | 第五大道北望洛克菲勒中心 Cycles 4K 渲染图（无损 PNG 见 Release） |
 
@@ -82,6 +91,7 @@
 
 ## 4. 授权说明 / License
 
-- **教程图文、预览动图、2K 视频与 4K 渲染图**：CC BY 4.0（署名来自本项目；3D 模型注明由 Meshy 生成）。
+- 4K 电影版、轻量预览和电影封面的使用说明见 [ASSETS.md](../../ASSETS.md)。
+- **教程图文、实机预览动图、2K 视频与 4K Cycles 渲染图**：CC BY 4.0（署名来自本项目；3D 模型注明由 Meshy 生成）。
 - **Meshy 网页界面截图**（`images/13-meshy-web-add-lowpoly-ui.jpg`、`images/14-meshy-web-retexture-download.jpg`）：仅作教程说明用途，界面版权归 [Meshy](https://www.meshy.ai/)。
 - **元信息 JSON 与脚本配置**：MIT。完整归属见根目录 [ASSETS.md](../../ASSETS.md)。

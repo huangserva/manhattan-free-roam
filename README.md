@@ -1,21 +1,28 @@
 # 曼哈顿漫游 · manhattan-free-roam
 
-一座能在浏览器里走路、开车、飞行的曼哈顿中城，外加一套把它渲染成 2K 短片的流程。城市用真实地图数据生成，代码全部由 AI 编程助手写成。这是一个向 GTA 致敬的爱好者作品。
-
-![成片精彩片段：俯冲入城、帝国大厦、大道穿行、时代广场、灯光秀](docs/film-preview.gif)
-
-- **成片（60 秒，2K，带配乐和旁白）**：[下载原片（约 630 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/film-2k/film-2k.mp4)
-- **制作过程，写给新手**：[docs/making-of.md](docs/making-of.md)
-
-*An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap data), plus the Blender/Cycles pipeline that rendered it as a 60-second 2K film. All code was written by AI coding assistants. The README is in Chinese; the code comments are in English.*
+我们用 Three.js 和 OpenStreetMap 数据搭建了曼哈顿中城。打开浏览器，你可以沿第五大道开车，也可以在平安夜驾驶雪橇飞过整座城。
 
 ## 第二季：平安夜
 
-**直接在浏览器里玩：<https://huangserva.github.io/manhattan-free-roam/?start=xmas>**（用电脑上的 Chrome；英文界面加 `&lang=en`；第一次打开要下载约 280 MB 的模型，请等进度走完）
+**Three Minutes to Christmas**　·　UE5 电影短片　·　68 秒
+
+**[下载 4K 电影版（762.62 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-4k.mp4)**　·　[轻量预览（58.08 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4)　·　[在线试玩](https://huangserva.github.io/manhattan-free-roam/?start=xmas)
+
+[![东河两岸的烟花照亮曼哈顿天际线，点击下载电影预览](docs/season2/images/poster-04-christmas-eve-ue5.jpg)](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4)
+
+距离圣诞节只剩三分钟。雪橇越过皇后区大桥，最后一份礼物落在圣诞树旁。窗灯沿着街道一盏盏亮起，烟花升上东河两岸的夜空。
+
+电影沿用游戏里的城市和 [Meshy](https://www.meshy.ai/) 圣诞模型，用 Unreal Engine 5 离线渲染。为配合镜头，部分街道、建筑和地标间距经过调整。电影版为 3840 × 1608、24 帧/秒，配有英文旁白和英文字幕。
+
+*[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=xmas&lang=en) · [Download the 4K short film](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-4k.mp4) · [Smaller preview](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4). The film features English narration and captions. We adapted the game’s buildings and streets for the camera in Unreal Engine 5.*
+
+### 浏览器游戏与实机演示
+
+[在电脑上试玩平安夜](https://huangserva.github.io/manhattan-free-roam/?start=xmas)。建议使用 Chrome，首次加载需要下载约 280 MB 的模型。走到洛克菲勒中心的圣诞树前，按 `R` 驾驶雪橇，按 `X` 投递礼物。
 
 ![第二季实机精华：洛克菲勒圣诞树、中央公园光环、皇后区大桥、帝国大厦圣诞帽、终场灯光秀](docs/season2/season2-preview.gif)
 
-- **第二季成片（1 分 37 秒，2K 原画，英文旁白 + 中文字幕）**：[下载原片（465.7 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-zh-sub-2k.mp4) ｜ [英文版（465.6 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-showcase-en-2k.mp4) ｜ [轻量预览版（32.9 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-web-light.mp4)
+- **第二季实机演示（97.5 秒，2K）**　[英文旁白、中文字幕（465.7 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-zh-sub-2k.mp4) ｜ [英文版（465.6 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-showcase-en-2k.mp4) ｜ [轻量预览版（32.9 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-trailer-web-light.mp4)
 - **第二季开源全教程（写给新手）**：[docs/season2/making-of.md](docs/season2/making-of.md)
 - **原图、视频 Release 与元信息素材包（含提示词 / Meshy 7.5 API 配方 / 31 个模型清册）**：[docs/season2/README.md](docs/season2/README.md) · [Release `season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)
 
@@ -30,7 +37,13 @@
 - **有事做了**：走到圣诞树前按 `R` 驾上雪橇，三分钟内把礼物送进 12 个亮着光柱的烟囱（按 `X` 投）。路线穿过曼哈顿的地标：沿第五大道北上，贴着中央公园的雪地飞，沿皇后区大桥的桥顶过河，绕过克莱斯勒大厦和帝国大厦的塔冠，再钻进时代广场。一路上挂着 11 个金色光环，穿过去会放烟花、加速、还省 4 秒；穿过桥头第一个光环，整座桥的灯会从曼哈顿一头亮到另一头。全部送完，全城点灯。
 - **能走到跟前看了**：邮筒、木牌这类道具用 Meshy 7.5 的 Add Low-poly 生成：一万个面左右的低模，高模的表面细节烘进法线贴图，走到跟前字还是凸出来的。
 
-第一季的代码还在：标签 [`season-1`](https://github.com/huangserva/manhattan-free-roam/tree/season-1)。
+## 第一季 · 曼哈顿漫游
+
+![成片精彩片段：俯冲入城、帝国大厦、大道穿行、时代广场、灯光秀](docs/film-preview.gif)
+
+- [下载第一季 2K 短片（60 秒，约 630 MiB）](https://github.com/huangserva/manhattan-free-roam/releases/download/film-2k/film-2k.mp4)
+- [第一季制作教程（Blender / Cycles）](docs/making-of.md)
+- [第一季源代码](https://github.com/huangserva/manhattan-free-roam/tree/season-1)
 
 ## 里面有什么
 
@@ -117,6 +130,8 @@ node tools/record.mjs shots/trailer3.json
 
 ## 渲染成电影画面（进阶）
 
+下面介绍第一季 2K 短片的 Blender 工作流程。第二季电影版用 Unreal Engine 5 制作，本仓库提供[成片和预览](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)，未附 UE5 工程。
+
 这一步用 [Blender](https://www.blender.org/) 的 Cycles 渲染器，需要一块 NVIDIA 显卡。我们用的是 Blender 4.5 和一块 24 GB 显存的租用云显卡：2560×1440 下每帧 16 到 21 秒，全片约 3,450 帧，渲一遍约 17 小时。不要在没有独立显卡的电脑上试，会卡死。
 
 **一、在自己的电脑上导出**
@@ -164,7 +179,7 @@ node tools/assemble.mjs shots/film-cut.json --out renders/film/picture.mp4 --crf
 
 得到的是没有声音的画面。配乐和旁白要你自己准备：`tools/mix_soundtrack.py` 按一张时间表把音乐和旁白混成一条音轨，再用 ffmpeg 和画面合在一起。成片的旁白稿和做法见[文章](docs/making-of.md)第六步。
 
-> 说明：`tools/render/` 里的两个脚本是从我们实际使用的脚本改写成通用写法的（去掉了写死的路径），改写后的版本只做过语法检查，没有在新机器上完整跑过。导出和烘焙两步验证过：生成的文件和成片当时用的完全一致。
+> 说明：`tools/render/` 里的两个脚本是从我们实际使用的脚本改写成通用写法的（改成了可配置的路径），改写后的版本只做过语法检查，没有在新机器上完整跑过。导出和烘焙两步验证过：生成的文件和成片当时用的完全一致。
 
 ## 文件夹说明
 
@@ -187,10 +202,10 @@ node tools/assemble.mjs shots/film-cut.json --out renders/film/picture.mp4 --crf
 - **3D 模型**：AI 生成，CC BY 4.0。第二季的圣诞模型由 Meshy 生成；每一类模型的来源见 ASSETS.md。
 - **其他素材**，以及没有放进仓库的东西（配乐、旁白）：见 [ASSETS.md](ASSETS.md)。
 
-本项目是爱好者作品，与 Rockstar Games、Take-Two Interactive 没有任何关系。
+本项目是向 GTA 致敬的爱好者作品，与 Rockstar Games、Take-Two Interactive 没有任何关系。
 
 ## 致谢
 
-OpenStreetMap 的贡献者们、Three.js、Blender、Tripo、CosyVoice、ffmpeg，以及写下全部代码的 Claude Code 和 Codex。
+OpenStreetMap 的贡献者们、Three.js、Blender、Unreal Engine 5、Tripo、CosyVoice、ffmpeg，以及写下全部代码的 Claude Code 和 Codex。
 
 第二季的圣诞模型由 [Meshy](https://www.meshy.ai/) 生成。

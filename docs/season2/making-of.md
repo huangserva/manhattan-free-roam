@@ -2,6 +2,10 @@
 
 ![曼哈顿 2 · 平安夜封面](images/00-cover-christmas-eve.jpg)
 
+> [下载《Three Minutes to Christmas》4K 电影版](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-4k.mp4) · [轻量预览](https://github.com/huangserva/manhattan-free-roam/releases/download/season-2-media/season2-christmas-eve-ue5-preview.mp4)
+>
+> 电影用 UE5 离线渲染，下文介绍浏览器游戏的制作与实机录制。
+>
 > 第二季素材包与元信息总览见 [docs/season2/README.md](README.md) · 机器可读清单见 [metadata/manifest.json](metadata/manifest.json) · 视频原画与 4K 无损图见 [Release `season-2-media`](https://github.com/huangserva/manhattan-free-roam/releases/tag/season-2-media)。
 
 我把真实地图搭出的曼哈顿中城，变成了下雪的平安夜：坐上雪橇，3 分钟把 12 份礼物投进 12 个烟囱，一路穿过 6 个地标。打开浏览器就能玩，代码全部开源。
