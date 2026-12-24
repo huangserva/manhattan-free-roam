@@ -8,7 +8,7 @@
 // textured model when one exists; far away, cars stay as the stand-in.
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel, modelManifest } from './web-models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatMaterial, glowMaterial, carMaterial } from './shaders.js';
 
@@ -163,7 +163,9 @@ export function bake(scene) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    if (g.index) g = g.toNonIndexed();
+    // Keep shared vertices indexed to reduce memory use during loading and rendering.
+    // Preserve the original flat-shaded fallback on meshes without authored normals.
+    if (g.index && !g.attributes.normal) g = g.toNonIndexed();
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
@@ -173,6 +175,9 @@ export function bake(scene) {
     if (!bump && m && m.normalMap) bump = m.normalMap;
   });
   if (!parts.length) throw new Error('model has no meshes');
+  if (parts.some(g => g.index) && parts.some(g => !g.index)) {
+    for (const [i, g] of parts.entries()) if (g.index) parts[i] = g.toNonIndexed();
+  }
   if (map) {
     map.colorSpace = THREE.NoColorSpace; // colours are used as authored, like everything else here
     map.anisotropy = 4;
@@ -252,18 +257,15 @@ export class Cars {
   async loadModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/cars/') {
     let manifest;
     try {
-      const res = await fetch(base + 'manifest.json');
-      if (!res.ok) return [];
-      manifest = await res.json();
+      manifest = await modelManifest(base);
     } catch {
       return [];
     }
-    const loader = new GLTFLoader();
     const loaded = [];
     for (const [type, cfg] of Object.entries(manifest)) {
       if (!CAR_TYPES[type]) continue;
       try {
-        const gltf = await loader.loadAsync(base + cfg.file);
+        const gltf = await loadModel(base + cfg.file);
         const { geo, map } = normalise(gltf.scene, CAR_TYPES[type], cfg.flip);
         if (!map) throw new Error('model has no colour texture');
         const model = this.models[type];

@@ -6,7 +6,7 @@
 // replaces are then left out of the city (see the `lm` tag on buildings).
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel, modelManifest } from './web-models.js';
 import { landmarkMaterial } from './shaders.js';
 import { bake } from './cars.js';
 
@@ -57,35 +57,37 @@ const FAR_MAX_HEIGHT_PX = 240;
 const FAR_HYSTERESIS = 0.1;
 
 // Returns Map id -> { geo, map, farGeo? } from public/models/landmarks/manifest.json.
-export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/landmarks/') {
+export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/landmarks/', progress = () => {}) {
   const models = new Map();
   let manifest;
   try {
-    const res = await fetch(base + 'manifest.json');
-    if (!res.ok) return models;
-    manifest = await res.json();
+    manifest = await modelManifest(base);
   } catch {
     return models;
   }
-  const loader = new GLTFLoader();
-  for (const [id, cfg] of Object.entries(manifest)) {
+  const entries = Object.entries(manifest);
+  let done = 0;
+  const modelsById = await Promise.all(entries.map(async ([id, cfg]) => {
     try {
-      const { geo, map } = bake((await loader.loadAsync(base + cfg.file)).scene);
+      const { geo, map } = bake((await loadModel(base + cfg.file)).scene);
       if (!map) throw new Error('model has no colour texture');
       map.anisotropy = 8;
       const model = { geo, map };
-      models.set(id, model);
       if (cfg.far) {
         try {
-          model.farGeo = bake((await loader.loadAsync(base + cfg.far)).scene).geo;
+          model.farGeo = bake((await loadModel(base + cfg.far)).scene).geo;
         } catch (err) {
           console.warn(`landmark "${id}" far model not used:`, err.message);
         }
       }
+      return [id, model];
     } catch (err) {
       console.warn(`landmark "${id}" not used:`, err.message);
+    } finally {
+      progress(++done, entries.length);
     }
-  }
+  }));
+  for (const pair of modelsById) if (pair) models.set(...pair);
   return models;
 }
 

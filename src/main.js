@@ -17,6 +17,7 @@ import { Surfaces } from './surfaces.js';
 import { GameAudio } from './audio.js';
 import { People } from './people.js';
 import { Pedestrians } from './pedestrians.js';
+import { startModels, finishModels } from './web-models.js';
 import { loadLandmarkModels, placeLandmarks } from './landmarks.js';
 import { addBridgeStructures } from './bridges.js';
 import { Director } from './director.js';
@@ -34,6 +35,10 @@ const overlay = $('overlay');
 const overlayTitle = $('overlay-title');
 const overlayText = $('overlay-text');
 
+const packs = $('overlay-packs');
+startModels((done, total) => {
+  packs.textContent = done === total ? '' : L(`已处理 ${done} / ${total} 组城市模型`, `City models · ${done} of ${total} groups`);
+});
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // edges are smoothed in post.js, where the scene is drawn
 const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
@@ -611,7 +616,9 @@ async function boot() {
   $('area').textContent = city.meta.name;
 
   overlayText.textContent = L('安放地标…', 'Setting down the landmarks…');
-  const landmarks = placeLandmarks(scene, city, await loadLandmarkModels());
+  const landmarks = placeLandmarks(scene, city, await loadLandmarkModels(undefined, (done, total) => {
+    overlayText.textContent = L(`安放地标 ${done} / ${total}`, `Placing landmarks ${done} / ${total}`);
+  }));
   world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks);
   {
     // what lights the streets at night: every street lamp, and the screens of Times Square
@@ -659,6 +666,8 @@ async function boot() {
   traffic = new Traffic(graph, models);
   shadow = new SunShadow(renderer, scene);
   people = new People(scene);
+  overlayText.textContent = L('准备行人动作…', 'Preparing the pedestrians…');
+  await new Promise((r) => setTimeout(r));
   const characters = await people.loadModels();
   peds = new Pedestrians(city.roads, { count: 220, radius: 170, kinds: people.kinds });
   lightShow = new LightShow(scene, colliders);
@@ -673,7 +682,11 @@ async function boot() {
   nav.onClose = start;
 
   overlayText.textContent = L('挂彩灯、套驯鹿…', 'Hanging the lights, harnessing the reindeer…');
+  await new Promise((r) => setTimeout(r));
   xmas = await createXmas({ scene, city, trees, bridge: bridges.queensboro });
+  finishModels();
+  overlayText.textContent = L('布置街道…', 'Dressing the streets…');
+  await new Promise((r) => setTimeout(r));
   peds.setObstacles(xmas.obstacles()); // people on foot walk round the Christmas pieces
   // (?street=0 leaves the pavements bare, as they were: for before-and-after pictures)
   if (new URLSearchParams(location.search).get('street') !== '0') street = createStreet({ scene, city, colliders, lamps: world.lamps, obstacles: xmas.obstacles() });
@@ -713,9 +726,13 @@ async function boot() {
     director, camera, player: p,
     extras: [['KeyZ', 'Z', '录制当前镜头成视频', () => record(director.toJSON(), director.current).catch((err) => console.error(err))]],
   });
+  overlayText.textContent = L('绘制第一帧…', 'Drawing the first frame…');
+  await new Promise((r) => setTimeout(r));
   player = p;
   resize();
 
+  // Start drawing once the scene is assembled, not behind the opaque loading card.
+  frame();
   const s = world.stats;
   $('counts').textContent = L(`${s.buildings.toLocaleString()} 栋楼 · ${s.roads.toLocaleString()} 段路 · ${s.trees.toLocaleString()} 棵树 · ${cars.parkedCount.toLocaleString()} 辆停着的车`, `${s.buildings.toLocaleString()} buildings · ${s.roads.toLocaleString()} road segments · ${s.trees.toLocaleString()} trees · ${cars.parkedCount.toLocaleString()} parked cars`);
   overlayTitle.textContent = city.meta.name;
@@ -726,8 +743,8 @@ async function boot() {
   window.__game = { tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
 }
 
-frame();
 boot().catch((err) => {
+  finishModels();
   console.error(err);
   overlayTitle.textContent = L('加载失败', 'It did not load');
   overlayText.textContent = String(err.message || err);

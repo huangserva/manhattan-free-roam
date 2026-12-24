@@ -5,7 +5,7 @@
 // people as they are (see pedestrians.js for the fields).
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel, modelManifest } from './web-models.js';
 import { figureMaterial, vatMaterial } from './shaders.js';
 
 const CAP = 420;
@@ -223,21 +223,19 @@ export class People {
   async loadModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/people/') {
     let manifest;
     try {
-      const res = await fetch(base + "manifest.json");
-      if (!res.ok) return [];
-      manifest = await res.json();
+      manifest = await modelManifest(base);
     } catch {
       return [];
     }
-    const loader = new GLTFLoader(), loaded = [];
+    const loaded = [];
     let next = 0;
     for (const [name, cfg] of Object.entries(manifest)) {
       try {
-        const gltf = await loader.loadAsync(base + cfg.base);
+        const gltf = await loadModel(base + cfg.base);
         const clips = [];
         for (const [clipName, file] of Object.entries(cfg.clips)) {
           // every export of one character shares its skeleton, so a clip from another file plays on this one
-          const src = file === cfg.base ? gltf : await loader.loadAsync(base + file);
+          const src = file === cfg.base ? gltf : await loadModel(base + file);
           const clip = src.animations.find((a) => a.name.toLowerCase().includes(clipName)) || src.animations[0];
           if (clip) clips.push({ name: clipName, clip });
         }

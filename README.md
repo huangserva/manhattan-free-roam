@@ -18,7 +18,7 @@
 
 ### 浏览器游戏与实机演示
 
-[在电脑上试玩平安夜](https://huangserva.github.io/manhattan-free-roam/?start=xmas)。建议使用 Chrome，首次加载需要下载约 280 MB 的模型。走到洛克菲勒中心的圣诞树前，按 `R` 驾驶雪橇，按 `X` 投递礼物。
+[在电脑上试玩平安夜](https://huangserva.github.io/manhattan-free-roam/?start=xmas)。建议使用 Chrome。首次进入约需下载 50 MB，游戏会在后台按需加载高清贴图。走到洛克菲勒中心的圣诞树前，按 `R` 驾驶雪橇，按 `X` 投递礼物。
 
 ![第二季实机精华：洛克菲勒圣诞树、中央公园光环、皇后区大桥、帝国大厦圣诞帽、终场灯光秀](docs/season2/season2-preview.gif)
 
@@ -69,6 +69,10 @@ npm run dev
 ```
 
 然后用 Chrome 打开 <http://localhost:5183>，点一下画面就可以开始。
+
+开发模式直接读取 `public/models/` 里的原始文件。要在本机测试线上版的加载速度，先运行 `npm run build`，再运行 `npm run preview`，打开终端给出的地址。
+
+构建时，`tools/web-models.mjs` 会生成分组下载的模型包。静态网格用 Draco 压缩，保留原有三角面。圣诞树和天使雕像直接使用原始贴图，其余大型贴图先显示小图，进入画面后再加载原图。浏览器允许缓存时，再次打开游戏可以复用已下载的模型包。若要对照原始模型，可在网址后加 `?original=1`，圣诞入口则用 `?start=xmas&original=1`。
 
 | 按键 | 作用 |
 | --- | --- |

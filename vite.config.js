@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { defineConfig } from 'vite';
+import { webModels } from './tools/web-models.mjs';
 
 // Recording (src/recorder.js) sends the game's frames here one at a time as raw pixels. They go straight
 // into ffmpeg, which shrinks them to the video's size (the frames are drawn larger, for clean edges) and
@@ -101,4 +102,4 @@ function capture() {
 }
 
 // BASE_PATH: the path the built site is served under (a GitHub project page: /<repository>/)
-export default defineConfig({ base: process.env.BASE_PATH || '/', plugins: [capture()] });
+export default defineConfig({ base: process.env.BASE_PATH || '/', plugins: [capture(), webModels()] });

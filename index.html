@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>曼哈顿漫游</title>
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="%BASE_URL%city.json" as="fetch" crossorigin />
+    <link rel="preload" href="%BASE_URL%models/trees/tree-sprays.png" as="image" fetchpriority="low" crossorigin />
+    <link rel="preload" href="%BASE_URL%models/trees/tree-impostors.png" as="image" fetchpriority="low" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -71,6 +75,7 @@
       <div class="card">
         <h1 id="overlay-title" data-en="Loading New York…">正在加载纽约…</h1>
         <p id="overlay-text" data-en="Getting ready…">准备中…</p>
+        <p id="overlay-packs"></p>
       </div>
     </div>
 

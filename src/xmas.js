@@ -6,7 +6,7 @@
 // the tree, the sleigh, Santa, the reindeer and the presents were generated with Meshy.
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModel } from './web-models.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { env, carMaterial } from './shaders.js';
 import { bake } from './cars.js';
@@ -196,11 +196,10 @@ function flare(colour, size, { rays = 1, power = 1 } = {}) {
 }
 
 // ---------------------------------------------------------------- models
-const loader = new GLTFLoader();
 // A Meshy model, baked to one mesh and stood on the ground: centred, its base at y = 0, and scaled so
 // that it is `height` tall (or `length` along its longest side). turn: radians about y, applied first.
 async function prop(name, { height, length, turn = 0 }) {
-  const { geo, map, bump } = bake((await loader.loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/xmas/${name}.glb`)).scene);
+  const { geo, map, bump } = bake((await loadModel(`${import.meta.env?.BASE_URL ?? '/'}models/xmas/${name}.glb`)).scene);
   if (!map) throw new Error(`${name}: no colour texture`);
   map.anisotropy = 8;
   if (bump) bump.anisotropy = 8;
@@ -432,28 +431,46 @@ function streetTreeLights(scene, city, trees) {
     }
     return hit;
   };
-  const data = city.trees, r = rnd(77), PER = 46, places = [], colours = [];
-  const warm = [1.0, 0.74, 0.38], cool = [0.8, 0.9, 1.0];
-  // (city.trees is one flat list: x, z, size for each tree)
+  // Index the green areas by northing so a tree needn't check every park in the city.
+  const bands = new Map(), band = z => Math.floor(z / 64);
+  for (const a of green) {
+    for (let k = band(a.z0); k <= band(a.z1); k++) {
+      if (!bands.has(k)) bands.set(k, []);
+      bands.get(k).push(a);
+    }
+  }
+  const data = city.trees, r = rnd(77), PER = 46, street = [];
   for (let i = 0; i < data.length / 3; i++) {
     const x = data[3 * i], z = data[3 * i + 1];
-    if (green.some((a) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inside(a.p, x, z))) continue;
+    if (bands.get(band(z))?.some((a) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inside(a.p, x, z))) continue;
+    street.push(i);
+  }
+  const places = new Float32Array(street.length * PER * 3), colours = new Float32Array(places.length);
+  const warm = [1.0, 0.74, 0.38], cool = [0.8, 0.9, 1.0];
+  let cursor = 0;
+  for (const i of street) {
+    const x = data[3 * i], z = data[3 * i + 1];
     const h = (trees && trees.heights && trees.heights[i]) || 10 * (data[3 * i + 2] || 1);
     const tone = r() < 0.14 ? cool : warm;
     for (let k = 0; k < PER; k++) {
       if (k < 8) {
         // wound up the trunk
-        const t = k / 8, a = t * 11 + i;
-        places.push(x + Math.cos(a) * 0.5, 0.5 + t * h * 0.34, z + Math.sin(a) * 0.5);
+        const a = (k / 8) * 11 + i;
+        places[cursor] = x + Math.cos(a) * 0.5;
+        places[cursor + 1] = 0.5 + (k / 8) * h * 0.34;
+        places[cursor + 2] = z + Math.sin(a) * 0.5;
       } else {
         // draped over the outside of the crown
         const a = r() * 6.283, v = r() * 1.7 - 0.7, s = Math.sqrt(Math.max(1 - v * v, 0)), out = 0.92 + 0.14 * r();
-        places.push(x + Math.cos(a) * s * h * 0.27 * out, h * 0.62 + v * h * 0.3 * out, z + Math.sin(a) * s * h * 0.27 * out);
+        places[cursor] = x + Math.cos(a) * s * h * 0.27 * out;
+        places[cursor + 1] = h * 0.62 + v * h * 0.3 * out;
+        places[cursor + 2] = z + Math.sin(a) * s * h * 0.27 * out;
       }
-      colours.push(...tone);
+      colours.set(tone, cursor);
+      cursor += 3;
     }
   }
-  const lights = fairyLights(new Float32Array(places), new Float32Array(colours), { size: 0.14, power: 2.0, twinkle: 0.3, day: 0.05 });
+  const lights = fairyLights(places, colours, { size: 0.14, power: 2.0, twinkle: 0.3, day: 0.05 });
   scene.add(lights);
   strings.street = { places: lights.geometry.attributes.position.array, colours: lights.geometry.attributes.aColor.array, origin: [0, 0, 0], radius: 0.07 };
   return lights;
