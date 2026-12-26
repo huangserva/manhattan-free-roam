@@ -128,7 +128,15 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
       return x<2.57 && d<-.61 && d>-3.71;
     });
   }
+  function closestBox(){
+    const [a,b]=postal;
+    return distance(s.pos,a[0],a[2])<=distance(s.pos,b[0],b[2])?0:1;
+  }
   function nearBox(){return postal.findIndex(([x,,z])=>distance(s.pos,x,z)<2.975);}
+  function approachTip(){
+    return touch?L('推动摇杆走近红邮筒','Use the stick to approach the red mailbox'):
+      L('按住 W 走近红邮筒','Hold W to approach the red mailbox');
+  }
   function cancel(){
     if(!game)return;
     const panel=panels.get(game.shop);
@@ -164,7 +172,14 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
     return true;
   }
   function post(){
-    if(!s.active||!s.onGround||s.pos.y>3.3||posted||nearBox()===-1)return;
+    if(!s.active||!s.onGround||s.pos.y>3.3||posted)return;
+    if(nearBox()===-1){
+      const [x,,z]=postal[closestBox()];
+      if(stamp.size===3&&distance(s.pos,x,z)<10){
+        toast(L('走近红邮筒后按 Q 寄信','Come closer, then use Q to send the card.'),1.6);
+      }
+      return;
+    }
     if(stamp.size!==3){
       toast(L('还缺 '+(3-stamp.size)+' 枚邮戳，按 2 去下一家店。','You need all three stamps. Press 2 for the next shop.'),1.8);
       return;
@@ -222,11 +237,22 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
     else if(here)notice(L('已收集 '+stamp.size+' / 3 枚邮戳',stamp.size+' of 3 stamps collected'),touch?L('向后退出，或从 ••• 前往下一家店','Back out or choose Next shop in •••'):L('按 S 退出店铺，或按 2 直达下一站','S   Back out     /     2   Next stop'));
     else if(!next&&nearBox()>=0&&s.pos.y<3.3)notice(L('第五大道邮筒','Fifth Avenue mailbox'),L('按 Q 寄出明信片','Q   Post your card'));
     else{
-      const [x,,z]=next?[next.x,0,next.z]:postal[0];
+      const [x,,z]=next?[next.x,0,next.z]:postal[closestBox()];
       const turn=Math.atan2(x-s.pos.x,s.pos.z-z)-s.yaw;
       const dir='↑↗→↘↓↙←↖'[(Math.round(turn*4/Math.PI)%8+8)%8];
       const d=distance(s.pos,x,z),target=next?directory[next.id][0]:L('第五大道邮筒','Fifth Avenue mailbox');
-      notice(target+'   '+dir+'  '+Math.round(d)+' m',next?(d<5?L('穿过玻璃门，进店盖章','Step through the glass doors'):touch?L('收集三枚邮戳，••• 可直达店门','Three stamps · Next shop via •••'):L('收集三枚邮戳  ·  按 2 直达店门','Collect three stamps   ·   2   To the door')):touch?L('从 ••• 前往邮筒寄信','Choose Mailbox in •••'):L('寄出明信片  ·  按 6 直达邮筒','Post the card    ·    6   To the mailbox'));
+      let hint;
+      if(next){
+        hint=d<5?L('穿过玻璃门，进店盖章','Step through the glass doors'):
+          touch?L('收集三枚邮戳，••• 可直达店门','Three stamps · Next shop via •••'):
+          L('收集三枚邮戳  ·  按 2 直达店门','Collect three stamps   ·   2   To the door');
+      }else if(d<10 && s.pos.y<3.3){
+        hint=dir==='↑'?approachTip():L('沿箭头走近红邮筒','Follow the arrow to the red mailbox');
+      }else{
+        hint=touch?L('从 ••• 前往邮筒寄信','Choose Mailbox in •••'):
+          L('按 6 前往第五大道邮筒','Press 6 for the Fifth Avenue mailbox');
+      }
+      notice(target+'   '+dir+'  '+Math.round(d)+' m',hint);
     }
   }
   plan(1);

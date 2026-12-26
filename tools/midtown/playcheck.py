@@ -153,6 +153,14 @@ def run(b,url,cfg):
         if p.evaluate('()=>__game.winter.count===3'):break
     collected(3)
     k.press('6')
+    p.wait_for_function("()=>__game.player.onGround && /按住 W 走近红邮筒|Hold W to approach/.test(hudText())")
+    k.press('q')
+    assert not check('approach-mailbox')['posted']
+    p.wait_for_function("()=>__game.encounters.active==='post' && !!document.querySelector('.finds-small')")
+    k.press('j')
+    p.wait_for_function("()=>!!document.querySelector('.finds-open')")
+    k.press('j')
+    p.wait_for_function("()=>!!document.querySelector('.finds-small')")
     k.down('w')
     try:p.wait_for_function("()=>/按 Q 寄出明信片|Post your card/.test(hudText())")
     finally:k.up('w')
@@ -162,6 +170,9 @@ def run(b,url,cfg):
     p.wait_for_function("()=>__game.winter.posted&&document.body.classList.contains('winter-finale')")
     data['fireworks']=p.evaluate('()=>sampleFrames(46)')
     assert check('sent')['posted']
+    p.wait_for_function("""()=>!document.body.classList.contains('winter-finale') &&
+        __game.encounters.active==='post' && !!document.querySelector('.finds:not(.finds-small):not([hidden])')""")
+    check('relay')
     k.press('3')
     k.press('t')
     p.wait_for_function("()=>__game.env.uNight.value<.01")

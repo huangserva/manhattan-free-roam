@@ -237,6 +237,14 @@ export function streetEncounters({scene,player,winter,nav,audio,lightShow}) {
       if (current && !replay) lights.update(current,a,p,player,elapsed,success);
       else lights.hide();
     } else lights.hide();
+    // Two activities use these boxes. Let the outbound postcard go first
+    // unless the player has specifically tracked or started the relay.
+    if (!open && !pinned && !success && current?.id==='post' && !a.part && !a.note &&
+        nav?.dest?.spot?.id!=='post' && winter?.count===3 && !winter.posted) {
+      lights.hide();
+      ui.draw({seen,open:false,spot:null});
+      return;
+    }
     if (destination && nav && !nav.dest && !nav.marks && !winter?.inShop) {
       mark[0].x = destination.x;
       mark[0].z = destination.z;

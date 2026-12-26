@@ -124,6 +124,8 @@ def run(browser, url, cfg):
                 break
         wait('__game.winter.count===3')
         menu('Digit6')
+        wait('()=>/推动摇杆走近红邮筒|Use the stick to approach/.test(document.querySelector("#trip small").textContent)')
+        shot('approach-mailbox')
         stroke('Start', pt('#pad-stick',.5,.09))
         try:
             wait('()=>/按 Q 寄出明信片|Post your card/.test(document.querySelector("#winter-route").innerText)')
