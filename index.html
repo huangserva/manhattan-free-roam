@@ -9,6 +9,7 @@
     <link rel="preload" href="%BASE_URL%models/trees/tree-sprays.png" as="image" fetchpriority="low" crossorigin />
     <link rel="preload" href="%BASE_URL%models/trees/tree-impostors.png" as="image" fetchpriority="low" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/midtown/welcome.css" />
   </head>
   <body>
     <canvas id="scene"></canvas>
@@ -48,6 +49,7 @@
         <span data-en="&lt;kbd&gt;T&lt;/kbd&gt; day / night"><kbd>T</kbd> 白天 / 夜景</span>
         <span data-en="&lt;kbd&gt;G&lt;/kbd&gt; fire a light: the whole city answers"><kbd>G</kbd> 发射光球，引爆全城灯光秀</span>
         <span data-en="&lt;kbd&gt;M&lt;/kbd&gt; mute"><kbd>M</kbd> 静音</span>
+        <span data-en="&lt;kbd&gt;J&lt;/kbd&gt; field notes"><kbd>J</kbd> 街头手册</span>
         <span data-en="&lt;kbd&gt;H&lt;/kbd&gt; hide these panels"><kbd>H</kbd> 隐藏界面</span>
         <span data-en="&lt;kbd&gt;B&lt;/kbd&gt; camera shots"><kbd>B</kbd> 镜头设计</span>
         <span data-en="&lt;kbd&gt;Esc&lt;/kbd&gt; free the mouse"><kbd>Esc</kbd> 释放鼠标</span>
@@ -62,22 +64,88 @@
         <div hidden><i data-en="Best">最佳</i><b id="g-best">—</b></div>
       </div>
 
+      <div id="key-strip"><kbd>P</kbd> <span data-en="Photo">留影</span> <kbd>F</kbd> <span data-en="Search">搜索</span> <kbd>N</kbd> <span data-en="Map">地图</span> <kbd>Esc</kbd> <span data-en="Controls">操作</span></div>
       <div id="attribution">© OpenStreetMap contributors</div>
     </div>
 
-    <div id="search">
-      <input id="search-input" type="text" placeholder="搜索地点：帝国大厦、中央公园、Times Square…" data-en-placeholder="Find a place: Empire State, Central Park, Times Square…" autocomplete="off" spellcheck="false" />
+    <div id="search" role="dialog" aria-labelledby="search-title">
+      <header class="nav-tools">
+        <strong id="search-title" data-en="Find a place">搜索地点</strong>
+        <button type="button" id="clear-route" hidden data-en="End route">结束导航</button>
+        <button type="button" id="close-search" data-en="Close">关闭</button>
+      </header>
+      <input id="search-input" aria-labelledby="search-title" type="search" enterkeyhint="search" placeholder="搜索地点：帝国大厦、中央公园、Times Square…" data-en-placeholder="Find a place: Empire State, Central Park, Times Square…" autocomplete="off" spellcheck="false" />
       <ul id="search-results"></ul>
       <p data-en="&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; choose　&lt;kbd&gt;Enter&lt;/kbd&gt; go there　&lt;kbd&gt;Esc&lt;/kbd&gt; cancel"><kbd>↑</kbd><kbd>↓</kbd> 选择　<kbd>Enter</kbd> 设为目的地　<kbd>Esc</kbd> 取消</p>
     </div>
 
-    <div id="overlay">
+    <div id="overlay" aria-labelledby="overlay-title">
       <div class="card">
-        <h1 id="overlay-title" data-en="Loading New York…">正在加载纽约…</h1>
-        <p id="overlay-text" data-en="Getting ready…">准备中…</p>
-        <p id="overlay-packs"></p>
+        <div class="quarter-name"><i></i> <span id="district-name">MANHATTAN &nbsp; / &nbsp; WEST 50TH ST</span></div>
+        <h1 id="overlay-title" data-en="A Manhattan Winter">曼哈顿雪夜</h1>
+        <p class="quarter-script" data-en="Collect stamps in three shops. Mail a postcard and watch the sky over Fifth Avenue.">在三家小店收集邮戳。把明信片投入第五大道的邮筒，记得抬头看。</p>
+        <dl class="pause-controls">
+          <div><dt>W A S D · Shift</dt><dd data-en="Move · Run">移动 · 奔跑</dd></div>
+          <div><dt data-en="Space · C">空格 · C</dt><dd data-en="Jump · Switch camera">跳跃 · 切换视角</dd></div>
+          <div><dt>J · [ ] · K</dt><dd data-en="Notes · Browse · Interact">手册 · 翻页 · 互动</dd></div>
+          <div><dt>P</dt><dd data-en="Photograph · Album">拍明信片 · 随行相册</dd></div>
+          <div><dt>F · N</dt><dd data-en="Search · Map">搜索地点 · 小地图</dd></div>
+          <div><dt>E · V</dt><dd data-en="Enter or exit a car · Fly">上下车 · 飞行</dd></div>
+          <div><dt>R · X</dt><dd data-en="Sleigh · Drop a gift">乘坐雪橇 · 投递礼物</dd></div>
+          <div><dt>T · G</dt><dd data-en="Day or night · Fireworks">昼夜 · 烟花</dd></div>
+          <div><dt>M · H</dt><dd data-en="Mute · Hide interface">静音 · 隐藏界面</dd></div>
+          <div class="winter-only"><dt>1 – 6 · Q</dt><dd data-en="Travel · Use the counter or mailbox">前往各站 · 柜台操作或寄信</dd></div>
+        </dl>
+        <div class="load-info" role="status">
+          <button id="overlay-text" type="button" disabled data-en="Getting ready…">准备中…</button>
+          <p id="overlay-packs"></p>
+        </div>
+        <nav id="entrances" aria-label="Manhattan">
+          <a href="?start=winter" data-route="winter" data-en="West 50th St">西 50 街</a>
+          <a href="?start=xmas" data-route="xmas" data-en="Christmas tree">圣诞树广场</a>
+          <a href="?start=fly" data-route="fly" data-en="Free flight">自由飞行</a>
+        </nav>
+        <p class="quarter-help" data-en="W A S D  Move　·　Mouse  Look　·　J  Field notes　·　P  Photo　·　Esc  Pause">W A S D  移动　·　鼠标转向　·　J  街头手册　·　P  留影　·　Esc  暂停</p>
       </div>
+      <small class="quarter-preview"><span data-en="In-game still">游戏实景截图</span>　·　© OpenStreetMap contributors</small>
+      <a id="switch-language" href="?lang=en" data-en="中文" lang="en">English</a>
     </div>
+    <script>
+      // Choose the entrance before the first paint, while the module loads.
+      const params = new URLSearchParams(location.search);
+      const entry = params.get('start');
+      const free = params.get('detail') === '0' || params.get('street') === '0';
+      const routeName = entry === 'xmas' ? 'xmas' : entry === 'fly' || free ? 'fly' : 'winter';
+      document.body.dataset.entry = routeName;
+      document.body.classList.toggle('winter', routeName === 'winter');
+      const english = (params.get('lang') || navigator.language || 'zh').toLowerCase();
+      const en = params.has('lang') ? english.startsWith('en') : !english.startsWith('zh');
+      const setCopy = (selector, zh, english) => {
+        const el = document.querySelector(selector);
+        el.textContent = zh;
+        el.dataset.en = english;
+      };
+      if (routeName !== 'winter') {
+        const tree = routeName === 'xmas';
+        document.getElementById('district-name').textContent = tree ? 'MANHATTAN   /   ROCKEFELLER CENTER' : 'MANHATTAN   /   MIDTOWN';
+        setCopy('#overlay-title', tree ? '圣诞树广场' : '曼哈顿漫游', tree ? 'The Christmas Tree' : 'Manhattan Free Roam');
+        if (tree) setCopy('.quarter-script', '穿过天使长廊。按 R 驾驶雪橇，向亮着灯的烟囱投递礼物。', 'Walk through the Channel Gardens. Press R to fly the sleigh and deliver presents to glowing chimneys.');
+        else setCopy('.quarter-script', '从空中俯瞰曼哈顿，按 V 降落。走到路边的汽车旁，按 E 上车。', 'Fly over Midtown, then press V to land. Walk up to a parked car and press E to drive.');
+      }
+      if (en) {
+        document.documentElement.lang = 'en';
+        document.title = 'Manhattan Free Roam';
+        for (const el of document.querySelectorAll('#overlay [data-en]')) el.textContent = el.dataset.en;
+      }
+      for (const link of document.querySelectorAll('[data-route]')) {
+        if (link.dataset.route === routeName) link.hidden = true;
+        if (params.has('lang')) link.search += en ? '&lang=en' : '&lang=zh';
+      }
+      const changeLang = document.getElementById('switch-language');
+      changeLang.lang = en ? 'zh' : 'en';
+      changeLang.href = '?start=' + routeName + '&lang=' + (en ? 'zh' : 'en');
+    </script>
+    <noscript>请启用 JavaScript 以进入游戏。 Please enable JavaScript to play.</noscript>
 
     <script type="module" src="/src/main.js"></script>
   </body>

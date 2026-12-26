@@ -2,9 +2,37 @@
 // showing at its mouth. It is why they are out in the snow: the present is on its way to the sleigh.
 // (Drawn behind the player's own figure, which is seen from behind: main.js calls update each frame.)
 import * as THREE from 'three';
-import { flatMaterial } from './shaders.js';
+import { flatMaterial, carMaterial } from './shaders.js';
 
-export function createCarry(scene) {
+// Use the same Meshy parcel as the presents under the tree. The two leather
+// loops are fittings; there is no second copy of the texture or model data.
+export function createCarry(scene, props) {
+  const parcel=props?.get('xmas_gift_box_hd.glb');
+  if (parcel) {
+    const mesh=new THREE.Group();
+    const gift=new THREE.Mesh(parcel.geo,carMaterial(parcel.map,.21,.49,0,parcel.bump));
+    gift.scale.setScalar(.433/parcel.size.y);
+    gift.position.set(0,1.046,.242);
+    gift.rotation.x=-.087;
+    gift.name='Meshy • parcel for the last delivery';
+    gift.layers.enable(6);
+    mesh.add(gift);
+    const mat=new THREE.MeshBasicMaterial({color:0x49312a});
+    for(const sign of [-1,1]){
+      const x=.155*sign;
+      const strap=new THREE.CatmullRomCurve3([[x,1.093,.274],[x,1.166,.097],[x,1.391,-.124],[x,1.471,.011],[x,1.393,.272]].map(p=>new THREE.Vector3(...p)));
+      mesh.add(new THREE.Mesh(new THREE.TubeGeometry(strap,16,.017,6,false),mat));
+    }
+    mesh.visible=false;scene.add(mesh);
+    return {mesh,update(fig){
+      mesh.visible=!!fig;
+      if(!fig)return;
+      const swing=Math.min(1,fig.speed/2.44);
+      mesh.position.set(fig.x,fig.y+Math.abs(Math.sin(fig.phase))*.037*swing,fig.z);
+      mesh.rotation.set(0,-fig.h+.038*Math.sin(fig.phase)*swing,.012*Math.cos(fig.phase)*swing,'YXZ');
+      mesh.scale.setScalar(fig.scale||1);
+    }};
+  }
   const pos = [], nor = [], col = [];
   const tri = (a, b, c, colour) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];

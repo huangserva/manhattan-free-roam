@@ -1,5 +1,7 @@
 // Finding your way: the round minimap, place search, and a route with a light beam at the destination.
 
+import {photoHeightLimit} from './midtown/album-places.js';
+import { placeMatches, hasArrived } from './midtown/guide.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
 import { env } from './shaders.js';
@@ -12,6 +14,7 @@ export class Nav {
   constructor(city, graph, scene) {
     this.city = city;
     this.graph = graph;
+    this.places = city.places;
     this.dest = null;
     this.route = null;
     this.routeAge = 9;
@@ -79,7 +82,7 @@ export class Nav {
     const geo = new THREE.CylinderGeometry(7, 7, 900, 20, 1, true);
     geo.translate(0, 450, 0);
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: env.uTime },
+      uniforms: { uTime: env.uTime, uStrength: {value:1} },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -91,12 +94,12 @@ export class Nav {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime;
+        uniform float uTime, uStrength;
         varying float vH;
         void main() {
           float pulse = 0.75 + 0.25 * sin(uTime * 3.0 - vH * 30.0);
           float a = (0.12 + 0.5 * pow(1.0 - vH, 2.0)) * pulse;
-          gl_FragColor = vec4(vec3(1.0, 0.8, 0.3) * a, 1.0);
+          gl_FragColor = vec4(vec3(1.0, 0.8, 0.3) * a * uStrength, 1.0);
         }`,
     });
     this.beacon = new THREE.Mesh(geo, mat);
@@ -107,21 +110,7 @@ export class Nav {
 
   // ---------------------------------------------------------------- search
   find(query) {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const hits = [];
-    for (const p of this.city.places) {
-      const en = p.n.toLowerCase();
-      let score = 0;
-      if (en.startsWith(q)) score = 100;
-      else if (en.includes(q)) score = 50;
-      if (p.zh && p.zh.includes(query.trim())) score = Math.max(score, p.zh.startsWith(query.trim()) ? 100 : 60);
-      if (!score) continue;
-      // famous places (the ones with a Chinese name) and tall towers first, short names before long ones
-      hits.push({ p, score: score + (p.star || p.zh ? 45 : 0) + Math.min(p.h || 0, 450) / 12 - en.length * 0.15 });
-    }
-    hits.sort((a, b) => b.score - a.score);
-    return hits.slice(0, 8).map((h) => h.p);
+    return placeMatches(this.places,query);
   }
 
   _wireSearch() {
@@ -137,9 +126,10 @@ export class Nav {
         const name = document.createElement('b');
         name.textContent = p.zh ? `${p.zh}  ${p.n}` : p.n;
         const info = document.createElement('span');
-        info.textContent = p.h ? `${Math.round(p.h)} m` : '';
+        info.textContent = p.placeType==='stamp' ? L('邮戳','Stamp') :
+          p.placeType==='discovery' ? L('街头发现','Discovery') : p.h ? `${Math.round(p.h)} m` : '';
         li.append(name, info);
-        li.addEventListener('mousedown', (e) => {
+        li.addEventListener('click', (e) => {
           e.preventDefault();
           this.closeSearch(p);
         });
@@ -147,6 +137,12 @@ export class Nav {
       });
       if (!results.length && input.value.trim()) list.innerHTML = L('<li class="none">没有找到。试试英文名，比如 Empire State</li>', '<li class="none">Nothing found. Try another name, such as Empire State</li>');
     };
+    const clear = document.getElementById('clear-route');
+    clear.addEventListener('click', () => {
+      this.setDestination(null);
+      this.closeSearch(null);
+    });
+    document.getElementById('close-search').addEventListener('click', () => this.closeSearch(null));
     input.addEventListener('input', () => {
       results = this.find(input.value);
       index = 0;
@@ -154,17 +150,20 @@ export class Nav {
     });
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') this.closeSearch(null);
       else if (e.key === 'Enter') this.closeSearch(results[index] || null);
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         index = (index + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % Math.max(results.length, 1);
         render();
+        list.children[index]?.scrollIntoView({block:'nearest'});
       }
     });
     input.addEventListener('keyup', (e) => e.stopPropagation());
     this._resetSearch = () => {
-      results = [];
+      clear.hidden = !this.dest;
+      results = this.places.filter(p=>p.placeType==='stamp');
       index = 0;
       input.value = '';
       render();
@@ -178,7 +177,8 @@ export class Nav {
     this._resetSearch();
     this.box.classList.add('show');
     // focus after the key that opened the box has finished, so its letter is not typed into it
-    setTimeout(() => this.input.focus(), 0);
+    if (document.body.classList.contains('touch')) this.input.focus();
+    else setTimeout(() => { if (this.searching) this.input.focus(); }, 0);
   }
 
   closeSearch(place) {
@@ -197,7 +197,15 @@ export class Nav {
     this.routeAge = 9;
     this.arrived = 0;
     this.beacon.visible = !!place;
-    if (place) this.beacon.position.set(place.x, 0, place.z);
+    if (place) {
+      // A landmark spans a city block. A whole cylinder that size would
+      // obscure the street and the glass door on the final approach.
+      const close = !!place.placeType, high = place.altitude != null;
+      const radius = close ? (high ? .21 : .058) : 1;
+      this.beacon.position.set(place.x, high ? place.altitude-2 : 0, place.z);
+      this.beacon.scale.set(radius, close ? (high ? .075 : .013) : 1, radius);
+      this.beacon.material.uniforms.uStrength.value = close ? .46 : 1;
+    }
   }
 
   _nearestNode(x, z) {
@@ -243,7 +251,7 @@ export class Nav {
   }
 
   // focus: { x, z } where the player (or their car) is. heading: which way "up" on the map should be.
-  update(dt, focus, heading, altitude, driving, hudDest) {
+  update(dt, focus, heading, altitude, driving, hudDest, visible = true, mode = driving ? 'drive' : 'walk') {
     if (this.dest) {
       const d = Math.hypot(this.dest.x - focus.x, this.dest.z - focus.z);
       this.routeAge += dt;
@@ -251,13 +259,26 @@ export class Nav {
         this.routeAge = 0;
         this.route = this._route(focus, this.dest, driving);
       }
-      const name = this.dest.zh || this.dest.n;
+      const name = L(this.dest.zh || this.dest.n,this.dest.n);
       hudDest.row.hidden = false;
-      hudDest.text.textContent = `${name} · ${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}`;
-      if (d < 45) {
-        this.arrived = 4;
-        this.arrivedName = name;
+      const goal = this.dest;
+      let hint = d >= 1000 ? (d / 1000).toFixed(1)+' km' : Math.round(d)+' m';
+      if (goal.altitude != null) {
+        hint += ' · '+Math.round(focus.y ?? 0)+' / '+Math.round(goal.altitude)+' m';
+      }
+      if (goal.placeType==='photo' && goal.altitude==null && focus.y>photoHeightLimit(goal)) {
+        hint += L(' · 下降至 ',' · Descend to ')+Math.floor(photoHeightLimit(goal))+' m';
+      }
+      if (goal.spot?.air && mode !== 'fly') hint += L(' · 请飞行',' · Fly');
+      if (d<50 && goal.placeType==='stamp' && mode!=='walk') hint += L(' · 请步行',' · Walk');
+      hudDest.text.textContent = name+' · '+hint;
+      if (hasArrived(goal,focus,mode,d)) {
         this.setDestination(null);
+        this.arrived = 4;
+        if (goal.placeType==='photo') this.onPhoto?.(goal);
+        this.arrivedName = goal.placeType==='photo'
+          ? name+(document.body.classList.contains('touch') ? L(' · ••• 拍明信片',' · ••• Photo') : L(' · P 留影',' · P Photo'))
+          : name;
       }
     } else if (this.arrived > 0) {
       this.arrived -= dt;
@@ -265,7 +286,7 @@ export class Nav {
       hudDest.text.textContent = L('已到达 ', 'Arrived: ') + this.arrivedName;
     } else hudDest.row.hidden = true;
 
-    if (++this.frame % 2 === 0) this._drawMinimap(focus, heading, altitude);
+    if (visible && ++this.frame % 2 === 0) this._drawMinimap(focus, heading, altitude);
   }
 
   _drawMinimap(focus, heading, altitude) {

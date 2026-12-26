@@ -4,6 +4,7 @@
 // Traffic keeps a pool of cars alive around the player: each follows its lane, keeps a gap to the car
 // ahead, and takes turns at junctions (one approach gets a short green at a time).
 
+import { phase } from './midtown/crossing.js';
 import { CAR_TYPES, paintFor } from './cars.js';
 
 const KEY = (x, z) => Math.round(x * 10) * 100003 + Math.round(z * 10);
@@ -172,6 +173,8 @@ export class Traffic {
     const de = e.rev && Math.random() < 0.5 ? e.rev : e.fwd;
     const lane = Math.floor(Math.random() * g.laneCount(e));
     const s = 9 + Math.random() * (e.len - 18);
+    // Do not seed cars across the stop line or on the crossing on first fill.
+    if(de.light && e.len-s<de.light.bar+7)return;
     for (const o of de.cars) if (o.lane === lane && Math.abs(o.s - s) < 14) return;
     const type = this._pickType();
     const car = {
@@ -217,18 +220,27 @@ export class Traffic {
     const remain = e.len - c.s;
 
     // room to the car ahead in this lane
-    let free = Infinity;
+    let free = Infinity, redLine = Infinity;
     for (const o of c.de.cars) if (o !== c && o.lane === c.lane && o.s > c.s) free = Math.min(free, o.s - c.s - o.half - c.half - 2.6);
 
     // junction ahead: choose where to go, wait for our turn, and don't enter a blocked exit
-    if (remain < 12 + c.v * 2) {
+    if (remain < (c.de.light?26:12) + c.v * 2) {
       if (!c.next) c.next = this._next(c);
       const node = c.de.to;
       if (!c.next) {
         if (remain < 2) c.done = true; // road leaves the map
       } else {
-        const stopLine = remain - 5 - c.half;
-        if (node.deg >= 3 && remain > 4.5 + c.half) {
+        const light=c.de.light;
+        const stopLine = remain - (light?.bar??5) - c.half;
+        if(light){
+          // Match the illuminated heads. Permit a car already across the
+          // painted line to finish; never hold it in the middle of a zebra.
+          const t=phase(this.clock??this.time,light.axis);
+          if(t>=22&&stopLine>=-.02){
+            redLine=Math.max(0,stopLine);
+            free=Math.min(free,redLine);
+          }
+        }else if (node.deg >= 3 && remain > 4.5 + c.half) {
           const green = node.phase === c.de.id && this.time < node.until;
           if (!green) {
             if (this.time >= node.until + 1.1) {
@@ -238,7 +250,7 @@ export class Traffic {
           }
         }
         const lane = Math.min(c.lane, g.laneCount(c.next.edge) - 1);
-        for (const o of c.next.cars) if (o.lane === lane && o.s < o.half + c.half + 4) free = Math.min(free, stopLine);
+        for (const o of c.next.cars) if ((!light||stopLine>=0)&&o.lane === lane && o.s < o.half + c.half + 4) free = Math.min(free, stopLine);
       }
     }
 
@@ -248,6 +260,9 @@ export class Traffic {
       if (Math.abs((o.y || 0) - c.y) > 3) continue; // above or below us
       const dx = o.x - c.x, dz = o.z - c.z;
       const ahead = dx * sin - dz * cos, side = dx * cos + dz * sin;
+      // During a red light we already stop short of the zebra. Avoid
+      // repeated braking and edging forward for each walker beyond it.
+      if (o.crossing && ahead - c.half > redLine + .85) continue;
       if (ahead > 0 && ahead < 16 && Math.abs(side) < 2.1) free = Math.min(free, ahead - c.half - 4.5);
     }
 
@@ -255,6 +270,9 @@ export class Traffic {
     const target = free === Infinity ? top : Math.max(0, Math.min(top, free * 0.9));
     c.v += Math.max(-10 * dt, Math.min(3.2 * dt, target - c.v));
     if (free <= 0.1) c.v = 0;
+    // The light can turn amber just before the front bumper reaches
+    // the line, with less than a single timestep remaining.
+    if (c.v * dt > redLine) c.v = redLine / dt;
     c.stuck = c.v < 0.2 ? c.stuck + dt : 0;
     if (c.stuck > 40) c.done = true; // hopelessly jammed: quietly remove
 

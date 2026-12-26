@@ -10,6 +10,7 @@ import { loadModel } from './web-models.js';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { env, carMaterial } from './shaders.js';
 import { bake } from './cars.js';
+import { fitPosition } from './pose.js';
 import { CIRCUIT, SPEED, grid } from './xmas-circuit.js';
 import { createTour, ANCHORS } from './xmas-tour.js';
 
@@ -80,6 +81,14 @@ function snowfall({ count, box, size, fall, alpha, seed }) {
         gl_PointSize = clamp(px, 1.3, 26.0);
         float edge = 1.0 - smoothstep(0.36, 0.5, length(p) / uBox);
         vAlpha = uSnow * thin * edge * smoothstep(0.6, 2.5, dist) * step(0.0, vWorld.y);
+        // Keep flakes outdoors as the player walks into a shop. Checking
+        // the flake, not the eye, preserves the snowfall seen through glass.
+        if(vWorld.y<4.58){
+          vec2 d=vWorld.xz-vec2(465.,-239.5);
+          float e=dot(d,vec2(.8746,.4848)),n=dot(d,vec2(.4848,-.8746));
+          if(e>-193.&&e< -27.8&&n>48.685+.0018*(e+155.)&&n<54.1)vAlpha=0.;
+          if(e> -172.6&&e< -33.&&n<29.-.00394*(e+102.795)&&n>24.)vAlpha=0.;
+        }
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -208,10 +217,7 @@ async function prop(name, { height, length, turn = 0 }) {
   const b = geo.boundingBox, size = b.getSize(new THREE.Vector3());
   const k = height ? height / size.y : length / Math.max(size.x, size.z);
   const shift = new THREE.Vector3(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-  geo.translate(shift.x, shift.y, shift.z);
-  geo.scale(k, k, k);
-  geo.computeBoundingBox();
-  geo.computeBoundingSphere();
+  fitPosition(geo, shift, k);
   // fit: from the model file's own coordinates to the fitted model's (the renderer fits its copy the same way)
   const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(shift)).multiply(new THREE.Matrix4().makeRotationY(turn));
   return { geo, map, bump, size: size.multiplyScalar(k), file: name + '.glb', fit: fit.toArray() };
@@ -837,7 +843,7 @@ async function giftRun(scene, sleigh) {
   beamGeometry.translate(0, BEAM / 2, 0);
   const beam = () =>
     new THREE.ShaderMaterial({
-      uniforms: { uTime: env.uTime, uNight: env.uNight, uLevel: { value: 0 }, uColour: { value: new THREE.Vector3(1, 0.78, 0.3) } },
+      uniforms: { uTime: env.uTime, uNight: env.uNight, uLevel: { value: 0 }, uSoftBase: { value: 0 }, uColour: { value: new THREE.Vector3(1, 0.78, 0.3) } },
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -853,7 +859,7 @@ async function giftRun(scene, sleigh) {
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uNight, uLevel;
+        uniform float uTime, uNight, uLevel, uSoftBase;
         uniform vec3 uColour;
         varying float vH;
         varying vec3 vNormal, vView;
@@ -862,6 +868,7 @@ async function giftRun(scene, sleigh) {
           float through = pow(abs(dot(normalize(vNormal), normalize(vView))), 1.5);
           float pulse = 0.72 + 0.28 * sin(uTime * 3.2 - vH * 26.0);
           float a = (0.3 + 0.9 * pow(1.0 - vH, 2.2)) * (1.0 - smoothstep(0.85, 1.0, vH)) * pulse * through;
+          a *= mix(1.0, smoothstep(0.0, 0.025, vH), uSoftBase);
           gl_FragColor = vec4(uColour * (a * uLevel * mix(0.45, 1.0, uNight)), 1.0);
         }`,
     });
@@ -926,7 +933,7 @@ async function giftRun(scene, sleigh) {
     group.add(body, light, ring, glow);
     group.visible = false;
     scene.add(group);
-    targets.push({ group, light, glow, x: 0, z: 0, top: 0, live: false, claimed: false, shown: 0, done: 0 });
+    targets.push({ group, body, light, glow, x: 0, z: 0, top: 0, live: false, claimed: false, shown: 0, done: 0 });
   }
   // presents in the air: a few, used in turn
   const giftMaterial = carMaterial(gift.map, 0.2, 0.9, 0.5), flying = [];
@@ -942,6 +949,48 @@ async function giftRun(scene, sleigh) {
   const r = rnd(77), v = new THREE.Vector3(), w = new THREE.Vector3();
   let side = 1, colliders = null, round = 0, running = false, delivered = 0, perfect = 0, missed = 0, clock = 0, wait = 0, cool = 0, won = null, lost = null, events = [];
   const mouth = (t) => t.top + chimney.size.y;
+  // The ornament's origin is at its base. A capsule leaves the corners of the
+  // bow free; the base and core still cannot go through roofs or scenery.
+  const half = Math.min(gift.size.x, gift.size.z)*.44;
+  function solid(x,y,z,k,target){
+    const radius=half*k, top=y+gift.size.y*k;
+    if (y<.06 || colliders.hit(x,z,y,top,radius) || colliders.tops?.hit(x,z,y,radius)) return true;
+    const obstacle=colliders.contacts?.query(x,z,y,top,radius);
+    // The mouth of the *chosen* chimney is the only intentional opening.
+    return !!obstacle && (!target || obstacle.node!==target.body || y<mouth(target)-.51);
+  }
+  function freeArc(g) {
+    const {from:a,bend:b,to:c}=g;
+    const count=Math.ceil((a.distanceTo(b)+b.distanceTo(c))/.52);
+    for(let i=1;i<count;i++){
+      const t=i/count,u=1-t;
+      if(solid(u*u*a.x+2*t*u*b.x+t*t*c.x, u*u*a.y+2*t*u*b.y+t*t*c.y,
+        u*u*a.z+2*t*u*b.z+t*t*c.z,1-.45*t*t,g.target)) return false;
+    }
+    return true;
+  }
+  function safeToss(g) {
+    if(freeArc(g)) return true;
+    // When the normal throw crosses another roof, try a more vertical
+    // approach. Preserve the same delivery time, target and scoring.
+    const {from:a,bend:b,to:c}=g;
+    for(const lift of [22,49,88]){
+      b.lerpVectors(a,c,.68);b.y=Math.max(a.y,c.y)+lift;
+      if(freeArc(g))return true;
+    }
+    return false;
+  }
+  function firstContact(a,b,scale) {
+    const count=Math.max(1,Math.ceil(a.distanceTo(b)/.17));
+    for(let i=1;i<=count;i++){
+      w.lerpVectors(a,b,i/count);
+      if(solid(w.x,w.y,w.z,scale,null)){
+        b.lerpVectors(a,b,(i-1)/count);
+        return true;
+      }
+    }
+    return false;
+  }
   // roofs for a round: flat where the chimney stands, between 18 and 190 m up, with open sky round them
   // at the height the sleigh comes by, and well apart from each other
   // how many of 12 points on a ring round (x, z) have a building standing higher than y
@@ -996,6 +1045,12 @@ async function giftRun(scene, sleigh) {
   };
   const api = {
     targets, reach: REACH,
+    // Report the same launch point, mouth height and cooldown as drop().
+    guidance(ride,t){
+      const x=ride.pos.x-Math.sin(ride.yaw)*2,z=ride.pos.z+Math.cos(ride.yaw)*2;
+      const distance=Math.hypot(x-t.x,z-t.z);
+      return {distance,climb:Math.max(0,mouth(t)-4-ride.pos.y),pending:t.claimed||cool>0};
+    },
     get running() { return running; },
     // the presents in the air: [{ mesh, busy, t, span, target }] (for a film's camera to follow one)
     get presents() { return flying; },
@@ -1008,6 +1063,7 @@ async function giftRun(scene, sleigh) {
       round++;
       targets.forEach((t, i) => {
         const roof = roofs[i];
+        t.light.material.uniforms.uSoftBase.value = 0;
         t.live = !!roof;
         t.claimed = false;
         t.shown = t.done = 0;
@@ -1018,6 +1074,7 @@ async function giftRun(scene, sleigh) {
         t.group.rotation.y = roof.turn;
         t.light.material.uniforms.uColour.value.set(1, 0.78, 0.3);
       });
+      colliders.contacts?.reseat();
       const count = roofs.filter(Boolean).length;
       running = count > 0;
       delivered = perfect = missed = clock = 0;
@@ -1081,6 +1138,11 @@ async function giftRun(scene, sleigh) {
       g.bend.x += cy * side * 14;
       g.bend.z += sy * side * 14;
       g.bend.y += 20;
+      if (!safeToss(g)) {
+        t.claimed=false;
+        g.target=null;
+        return 'dropped';
+      }
       return 'sent';
     },
     // dt seconds on; riding: is the player on the sleigh (the clock only runs then). Returns what happened:
@@ -1117,9 +1179,9 @@ async function giftRun(scene, sleigh) {
         // (with a present on its way down the beam is turned low, so the present is seen all the way to the chimney)
         t.hush = t.live && t.claimed ? Math.min(1, (t.hush || 0) + dt * 6) : 0;
         // (the flash of green is kept under the level at which the picture's glow burns it out to white)
-        t.light.material.uniforms.uLevel.value = t.shown * fade * (t.live ? 1 - 0.82 * t.hush : 0.45);
+        t.light.material.uniforms.uLevel.value = t.unscaledLevel = t.shown * fade * (t.live ? 1 - 0.82 * t.hush : 0.45);
         t.light.visible = fade > 0;
-        t.glow.material.uniforms.uPower.value = t.live ? 1.2 * (1 - 0.6 * t.hush) : 0.5 + 0.3 * fade;
+        t.glow.material.uniforms.uPower.value = t.unscaledFlare = t.live ? 1.2 * (1 - 0.6 * t.hush) : 0.5 + 0.3 * fade;
       }
       for (const g of flying) {
         if (!g.busy) continue;
@@ -1152,10 +1214,9 @@ async function giftRun(scene, sleigh) {
           g.vel.x *= Math.exp(-dt * 0.6);
           g.vel.z *= Math.exp(-dt * 0.6);
           p.addScaledVector(g.vel, dt);
-          const ground = colliders ? colliders.floor(p.x, p.z, p.y + 3) : 0;
-          if (p.y <= ground + 0.4 || g.t > 9) {
+          if (firstContact(v,p,g.mesh.scale.x) || g.t > 9) {
             g.busy = g.mesh.visible = false;
-            burst(p.x, ground + 0.6, p.z, 40, 3, 3);
+            burst(p.x, p.y + 0.6, p.z, 40, 3, 3);
             if (!won && !lost) {
               missed++;
               clock = Math.min(LIMIT - 0.01, clock + MISS);
@@ -1203,6 +1264,8 @@ export async function createXmas({ scene, city, trees, bridge = null }) {
   const gifts = await giftRun(scene, sleigh);
   const tour = createTour({ scene, flare, spark: (...a) => sleigh.spark(...a), bridge });
   return {
+    scenery: [...placed,...standing],
+    drifts, props: new Map(placed.filter(p => p.role === "prop").map(p => [p.model.file, p.model])),
     tree, sleigh, pieces, treeLights, gifts, tour, snow: { near, mid, far },
     setSnow(v) {
       env.uSnow.value = v;

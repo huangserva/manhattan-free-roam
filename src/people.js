@@ -5,6 +5,7 @@
 // people as they are (see pedestrians.js for the fields).
 
 import * as THREE from 'three';
+import { poseSampler } from './pose.js';
 import { loadModel, modelManifest } from './web-models.js';
 import { figureMaterial, vatMaterial } from './shaders.js';
 
@@ -95,6 +96,7 @@ function bakeCharacter(scene, clips) {
     else for (let i = 0; i < n; i++) index.push(i + o);
   });
 
+  const poses = meshes.map(poseSampler);
   const bones = meshes[0].skeleton.bones;
   const hips = bones.find((b) => /hip|pelvis/i.test(b.name)) || bones[0];
   const counts = clips.map((c) => Math.max(8, Math.min(40, Math.round(c.clip.duration * VAT_FPS))));
@@ -112,15 +114,15 @@ function bakeCharacter(scene, clips) {
     for (let f = 0; f < counts[ci]; f++) {
       mixer.setTime((clip.duration * f) / counts[ci]);
       scene.updateMatrixWorld(true);
-      for (const m of meshes) m.skeleton.update();
+      for (const pose of poses) pose.prepare();
       // keep the body over its own hips, so clips that travel forward play on the spot
       hips.getWorldPosition(v);
       const hx = v.x, hz = v.z, base = (row + f) * verts;
       if (!fit) {
         let y0 = Infinity, y1 = -Infinity;
-        for (const m of meshes)
-          for (let i = 0; i < m.geometry.attributes.position.count; i++) {
-            m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+        for (let k=0; k<meshes.length; k++)
+          for (let i = 0; i < meshes[k].geometry.attributes.position.count; i++) {
+            poses[k].sample(i, v);
             if (v.y < y0) y0 = v.y;
             if (v.y > y1) y1 = v.y;
           }
@@ -129,7 +131,7 @@ function bakeCharacter(scene, clips) {
       meshes.forEach((m, k) => {
         const n = m.geometry.attributes.position.count;
         for (let i = 0; i < n; i++) {
-          m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+          poses[k].sample(i, v);
           const t = (base + offsets[k] + i) * 4;
           // glTF characters face +z; the game wants -z, hence the two minus signs
           pos[t] = -(v.x - hx) * fit.s;
@@ -144,7 +146,8 @@ function bakeCharacter(scene, clips) {
         const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
         const wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
         const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-        for (const j of [index[i], index[i + 1], index[i + 2]]) {
+        for (let corner = i; corner < i + 3; corner++) {
+          const j = index[corner];
           acc[3 * j] += nx;
           acc[3 * j + 1] += ny;
           acc[3 * j + 2] += nz;
@@ -246,6 +249,8 @@ export class People {
         anim.setUsage(THREE.DynamicDrawUsage);
         baked.geo.setAttribute("aAnim", anim);
         const mesh = new THREE.InstancedMesh(baked.geo, vatMaterial(baked.map, baked.posTex, baked.norTex, baked.verts, VAT_WIDTH), CAP);
+        if(name!=="player")mesh.material.defines.CROWD_NEAR=1;
+        if(name==="jogger")mesh.material.defines.RUNNER_LAYER=1;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.setColorAt(0, tint.setRGB(1, 1, 1));
         mesh.count = 0;
@@ -263,12 +268,13 @@ export class People {
 
   // list: people to draw this frame. Each: { x, y, z, h, speed, phase, kind, scale, tilt }
   // cam: the camera position. Real models are used close up; further away the stand-in is plenty.
-  draw(list, dt = 0, cam = null) {
+  draw(list, dt = 0, cam = null, visible = null) {
     this.time += dt;
     for (const model of this.models.values()) model.mesh.count = 0;
     const mesh = this.standIn, anim = this.anim.array;
     let n = 0;
     for (const p of list) {
+      if(visible && !visible(p,2.73))continue;
       const model = this.models.get(p.kind);
       if (model && (p.kind === PLAYER_KIND || !cam || (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 < DETAIL * DETAIL)) {
         this._drawModel(model, p);
@@ -294,6 +300,7 @@ export class People {
     this.anim.needsUpdate = true;
     for (const model of this.models.values()) {
       model.mesh.instanceMatrix.needsUpdate = true;
+      model.mesh.instanceColor.needsUpdate = true;
       model.anim.needsUpdate = true;
     }
   }
@@ -306,6 +313,8 @@ export class People {
     const s = p.scale || 1;
     m4.multiply(size.makeScale(s, s, s)).setPosition(p.x, p.y + (p.tilt > 0 ? p.tilt * 0.13 : 0), p.z);
     mesh.setMatrixAt(n, m4);
+    if(p.clothing)tint.setRGB(...p.clothing);else tint.setRGB(1,1,1);
+    mesh.setColorAt(n,tint);
     // which clip, and how far through it: standing still idles on the clock, moving follows the distance walked
     const c = model.clips;
     // (phase is 2*pi per 1.4 m walked, so this is metres; each clip knows how many metres one loop covers)

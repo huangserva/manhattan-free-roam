@@ -1,0 +1,181 @@
+<!-- Standalone review HUD, only served by local.py. The production entry point is untouched. -->
+<style>
+html,body{background:#10191e}
+#scene{width:100vw!important;height:100dvh!important}
+#overlay{pointer-events:none;background:radial-gradient(ellipse at center,#163240,#0a1219 90%);font-family:-apple-system,"PingFang SC",sans-serif}
+#overlay .card{color:#fbe8c6}
+#overlay-packs{max-width:70vw}
+#hud,#search{display:none!important}
+#tour,#tour button,#tour a{font:500 14px/1.4 -apple-system,"PingFang SC",sans-serif;color:#f9f5e8}
+#tour[hidden]{display:none}
+#tour nav,#tour footer,#tour .tip{display:flex;position:fixed;align-items:center;gap:7px;z-index:101;justify-content:center}
+#tour nav{top:17px;left:20px;right:20px;justify-content:space-between}
+#tour .group,#tour footer,#tour button.standalone,#tour a{display:flex;align-items:center;gap:4px;border:1px solid #faf4e530;padding:5px;background:#0a141de8;backdrop-filter:blur(15px);border-radius:9px;box-shadow:0 2px 12px #0003}
+#tour button,#tour a{white-space:nowrap;text-decoration:none;cursor:pointer;border:1px solid transparent;border-radius:5px;background:transparent;padding:8px 17px;transition:background .15s ease}
+#tour .group button:hover,#tour footer button:hover{background:#324048}
+#tour button[aria-pressed=true],#tour button[aria-pressed=true]:hover{color:#16191b;background:#f4cb8e}
+#tour .label{font-size:12px;color:#ecc68a;padding:0 14px 0 11px;letter-spacing:.1em;line-height:24px;border-right:1px solid #fff4;margin-right:4px}
+#tour a{padding:12px 18px;background:#0a141de8;border-color:#faf4e530;border-radius:9px}
+#tour a:hover{color:#edc78f;background:#101a22}
+#tour footer{bottom:29px;left:50%;transform:translateX(-50%);gap:4px;max-width:96vw}
+#tour .tip{bottom:89px;left:50%;transform:translateX(-50%);font-size:12px;padding:5px 13px 6px;background:#0c121ac9;color:#f4efe5;border-radius:7px;white-space:nowrap;pointer-events:none}
+#tour .divider{width:1px;background:#fff3;height:22px}
+#tour small{position:fixed;bottom:5px;left:12px;font:500 10px/1.5 system-ui;color:#fff9;text-shadow:0 1px 2px #000}
+#tour [id=drag]{position:fixed;inset:0;cursor:grab;touch-action:none;z-index:99}
+#tour [id=drag]:active{cursor:grabbing}
+@media(max-width:800px){
+ #tour nav{left:8px;right:8px;top:9px}
+ #tour button,#tour a{font-size:12px;padding:6px 9px}
+ #tour a{padding:11px 9px}
+ #tour .label{display:none}
+ #tour footer{display:grid;grid-template-columns:repeat(3,minmax(71px,1fr));gap:3px;bottom:22px}
+ #tour .tip{bottom:111px;font-size:11px}
+ #tour .divider{display:none}
+}
+@media(max-width:480px){
+ #tour button,#tour a{font-size:12px;padding:5px 7px}
+ #tour .group{padding:3px;gap:1px}
+ #tour a{padding:8px 6px}
+ #tour nav{gap:3px}
+ #tour .tip{font-size:10px;bottom:104px}
+}
+</style>
+<section id="tour" hidden aria-label="曼哈顿漫游本地实机查看器">
+  <div id="drag"></div>
+  <nav>
+    <div class="group">
+      <span class="label">曼哈顿漫游</span>
+      <button id="older" title="按 1 查看原版">原版</button>
+      <button id="newer" title="按 2 查看改造后">改造后</button>
+    </div>
+    <div class="group">
+      <button id="timeOfDay">白天</button>
+      <button id="animateScene">播放</button>
+      <button id="resetView">复位</button>
+    </div>
+    <a href="/?start=xmas" id="explore" title="退出观察模式，使用正式游戏操作">进入游戏 ↗</a>
+  </nav>
+  <footer id="spots">
+    <button>街道全景</button><button>沿街侧看</button><button>玩具橱窗</button>
+    <span class="divider"></span>
+    <button>投递屋顶</button><button>砖砌机房</button><button>烟囱近景</button>
+  </footer>
+  <div class="tip">拖动改变视角　·　滚轮缩放　·　空格切换前后</div>
+  <small>© OpenStreetMap contributors</small>
+</section>
+<script>
+(()=>{
+  'use strict';
+  document.title='曼哈顿漫游 · 实机对比';
+  const get=id=>document.getElementById(id),v=[{"pos":[511.3538,1.33,-213.8056],"aim":[474.6206,6.6,-234.1672],"fov":64},{"pos":[513.29209,1.75,-219.28247],"aim":[500.86712,1.94,-234.13876],"fov":55},{"pos":[505.68408,1.62,-221.41881],"aim":[507.98203,1.95,-225.56441],"fov":53},{"pos":[627.87581,209.73,-282.30596],"aim":[655.65617,191.85,-295.16177],"fov":44},{"pos":[654.86765,196.53,-283.06331],"aim":[664.27971,192.45,-286.90431],"fov":50},{"pos":[634.65491,198.782,-294.47555],"aim":[646.78326,193.74,-298.55051],"fov":51}];
+  let g,c,ix=0,dark=true,moving=false,dirty=true,zoom=1,turn=0,lift=0,hold=null;
+  const buttons=Array.from(get('spots').querySelectorAll('button'));
+  const press=(b,val)=>b.setAttribute('aria-pressed',String(!!val));
+  const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+  let last=performance.now(),resizing,pausedAt=0;
+  function pose(){
+    const T=g.THREE,src=v[ix];
+    const eye=new T.Vector3().fromArray(src.pos),goal=new T.Vector3().fromArray(src.aim);
+    const pivot=eye.clone().lerp(goal,[.30,.25,1,1,.85,.88][ix]);
+    const sph=new T.Spherical().setFromVector3(eye.clone().sub(pivot));
+    sph.theta+=turn;
+    const pitch=sph.phi;
+    sph.phi=ix===3 ? clamp(pitch+lift,.22,1.34):ix>=4?clamp(pitch+lift,.59,1.36):
+      clamp(pitch+lift,pitch-(ix===2?.32:.21),pitch+(ix===2?.19:.06));
+    c.position.setFromSpherical(sph).add(pivot);
+    c.lookAt(pivot);
+    return {pos:c.position.toArray(),quat:c.quaternion.toArray(),fov:clamp(src.fov*zoom*Math.max(1,Math.pow(1.7*innerHeight/innerWidth,.32)),21,96)};
+  }
+  function refresh(){
+    if(g.recorder.busy)g.recorder.playEnd();
+    const scale=Math.min(window.devicePixelRatio||1,1920/innerWidth,1080/innerHeight);
+    const width=Math.max(32,2*Math.round(innerWidth*scale/2)),height=Math.max(32,2*Math.round(innerHeight*scale/2));
+    g.recorder.playStart({width,height,dark});
+    get('timeOfDay').textContent=dark?'看白天':'看夜景';
+    dirty=true;
+  }
+  function choose(i){
+    ix=i;zoom=1;turn=lift=0;
+    buttons.forEach((b,j)=>press(b,j===ix));
+    dirty=true;
+  }
+  function toggle(on){
+    g.study.setEnabled(on);
+    press(get('older'),!on);press(get('newer'),on);
+    get('explore').href='/?start=xmas'+(on?'':'&detail=0');
+    if(!moving&&!dirty)g.post.renderExposure(5,()=>{});
+    else dirty=true;
+  }
+  function frame(now){
+    if(!document.hidden&&(dirty||moving)){
+      const dt=moving?clamp((now-last)/1000,.001,.05):1/120;
+      g.recorder.playTick(dt,pose());g.post.render();
+      dirty=false;pausedAt=now;
+    }else if(!document.hidden&&!moving&&!hold&&pausedAt&&now-pausedAt>230){
+      pausedAt=0;g.post.renderExposure(5,()=>{});
+    }
+    last=now;requestAnimationFrame(frame);
+  }
+  function wire(){
+    get('older').onclick=()=>toggle(false);
+    get('newer').onclick=()=>toggle(true);
+    get('resetView').onclick=()=>choose(ix);
+    buttons.forEach((b,i)=>b.onclick=()=>choose(i));
+    get('timeOfDay').onclick=()=>{dark=!dark;refresh()};
+    get('animateScene').onclick=()=>{
+      moving=!moving;get('animateScene').textContent=moving?'暂停':'播放';dirty=true;
+    };
+    const drag=get('drag');
+    drag.onpointerdown=e=>{
+      if(hold||!e.isPrimary)return;
+      hold=[e.clientX,e.clientY,turn,lift];drag.setPointerCapture(e.pointerId);
+    };
+    drag.onpointermove=e=>{
+      if(!hold||!e.isPrimary)return;
+      const maxTurn=[.42,.62,1.05,6.28,1.18,.91][ix];
+      turn=clamp(hold[2]-(e.clientX-hold[0])/innerWidth*(ix===3?4.6:2.03),-maxTurn,maxTurn);
+      lift=hold[3]-(e.clientY-hold[1])/innerHeight;
+      dirty=true;
+    };
+    drag.onlostpointercapture=()=>{hold=null};
+    drag.ondblclick=()=>choose(ix);
+    drag.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(clamp(e.deltaY,-90,90)*.0018),.38,1.34);dirty=true},{passive:false});
+    addEventListener('keydown',e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey)return;
+      if(e.code==='Tab'||e.code==='Enter')return;
+      e.stopImmediatePropagation();e.preventDefault();
+      if(e.repeat)return;
+      if(e.code==='Space')toggle(!g.study.enabled);
+      if(e.key==='1'||e.key==='2')toggle(e.key==='2');
+      if(e.key==='ArrowRight')choose((ix+1)%6);
+      if(e.key==='ArrowLeft')choose((ix+5)%6);
+      if(e.key==='Escape')choose(ix);
+    },true);
+    addEventListener('resize',()=>{clearTimeout(resizing);resizing=setTimeout(refresh,150)});
+    addEventListener('visibilitychange',()=>dirty=true);
+  }
+  async function boot(){
+    if(!window.__game){requestAnimationFrame(boot);return}
+    try{
+      g=window.__game;
+      get('overlay-text').textContent='准备街道和屋顶…';
+      g.audio.setMuted(true);
+      c=new g.THREE.PerspectiveCamera();
+      refresh();await g.study.prepare();
+      if(g.study.street.error||g.study.roof.error)throw Error(g.study.street.error||g.study.roof.error);
+      g.xmas.gifts.begin(g.player.colliders,g.player.pos);
+      choose(location.hash==='#roof'?3:0);toggle(true);wire();
+      for(let i=0;i<22;i++)g.recorder.playTick(1/24,pose());
+      g.post.render();
+      get('overlay').style.display='none';get('tour').hidden=false;
+      requestAnimationFrame(frame);
+      setTimeout(()=>dirty=true,1400);
+    }catch(e){
+      get('overlay-title').textContent='场景未能打开';
+      get('overlay-text').textContent=String(e.message||e);
+      console.error(e);
+    }
+  }
+  requestAnimationFrame(boot);
+})();
+</script>

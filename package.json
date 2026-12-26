@@ -1,13 +1,14 @@
 {
   "name": "manhattan-free-roam",
-  "version": "0.2.0",
-  "description": "An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap). Season 2: Christmas Eve, snow, dressed streets and a sleigh run through the landmarks.",
+  "version": "0.3.0",
+  "description": "An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap). Explore West 50th, play three shop challenges, collect postcards and deliver gifts by sleigh.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --port 5183",
     "build": "vite build",
+    "test": "node --test tools/midtown/*.test.mjs",
     "preview": "vite preview",
     "data:fetch": "node tools/fetch-osm.mjs",
     "data:build": "node tools/build-city.mjs",

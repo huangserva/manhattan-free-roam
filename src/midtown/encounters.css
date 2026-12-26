@@ -1,0 +1,58 @@
+.finds {
+  position: absolute;
+  right: 14px;
+  top: 180px;
+  width: min(275px,39vw);
+  box-sizing: border-box;
+  padding: 11px 14px 13px;
+  border: 1px solid #ecd3a943;
+  border-radius: 6px;
+  box-shadow: 0 4px 25px #04090d26;
+  color: #fff4df;
+  background: linear-gradient(124deg,#071923ed,#0f1d29d6);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.winter .finds {top:24px;right:26px}
+.finds-line {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.finds-label,.finds-controls,.finds-total {font-size:12px}
+.finds-total,.finds-distance {color:#ffda96;letter-spacing:.05em;white-space:nowrap}
+.finds kbd {color:#ffda96;background-color:#f2dcaa10;border-color:#f0d29850}
+.finds-body {border-top:1px solid #f6deb929;margin-top:9px;padding-top:10px}
+.finds-body strong {display:block;font-size:16px;letter-spacing:.025em;margin-top:4px;font-weight:600}
+.finds-body p {margin:3px 0 0;color:#e5e9ed}
+.finds-body small {font-size:11px;color:#a5c9cc;display:block}
+.finds-caption:not(:empty),.finds-route:not(:empty) {margin-top:6px}
+.finds-route,.finds-distance {font-size:12px}
+.finds-route {color:#ffd790}
+.finds .finds-meter {height:3px;background:#ffffff1c;margin:10px 0 1px;position:relative}
+.finds-meter div {height:100%;background:#84d3cb;transform-origin:left}
+.finds-meter b,.finds-meter i {position:absolute;top:-2px;background:#d8a65c;height:7px}
+.finds-meter b {width:3px;top:-5px;height:13px;margin-left:-1px;background:#fff}
+.finds-meter.on-beat i {background:#ffdb94;box-shadow:0 0 10px #ffcf6a99}
+.finds-award {border-color:#ffda96ba;background:linear-gradient(121deg,#233e3dee,#0c222bef)}
+.finds-award strong,.finds-award .finds-caption {color:#ffda96}
+.finds-index {display:flex;gap:3px;margin:2px 0 12px}
+.finds-index i {height:6px;flex:1;background:#ffffff26}
+.finds-index .found {background:#efba65}
+.finds-index .chosen {outline:1px solid #fff6da;outline-offset:1px}
+.finds-controls {margin-top:10px;padding-top:9px;border-top:1px solid #f6deb929}
+.finds-small {width:min(216px,39vw);padding-block:8px}
+.finds-small .finds-body,.finds:not(.finds-open) .finds-index,.finds:not(.finds-open) .finds-controls {display:none}
+@media (max-width:860px) {
+  .winter .finds {top:9px;right:9px}
+  .finds {padding:8px 10px;font-size:12px}
+  .finds-body strong {font-size:14px}
+  .finds-label,.finds-controls,.finds-total,.finds-route {font-size:11px}
+  .finds-body {margin-top:6px;padding-top:6px}
+}
+@media (max-width:600px) {
+  .winter .finds {top:105px;width:min(248px,48vw)}
+  .finds {width:min(248px,48vw)}
+  .finds-line {flex-wrap:wrap}
+  .finds-label,.finds-index {letter-spacing:0}
+}
+@media (max-height:660px) and (min-width:960px) {
+  body:not(.winter) .finds {right:calc(230px + 5vw);top:14px;width:218px}
+}

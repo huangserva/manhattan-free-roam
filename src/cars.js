@@ -9,7 +9,8 @@
 
 import * as THREE from 'three';
 import { loadModel, modelManifest } from './web-models.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, deinterleaveAttribute } from 'three/addons/utils/BufferGeometryUtils.js';
+import {fitTrim,carMark} from './midtown/coachwork.js';
 import { flatMaterial, glowMaterial, carMaterial } from './shaders.js';
 
 // Model space: the car faces -z, sits on y = 0, and is centred on x and z.
@@ -169,6 +170,12 @@ export function bake(scene) {
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+    // Raw glTFs may interleave all three channels (no gpuType on
+    // InterleavedBufferAttribute). Match the separate float buffers from
+    // the web packs and the procedural fittings before either merge.
+    for (const [name, attribute] of Object.entries(g.attributes)) {
+      if (attribute.isInterleavedBufferAttribute) g.setAttribute(name, deinterleaveAttribute(attribute));
+    }
     parts.push(g);
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!map && m && m.map) map = m.map;
@@ -271,9 +278,11 @@ export class Cars {
         const model = this.models[type];
         model.hi = geo;
         model.hiMaterial = carMaterial(map);
+        model.hiMaterial.defines.ROAD_CAR=1;
+        model.plates=fitTrim(type,model,CAP);
         // a model that comes with its own livery (taxi, bus) must not be multiplied by the stand-in's paint
         model.ownColour = !!CAR_TYPES[type].tint;
-        this.dynamic[type].hi.geometry = geo;
+        this.dynamic[type].hi.geometry = model.hi;
         this.dynamic[type].hi.material = model.hiMaterial;
         loaded.push(type);
       } catch (err) {
@@ -325,11 +334,13 @@ export class Cars {
       const show = Math.hypot(chunk.x - cam.x, cam.y, chunk.z - cam.z) < FAR;
       for (const mesh of Object.values(chunk.types)) mesh.visible = show;
     }
-    if (++this.tick % 12 === 0) this.refreshCloseUps(cam);
+    // A camera cut or fast travel can span several chunks in a single tick.
+    if (++this.tick % 12 === 0 || !this.lastFocus || this.lastFocus.distanceToSquared(cam)>100) this.refreshCloseUps(cam);
   }
 
   // Parked cars within CLOSE metres swap their stand-in for the full model (drawn with the moving cars).
   refreshCloseUps(cam) {
+    (this.lastFocus ||= new THREE.Vector3()).copy(cam);
     const list = cam.y > 160 ? [] : this.parkedNear(cam.x, cam.z, CLOSE, []);
     const next = new Set(list);
     for (const car of this.closeSet) if (!next.has(car) && !car.gone) this._standIn(car, true);
@@ -367,11 +378,12 @@ export class Cars {
   }
 
   // cars: [{ type, tint, x, y, z, h }], re-uploaded every frame.
-  drawDynamic(cars, cam, night) {
+  drawDynamic(cars, cam, night, visible) {
     for (const pair of Object.values(this.dynamic)) pair.hi.count = pair.lo.count = 0;
     let lamps = 0;
     for (const c of this.closeList.length ? cars.concat(this.closeList) : cars) {
       const d2 = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 + cam.y * cam.y;
+      if(visible && d2>324 && !visible(c,night>.02&&!this.closeSet.has(c)?26:6.79)) continue;
       const close = d2 < NEAR * NEAR;
       const mesh = this.dynamic[c.type][close ? 'hi' : 'lo'];
       if (mesh.count >= CAP) continue;
@@ -379,6 +391,7 @@ export class Cars {
       place(c);
       mesh.setMatrixAt(mesh.count, m4);
       mesh.setColorAt(mesh.count, tint.setRGB(paint[0], paint[1], paint[2]));
+      if(close&&this.models[c.type].plates)carMark(this.models[c.type].plates,mesh.count,c,!c.dark&&!this.closeSet.has(c));
       mesh.count++;
       if (night > 0.02 && !c.dark && !this.closeSet.has(c) && lamps < CAP * 2) { // (parked cars stand dark)
         const t = CAR_TYPES[c.type];
@@ -390,6 +403,7 @@ export class Cars {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor.needsUpdate = true;
       }
+    for(const m of Object.values(this.models))if(m.plates)m.plates.needsUpdate=true;
     this.lights.count = lamps;
     this.lights.visible = lamps > 0;
     this.lights.instanceMatrix.needsUpdate = true;

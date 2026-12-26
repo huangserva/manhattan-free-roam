@@ -2,11 +2,17 @@
 
 代码用 MIT 协议（见 [LICENSE](LICENSE)）。仓库里不是代码的部分，各有各的来源，列在这里。
 
+西 50 街的[资产分工与导出方法](MIDTOWN.md#资产和归属)列出了模型来源及后期修改。店内的装裱地图使用原项目中的街道与建筑轮廓，地图数据 © OpenStreetMap contributors，沿用下表中地图数据的许可。
+
 ## 仓库里有的
 
 | 内容 | 位置 | 来源 | 授权 |
 | --- | --- | --- | --- |
 | 城市数据 | `public/city.json` | 由 `tools/build-city.mjs` 从 OpenStreetMap 数据生成 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。© OpenStreetMap contributors。你再分发或修改这份数据，也要按 ODbL 署名并以同样的协议公开 |
+| 试玩封面与街区插图 | `src/midtown/maps/arrival.webp`、`docs/midtown/` | 本项目 WebGL 实机截图及游戏相册导出图。地图数据 © OpenStreetMap contributors，模型来源见下文 | 沿用本项目配图的 CC BY 4.0 许可，保留地图和模型归属 |
+| 店铺与剧院招牌、展柜、集市陈列、街区广告牌 | `src/midtown/` 下的 JS 模块 | 项目内代码绘制和装配，沿用下列圣诞道具与人物 | 程序随代码采用 MIT，原有模型和贴图的许可见下文 |
+| 西 50 街砖墙、铺地和路面 | `src/midtown/maps/` | [ambientCG](https://ambientcg.com/) 的 Bricks074、PavingStones070、Concrete016、Asphalt023S。贴图经打包和压缩 | [CC0](https://docs.ambientcg.com/license/) |
+| 屋顶的格栅、管件和通风口 | `src/midtown/fittings.bin` | [Blender Studio · Charge](https://extensions.blender.org/asset-libraries/charge/) 的工业零件，经 Blender 减面处理 | CC0 |
 | 地标、车、行人、树的 3D 模型 | `public/models/landmarks/`、`cars/`、`people/`、`trees/` 下的 `.glb` | **AI 生成内容**：用 [Tripo](https://www.tripo3d.ai/) 的付费积分生成，再由 `tools/build-models.mjs` 减面和压缩 | CC BY 4.0。使用时请注明来自本项目、由 Tripo 生成。模型表现的是真实建筑的外形，这份授权不包含建筑所有者可能拥有的商标等权利 |
 | 第二季的圣诞模型（圣诞树、雪橇、驯鹿、礼物、烟囱、气球、邮筒、木牌等） | `public/models/xmas/*.glb` | **AI 生成内容**：用 [Meshy](https://www.meshy.ai/) 的付费积分生成，再由 `tools/xmas-models.mjs` 减面和压缩；名字以 `_lp` 结尾的是 Meshy 7.5 的 Add Low-poly 低模，带法线贴图 | CC BY 4.0。使用时请注明来自本项目、由 Meshy 生成 |
 | 树的贴图 | `public/models/trees/tree-*.png` | 由 `tools/tree-bake.mjs` 用程序画出 | 随代码，MIT |

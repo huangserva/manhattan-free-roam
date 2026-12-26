@@ -1,3 +1,6 @@
+import {playbills} from './midtown/playbills.js';
+import {roadWear} from './midtown/blocks-road.js';
+import {trimFragment} from './midtown/coachwork.js';
 // All materials share one small lighting model (hemisphere ambient + one sun/moon + distance haze)
 // so that day and night can be blended with a single number, env.uNight.
 // Colours are authored and lit directly in display space; nothing here uses three's colour management.
@@ -43,6 +46,8 @@ export const env = {
   uShowPalette: { value: 1 },
   // how much snow has settled, 0..1 (the Christmas edition: see xmas.js)
   uSnow: { value: 0 },
+  uDistrict: { value: 0 },
+  uPaving: { value: null }, uPavingOn: { value: 0 },
 };
 export const SUN_DIR = DAY.sunDir; // where the daytime sun is, for the shadow pass
 
@@ -118,14 +123,27 @@ export function setNight(t) {
   env.uZenith.value.lerpVectors(DAY.zenith, NIGHT.zenith, t);
 }
 
-const COMMON = /* glsl */ `
+export const COMMON = /* glsl */ `
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol;
 uniform float uFogDensity, uNight, uTime;
 uniform highp sampler2DShadow uShadowMap; // compared and filtered by the GPU
 uniform mat4 uShadowMatrix;
 uniform vec4 uShadowInfo; // centre x, centre z, radius covered (m), strength 0..1
 uniform vec4 uWaves[4];
-uniform float uShowPalette, uSnow;
+uniform float uShowPalette, uSnow, uDistrict;
+vec2 westFifty(vec3 wp){
+  vec2 p=wp.xz-vec2(465.,-239.5);
+  return vec2(dot(p,vec2(.8746,.4848)),dot(p,vec2(.4848,-.8746)));
+}
+float displayLight(vec3 wp,vec3 normal){
+  vec2 addr=westFifty(wp);
+  float row=(1.-smoothstep(2.4,7.6,abs(addr.y-48.95)))*(1.-smoothstep(-32.,-24.,addr.x));
+  row+=smoothstep(20.,27.,addr.x)*(1.-smoothstep(75.,90.,addr.x))*(1.-smoothstep(2.,7.6,abs(addr.y-50.2)));
+  row*=uDistrict*smoothstep(-196.,-180.,addr.x)*(1.-smoothstep(3.4,7.,wp.y));
+  float angle=dot(normal,vec3(.4848,.23,-.8746));
+  float bands=.79+.21*sin(addr.x*3.04+.9*cos(.48*addr.x));
+  return row*(.12+.56*max(0.,angle))*bands;
+}
 uniform sampler2D uStreet;
 uniform vec4 uStreetBox;
 vec3 applyFog(vec3 col, float dist) {
@@ -309,7 +327,7 @@ vec3 skyAt(vec3 d) {
 // it are rooms with depth, lit at night.
 export function buildingMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...env },
+    uniforms: { ...env, uPlaybills: {value: playbills()} },
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       attribute vec4 aUv;    // x: bays along the wall, y: height above ground (m), z, w: this tier's base and top (m)
@@ -330,6 +348,7 @@ export function buildingMaterial() {
       varying vec4 vUv4, vInfo;
       varying vec2 vB;
 
+      uniform sampler2D uPlaybills;
       // 1 inside the rectangle lo..hi, with edges softened by aa
       float box(vec2 p, vec2 lo, vec2 hi, vec2 aa) {
         vec2 m = smoothstep(lo - aa, lo + aa, p) * (1.0 - smoothstep(hi - aa, hi + aa, p));
@@ -587,7 +606,17 @@ export function buildingMaterial() {
             vec3 ca = mix(vec3(1.0), hue(h0), 0.84), cb = mix(vec3(1.0), hue(h0 + 0.07 + 0.35 * step(0.6, h1)), 0.72), ad;
             float shape = pw * bayM / ph;                    // how much wider than tall the screen is
             vec2 q = (pf - 0.5) * vec2(shape, 1.0);
-            if (kind < 0.42) {
+            // A theatre poster occupies its physical screen. The wall's
+            // bay index advances from right to left when seen from outside.
+            if (kind < 0.73 && shape > .48 && shape < 2.25) {
+              float id = floor(hash21(pid * vec2(8.12,3.11) + cut + 33.) * 8.);
+              vec2 origin = vec2(mod(id,4.),1. - floor(id/4.));
+              vec2 uv = vec2(1.-pf.x,pf.y);
+              uv = (uv-.5) * .888 + .5;
+              ad = texture2D(uPlaybills,(origin+clamp(uv,.006,.994))/vec2(4.,2.)).rgb;
+              float glintPass = smoothstep(.86,1.,cos(uTime*.71+q.x*3.1+q.y+id));
+              ad = ad * vec3(.83,.8,.78) + .035*glintPass;
+            } else if (kind < 0.42) {
               // moving pictures, too far off to make out: slow fields of related colour, something bright passing through
               float n1 = vnoise(pf * vec2(2.0 * shape, 2.6) + vec2(uTime * 0.12, cut * 3.1) + pid);
               float n2 = vnoise(pf * vec2(3.4 * shape, 4.2) - vec2(uTime * 0.08, cut * 1.7) + pid * 2.3);
@@ -649,6 +678,53 @@ export function buildingMaterial() {
             shopCol = mix(shopCol, shopCol * 0.6, door * (1.0 - box(vec2(sf, yy), vec2(0.42, 0.04), vec2(0.58, 0.56), sa)));
             float frame = max(line(sf, 0.5, 0.012, sa.x) * step(0.6, h2), line(yy, 0.52, 0.012, sa.y) * lobby);
             shopCol = mix(shopCol, vec3(0.08), frame * 0.8);
+            // Beyond the individually modelled frontages, avoid the flat
+            // white wash of the office interior shader at the next junction.
+            // Place lamps and shelving behind the pane in facade coordinates.
+            vec2 streetAddress=westFifty(vWorld);
+            float nearbyStore=uDistrict*(1.-smoothstep(98.,163.,abs(streetAddress.y-25.)))*
+              smoothstep(-263.,-205.,streetAddress.x)*(1.-smoothstep(151.,221.,streetAddress.x));
+            if(nearbyStore>.001){
+              vec3 timber=h1<.38?vec3(.066,.165,.151):h1<.69?vec3(.252,.068,.043):vec3(.076,.094,.121);
+              vec3 bronze=vec3(.87,.57,.283),incandescent=vec3(1.,.637,.316);
+              float power=mix(.19,1.,smoothstep(.05,.26,h2))*(.47+.53*uNight)*(.67+.52*h1);
+              vec2 offset=vt.xy/max(.51,vt.z)*vec2(.111,.164);
+              vec2 back=vec2(sf,yy)-offset;
+              float shelfCell=fract(back.x*4.5+.2);
+              float shelf=step(.04,shelfCell)*step(shelfCell,.94);
+              float lineY=fract(back.y*7.);
+              float shelfFrame=shelf*smoothstep(.16,.22,lineY);
+              float pattern=hash21(floor(back*vec2(22.,7.))+vec2(h1,h2));
+              float book=shelfFrame*step(.14,pattern)*step(lineY,.48+.45*pattern);
+              float illumination=.22+.7*pow(.5+.5*cos(back.x*21.+h1*9.),2.);
+              vec3 backWall=vec3(.274,.129,.07)*(.88-.43*shelfFrame);
+              backWall+=book*mix(bronze,vec3(.095,.387,.288),step(.52,pattern))*.73;
+              backWall+=vec3(.67,.344,.176)*smoothstep(.34,.61,back.y);
+              vec3 inner=(backWall*illumination+shop.rgb*vec3(.35,.218,.142))*power;
+              vec2 h=vec2(sf,yy)-offset*.52;
+              float rx=abs(fract(h.x*3.)-.5);
+              float yyLamp=h.y-.482-h2*.046;
+              float lamp=(1.-smoothstep(.080,.12,rx+.94*yyLamp))*(1.-smoothstep(.026,.035,abs(yyLamp)));
+              inner+=incandescent*power*(lamp*1.47+.44*exp(-length(vec2(rx,yyLamp*4.62))*5.8));
+              inner*=1.-.67*step(yy,.194);
+              vec3 pane=mix(inner,shopRefl,clamp(.162+.57*shopFres,.0,.73));
+              float metal=max(line(sf,.326,.012,sa.x),line(sf,.674,.012,sa.x));
+              metal=max(metal,line(yy,.568,.011,sa.y));
+              float relief=line(yy,.621,.005,sa.y)+line(yy,.159,.007,sa.y);
+              float trim=box(vec2(sf,yy),vec2(.053,.041),vec2(.947,.938),sa);
+              vec3 pilaster=mix(vec3(.242,.196,.157)*(.53+.51*(1.-uNight)),timber,trim);
+              pilaster*=.9+.2*cos(sf*61.);
+              pilaster+=bronze*line(yy,.922,.007,sa.y)*.64;
+              pane=mix(pane,timber*.72,metal)+bronze*relief*power*.7;
+              float lintel=line(yy,.723,.004,sa.y)+line(yy,.876,.006,sa.y);
+              vec3 fascia=timber*(.87+.55*power)+bronze*lintel*.96;
+              float segments=step(.51,hash21(vec2(floor(sf*41.),sid+seed)));
+              float pinstripes=box(vec2(sf,yy),vec2(.29,.773),vec2(.71,.825),sa);
+              fascia+=bronze*pinstripes*(.21+.64*segments)*(1.-smoothstep(.008,.032,sa.x));
+              stone=mix(stone,pilaster,nearbyStore);
+              shopCol=mix(shopCol,pane,nearbyStore);
+              boardCol=mix(boardCol,fascia,nearbyStore);
+            }
             vec3 ground = mix(stone, shopCol, shopGlass);
             ground = mix(ground, boardCol, board);
             // a line of shadow under the first-floor band
@@ -724,6 +800,7 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
       uniform vec3 uEmissive;
       varying vec3 vWorld, vNormal, vColor;
       #ifdef MARKS
+        ${roadWear}
         varying vec4 vMarkA; // across (m, + = right of the drawing direction), along (m), stretch length (m), lane width (m)
         varying vec4 vMarkB; // lanes per direction, flags (1 one-way, 2 junction at start, 4 junction at end), parking line offset, kind (2 = crossing)
       #endif
@@ -769,6 +846,7 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
         }
         #endif
         #ifdef MARKS
+        float polish;
         {
           float across = vMarkA.x, along = vMarkA.y, len = vMarkA.z, lw = vMarkA.w;
           float lanes = vMarkB.x, flags = vMarkB.y, park = vMarkB.z;
@@ -805,6 +883,7 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
           }
           // once a line is thinner than a pixel, fade it out rather than let it shimmer
           paint *= clamp(1.5 - max(ax, ay) * 3.0, 0.0, 1.0);
+          polish = streetWear(base, paint, vWorld, vMarkA, vMarkB, vec2(ax,ay));
           base = mix(base, paintCol, paint * 0.9);
         }
         #endif
@@ -826,6 +905,13 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
           base = mix(base, snowColour(vWorld, eyeS), snowOn(n, vWorld, keep));
         }
         vec3 col = base * lambert(n, vWorld) + uEmissive * uNight;
+        #ifdef MARKS
+          if(polish>0.0){
+            vec3 view = normalize(cameraPosition-vWorld);
+            float low = 1.-abs(view.y);
+            col += polish * low * low * (.034+.051*uSnow) * mix(vec3(.77,.84,1.),vec3(.35,.49,.78),uNight);
+          }
+        #endif
         col += vec3(0.35, 0.7, 1.0) * showAt(vWorld.xz).x * 0.55;
         gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
       }`,
@@ -909,7 +995,18 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
     vertexShader: /* glsl */ `
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
+      #if defined(ROAD_CAR) || defined(WINTER_MARKET)
+        varying vec3 vLocal;
+      #endif
+      #ifdef TRIMMED
+        varying vec3 vRoad;
+        attribute vec2 aRoad;
+        attribute float aPanel;
+      #endif
       void main() {
+        #ifdef TRIMMED
+          vRoad=vec3(aRoad,aPanel);
+        #endif
         vec3 p = position;
         vNormal = normal;
         #ifdef USE_INSTANCING
@@ -920,6 +1017,10 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
         #ifdef USE_INSTANCING_COLOR
           vColor = instanceColor;
         #endif
+        #if defined(ROAD_CAR) || defined(WINTER_MARKET)
+          vLocal=position;
+        #endif
+        vNormal=mat3(modelMatrix)*vNormal;
         vUv = uv;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorld = wp.xyz;
@@ -929,6 +1030,12 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
       ${COMMON}
       uniform sampler2D uMap;
       uniform float uGloss, uGlow, uSnowKeep;
+      #if defined(ROAD_CAR) || defined(WINTER_MARKET)
+        varying vec3 vLocal;
+      #endif
+      #ifdef TRIMMED
+        ${trimFragment}
+      #endif
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
       #ifdef USE_BUMP
@@ -953,12 +1060,73 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
         #endif
         vec3 toCam = cameraPosition - vWorld;
         float dist = length(toCam);
-        vec3 albedo = texture2D(uMap, vUv).rgb * vColor;
-        albedo = mix(albedo, SNOW * snowNight(vWorld), snowTop(n) * uSnowKeep);
+        #ifdef TRIMMED
+          if(vRoad.z>.5){
+            gl_FragColor=vec4(applyFog(plateColour(vUv,n),dist),1.);
+            return;
+          }
+        #endif
+        vec3 src = texture2D(uMap, vUv).rgb;
+        #ifdef TRIMMED
+          vec3 albedo = painted(src,vColor,vLocal);
+        #elif defined(WINTER_MARKET)
+          // Re-use the authored stall, changing only its fabric and stain.
+          float awning = smoothstep(1.84,2.03,vLocal.z)*smoothstep(2.12,2.24,vLocal.y)*(1.-smoothstep(3.,3.25,vLocal.y));
+          float stripe = smoothstep(.07,.33,src.r-src.g) * awning;
+          vec3 cloth = mix(src,vColor*src.r,stripe);
+          float timber = smoothstep(.035,.23,src.r-src.b)*(1.-awning);
+          vec3 albedo = cloth * mix(vec3(1.),vec3(.67,.58,.54)+.21*vColor,timber);
+        #else
+          vec3 albedo = src * vColor;
+        #endif
+        float cover=snowTop(n)*uSnowKeep;
+        #ifdef ROAD_CAR
+          float keep=vnoise(vLocal.xz*vec2(7.,4.2)+vLocal.y);
+          cover*=.33+.67*smoothstep(.15,.61,keep);
+          #ifdef TRIMMED
+            cover*=mix(.814,.173,vRoad.y);
+            // Keep the wiped screen and swept side glazing visible.
+            if(vLocal.y>uTrim.z-.062&&vLocal.y<uTrim.z+.394){
+              float glazing=smoothstep(.051,.149,src.b-src.r)+1.-smoothstep(.11,.382,dot(src,vec3(.28,.58,.14)));
+              cover*=1.-.875*clamp(glazing,0.,1.);
+            }
+          #endif
+        #endif
+        albedo = mix(albedo, SNOW * snowNight(vWorld),cover);
         vec3 col = albedo * lambert(n, vWorld) + albedo * vec3(1.0, 0.9, 0.72) * (uGlow * uNight);
         // a touch of paint gloss from the sun (none for trees)
         float spec = pow(max(dot(reflect(-uSunDir, n), toCam / dist), 0.0), 40.0);
         col += uSunCol * spec * uGloss * (1.0 - uNight);
+        #ifdef ROAD_CAR
+          if(dist<66.){
+            vec3 ray=reflect(-toCam/dist,n);
+            float fresnel=pow(1.-clamp(dot(n,toCam/dist),0.,1.),3.);
+            float glass=(1.-smoothstep(.134,.32,dot(src,vec3(.28,.58,.14))))*smoothstep(.66,1.03,vLocal.y);
+            float mask=(.24+glass*.49+fresnel*.61)*(1.-cover)*(1.-smoothstep(33.,66.,dist))*smoothstep(.085,.46,vLocal.y);
+            vec2 wp=westFifty(vWorld);
+            vec2 along=vec2(dot(ray.xz,vec2(.8746,.4848)),dot(ray.xz,vec2(.4848,-.8746)));
+            float axis=along.y>0.?48.94:29.2;
+            float lengthToWall=clamp((axis-wp.y)/(along.y+.00001),.25,70.);
+            vec2 wall=vec2(wp.x,vWorld.y)+lengthToWall*vec2(along.x,ray.y);
+            float under=step(0.,wall.y)*(1.-smoothstep(3.1,4.9,wall.y));
+            float line=1.-smoothstep(.18,.44,abs(fract(wall.x*.57)-.5));
+            float hall=.11+.55*line+.34*smoothstep(.19,.39,cos(wall.x*.87));
+            vec2 cell=abs(fract(wall/vec2(2.27,3.1))-.5);
+            float room=step(.31,vnoise(floor(wall/vec2(2.27,3.1))*.31))*(1.-smoothstep(.16,.34,max(cell.x,cell.y)));
+            float sky=smoothstep(.22,.92,ray.y);
+            vec3 reflectance=mix(vec3(.144,.164,.194),vec3(.493,.663,.84),sky);
+            reflectance=mix(reflectance,vec3(.063,.093,.15)+sky*vec3(.17,.21,.26),uNight);
+            float closeShop=uDistrict*smoothstep(30.,36.,wp.y)*(1.-smoothstep(46.,53.,wp.y))*step(.0,along.y);
+            reflectance+=vec3(1.,.55,.239)*(.62*hall*under*closeShop+room*.48*step(4.63,wall.y))*(1.-sky)*(.28+.72*uNight);
+            col+=reflectance*mask;
+            col+=albedo*vec3(1.,.63,.37)*displayLight(vWorld,n)*uNight;
+            float red=smoothstep(.06,.32,.67*src.r-max(src.g,src.b))*step(.49,vLocal.y)*step(1.42,vLocal.z);
+            col+=vec3(.62,.036,.009)*red*uNight;
+            #ifdef TRIMMED
+              if(dist<35.)col=mix(col,trimBody(col,src,reflectance,cover),1.-smoothstep(25.,35.,dist));
+            #endif
+          }
+        #endif
         gl_FragColor = vec4(applyFog(col, dist), 1.0);
       }`,
   });
@@ -1073,6 +1241,12 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
       attribute vec3 aAnim; // first frame of the clip, number of frames in it, position within it 0..1
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
+      #ifdef CROWD_NEAR
+        varying float vProximity;
+      #endif
+      #ifdef RUNNER_LAYER
+        varying vec3 vRest;
+      #endif
       ivec2 cell(int frame) {
         int i = frame * uVerts + gl_VertexID;
         return ivec2(i % uWidth, i / uWidth);
@@ -1086,7 +1260,20 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
         vec3 n = mix(texelFetch(uNorTex, cell(first + f0), 0).xyz, texelFetch(uNorTex, cell(first + f1), 0).xyz, k) * 2.0 - 1.0;
         vColor = vec3(1.0);
         #ifdef USE_INSTANCING_COLOR
-          vColor = instanceColor;
+          float coat = smoothstep(.52,.76,position.y)*(1.-smoothstep(1.36,1.49,position.y));
+          vColor = mix(vec3(1.),instanceColor,coat);
+        #endif
+        #ifdef RUNNER_LAYER
+          // Bind tailoring to the body in its rest pose. The cuffs stay on
+          // the wrists during a whole stride, including the arm backswing.
+          vRest=position;
+        #endif
+        #ifdef CROWD_NEAR
+          // Fade the entire passer-by as they cross the near plane. Do
+          // not clip an eye-shaped hole through the person's head.
+          vec3 foot=(modelMatrix*instanceMatrix)[3].xyz;
+          foot.y=clamp(cameraPosition.y,foot.y,foot.y+1.8);
+          vProximity=smoothstep(.52,.91,distance(foot,cameraPosition));
         #endif
         vUv = uv;
         vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
@@ -1099,9 +1286,43 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
       uniform sampler2D uMap;
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
+      #ifdef CROWD_NEAR
+        varying float vProximity;
+      #endif
+      #ifdef RUNNER_LAYER
+        varying vec3 vRest;
+      #endif
       void main() {
+        #ifdef CROWD_NEAR
+          if(vProximity<1. && vProximity<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
+        #endif
         vec3 n = normalize(vNormal);
-        vec3 col = texture2D(uMap, vUv).rgb * vColor * lambert(n, vWorld);
+        vec3 cloth=texture2D(uMap,vUv).rgb;
+        float skin=smoothstep(.031,.11,cloth.r-cloth.b)*smoothstep(.16,.38,cloth.g)
+          *(1.-smoothstep(.28,.53,cloth.r-cloth.g));
+        vec3 dye=cloth*mix(vColor,vec3(1.),skin);
+        #ifdef RUNNER_LAYER
+          // Retain the original rig, shoes and face of the Tripo runner.
+          // In winter, add a close-fitting base layer, sleeve bands and gloves.
+          float h=vRest.y;
+          float arm=smoothstep(.116,.189,abs(vRest.x));
+          float fabric=smoothstep(.09,.165,h)*(1.-smoothstep(1.414+arm*.03,1.461+arm*.03,h));
+          float armBand=1.-smoothstep(.008,.016,abs(h-1.17));
+          float wrist=1.-smoothstep(.817,.848,h);
+          float contrast=smoothstep(.35,1.,vColor.r-vColor.g+.42);
+          float weave=dot(cloth,vec3(.31,.44,.25));
+          vec3 layer=mix(vec3(.076,.285,.32),vec3(.585,.132,.118),contrast);
+          layer=mix(vec3(.096,.112,.164),layer,smoothstep(.927,.962,h));
+          layer=mix(layer,vec3(.68,.705,.644),arm*armBand);
+          layer=mix(layer,vec3(.068,.082,.101),wrist*arm*step(.63,h));
+          dye=mix(dye,layer*(.70+.67*weave),fabric*smoothstep(.02,.30,uSnow));
+        #endif
+        float shop=displayLight(vWorld,n);
+        vec3 col=dye*(lambert(n,vWorld)+shop*vec3(1.,.556,.26)*(.45+uNight));
+        float rim=pow(1.-clamp(dot(normalize(cameraPosition-vWorld),n),.0,1.),4.);
+        col+=vec3(.371,.492,.764)*rim*uNight*(.076+.13*shop);
+        // Snow and bright paving return soft light to faces in building shade.
+        col+=dye*(.052+.102*skin)*vec3(.93,.969,1.)*uSnow*(1.-.77*uNight);
         gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
       }`,
   });

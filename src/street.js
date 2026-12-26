@@ -7,6 +7,8 @@
 // The whole of Midtown would be millions of triangles, so only the ground near the camera exists: the
 // map is cut into squares of CHUNK metres, each square's pieces are listed once (cheap), and its meshes
 // are made when the camera comes within NEAR and thrown away beyond FAR.
+import { here as atFifth } from './midtown/crossing.js';
+import { address, east, north } from './midtown/sites.js';
 import * as THREE from 'three';
 import { env, flatMaterial, carMaterial } from './shaders.js';
 import { sightBlocked } from './xmas-circuit.js';
@@ -105,7 +107,7 @@ class Bin {
     for (let i = 0, j = 0; i < lpos.length; i += 3, j += 2) {
       this.lpos.push(x + lpos[i] * ux - lpos[i + 2] * uz, y + lpos[i + 1], z + lpos[i] * uz + lpos[i + 2] * ux);
       this.lcol.push(lcol[i], lcol[i + 1], lcol[i + 2]);
-      this.lens.push(axis >= 0 && lens[j + 1] < 2.5 ? axis : lens[j], lens[j + 1]);
+      this.lens.push(axis >= 0 && lens[j + 1]!==3 ? axis : lens[j], lens[j + 1]);
     }
   }
 
@@ -183,6 +185,27 @@ function makePieces() {
     for (let i = 1; i < 7; i += 2) P.head.glow(ring[0], ring[i], ring[i + 1], ring[(i + 2) % 8], c, kind);
     P.head.box(0, y + 0.11, 0.2, 0.26, 0.025, 0.16, BACK); // its visor
   });
+  // A white walking figure and a raised orange hand on separate halves
+  // of the pedestrian signal. The lenses share the vehicle clock.
+  const walk=P.crossing=new Parts()
+     .box(0,-.27,0,.906,.58,.24,YELLOW,0,true)
+     .box(0,-.24,.121,.855,.526,.052,BACK,0,true)
+     .box(0,.268,.198,.925,.038,.26,BACK,0,true);
+  const icon=(offset,parts,col,id)=>{
+    for(const [x,y,a,b,r] of parts){
+      const dx=a-x,dy=b-y,scale=r/(Math.hypot(dx,dy)||1);
+      const pt=(u,v,sgn)=>[offset+u+sgn*dy*scale,v-sgn*dx*scale,.151];
+      walk.glow(pt(x,y,1),pt(a,b,1),pt(a,b,-1),pt(x,y,-1),col,id);
+    }
+  };
+  icon(-.192,[[.025,.137,.025,.213,.037],[.012,.114,-.02,-.016,.045],
+    [.004,.06,.081,-.016,.021],[-.003,.107,-.096,.036,.022],[-.09,.05,-.101,-.03,.021],
+    [-.021,.004,.046,-.072,.027],[.041,-.067,.077,-.184,.025],
+    [-.014,-.009,-.112,-.167,.025]],[.925,1,.937],4);
+  icon(.191,[[-.094,-.163,-.094,.024,.016],[.002,-.139,.002,.059,.112],
+    [-.101,.057,-.143,.008,.026],[-.147,.032,-.173,.096,.024],[-.144,.02,-.081,-.104,.026],
+    [-.085,.048,-.085,.169,.022],[-.031,.049,-.031,.207,.022],
+    [.025,.047,.025,.185,.023],[.081,.032,.081,.131,.023]],[1,.294,.025],5);
   // a hydrant
   const RED = [150, 34, 26];
   P.hydrant = new Parts()
@@ -204,6 +227,18 @@ function makePieces() {
   // a planter with a clipped evergreen
   P.planter = new Parts().box(0, 0, 0, 1.1, 0.55, 1.1, [96, 92, 86]).box(0, 0.55, 0, 0.98, 0.05, 0.98, [44, 36, 28])
     .tube(0, 0, 0.6, 1.5, 0.46, 0.4, [34, 70, 40], 7).tube(0, 0, 1.5, 1.8, 0.4, 0.12, [34, 70, 40], 7);
+  // West 50th only has a narrow strip by the kerb. Use a pair of
+  // smaller copies of the same planter; derive the collider from the
+  // rendered vertices just like the larger planters elsewhere.
+  const pair=P.pairedPlanter=new Parts();
+  for(const u of [-.324,.324]){
+    const a=P.planter.pos;
+    for(let i=0;i<a.length;i+=3){
+      pair.pos.push(u+.545*a[i],.545*a[i+1],.545*a[i+2]);
+      pair.nor.push(P.planter.nor[i],P.planter.nor[i+1],P.planter.nor[i+2]);
+      pair.col.push(P.planter.col[i],P.planter.col[i+1],P.planter.col[i+2]);
+    }
+  }
   // a bench (its own +z is the way one sits facing)
   const WOOD = [112, 78, 46];
   P.bench = new Parts().box(0, 0.42, 0.02, 1.7, 0.06, 0.46, WOOD, 0, true).box(0, 0.5, -0.24, 1.7, 0.42, 0.05, WOOD, 0, true)
@@ -286,8 +321,13 @@ function lensMaterial() {
         if (vLens.y < 2.5) {
           // a signal: the avenues (0) and the cross streets (1) take turns, 50 seconds the round
           float t = mod(uTime + vLens.x * 25.0, 50.0);
-          float lit = vLens.y < 0.5 ? step(25.0, t) : vLens.y < 1.5 ? step(22.0, t) * step(t, 25.0) : step(t, 22.0);
+          float lit = vLens.y < 0.5 ? step(25.0, t) : vLens.y < 1.5 ? step(22.0, t) * (1.0 - step(25.0, t)) : 1.0 - step(22.0, t);
           on = mix(0.05, 1.7, lit);
+        } else if(vLens.y>3.5) {
+          float t=mod(uTime+vLens.x*25.,50.);
+          float go=1.-step(8.,t);
+          float stop=step(8.,t)*mix(.14,1.,max(step(22.,t),step(.50,fract(t))));
+          on=mix(.016,1.74,vLens.y<4.5?go:stop);
         } else on = mix(0.22, 2.4, uNight);
         gl_FragColor = vec4(vColor * on, 1.0);
       }`,
@@ -395,7 +435,27 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     if (!sq) squares.set(k, (sq = { x: (Math.floor(x / CHUNK) + 0.5) * CHUNK, z: (Math.floor(z / CHUNK) + 0.5) * CHUNK, items: [], buildings: [], meshes: null }));
     return sq;
   };
-  const stand = (item) => square(item.x, item.z).items.push(item);
+  const bounds={};
+  const stand = (item) => {
+    square(item.x, item.z).items.push(item);
+    const {piece,x,z,ux,uz}=item, field=colliders.contacts;
+    if(!field || (!piece&&!item.signal))return;
+    if(item.signal || piece==='lamp' || piece==='post'){
+      field.post(piece||'signal',x,0,z,.165,piece==='post'?3.1:6);
+      return;
+    }
+    if(!bounds[piece]){
+      const a=pieces[piece].pos;
+      let l=Infinity,r=-Infinity,t=-Infinity,b=Infinity,f=-Infinity;
+      for(let i=0;i<a.length;i+=3){
+        l=Math.min(l,a[i]);r=Math.max(r,a[i]);t=Math.max(t,a[i+1]);
+        b=Math.min(b,a[i+2]);f=Math.max(f,a[i+2]);
+      }
+      bounds[piece]=[(r+l)*.5,(f+b)*.5,r-l,t,f-b];
+    }
+    const [u,v,w,h,d]=bounds[piece];
+    field.box(piece,x+ux*u-uz*v,0,z+uz*u+ux*v,w,h,d,-Math.atan2(uz,ux));
+  };
 
   // lamp posts, under the lights the city already has (city.js: one every 40 m, alternating sides)
   if (lamps) {
@@ -502,6 +562,13 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
           else if (roll < 0.47) { piece = 'bench'; back = 1.1; r0 = 0.95; facing = -side; }
           else if (avenue && roll < 0.5) { piece = 'newsstand'; back = 1.6; r0 = 1.9; facing = -side; }
           if (!piece) continue;
+          // The kerb line here is under four metres from the doors. Put the
+          // fittings on the kerb side so the central walking line stays open.
+          const e=east(p.x,p.z),n=north(p.x,p.z);
+          if(e>-165&&e< -27&&n>39&&n<42 && -p.dz*side*.4848-p.dx*side*.8746>.96){
+            if(piece==='planter'){piece='pairedPlanter';back=.407;}
+            else if(piece==='newsboxes'||piece==='bench')back=.381;
+          }
           const off = (r.w / 2 + back) * side, x = p.x - p.dz * off, z = p.z + p.dx * off;
           if (!free(x, z, r0) || !onPavement(x, z, r0 + 0.25)) continue;
           take(x, z, r0);
@@ -518,12 +585,13 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     square(b.p[0], b.p[1]).buildings.push(b);
   }
   const hung = new Map();
+  const dressed=new URLSearchParams(location.search).get('detail')!=='0';
   const awningsOf = (b, out) => {
     const p = b.p, n = p.length / 2, chance = b.st <= 1 ? 0.62 : 0.3;
     for (let i = 0; i < n; i++) {
       const x0 = p[2 * i], z0 = p[2 * i + 1], x1 = p[2 * ((i + 1) % n)], z1 = p[2 * ((i + 1) % n) + 1];
       const ex = x1 - x0, ez = z1 - z0, E = Math.hypot(ex, ez);
-      if (E < 7) continue;
+      if (E < 7 || (dressed&&address(b.s,x0,z0,x1,z1))) continue;
       const tx = ex / E, tz = ez / E;
       let nx = tz, nz = -tx;
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -604,6 +672,22 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     const face = (px, py, pz, fx2, fz2, axis) => bin.put(pieces.head, px, py, pz, fz2, -fx2, axis);
     face(x + mx * mast, 5.9, z + mz * mast, -a.dx, -a.dz, axisOf(a));
     face(x - b.dx * 0.24, 4.2, z - b.dz * 0.24, -b.dx, -b.dz, axisOf(b));
+    if(dressed&&atFifth(it.jx,it.jz)){
+      // Attach real signal heads to the existing supports, with crossbars
+      // and a second head over the next lane of each one-way approach.
+      const side=east(x,z)>101?1:-1;
+      const reach2=mast*.396;
+      face(x+mx*reach2,5.9,z+mz*reach2,-a.dx,-a.dz,axisOf(a));
+      const bracket=new Parts()
+        .box(mast*.5,5.69,0,mast,.048,.049,STEEL,0,true)
+        .box(reach2,5.36,0,.068,.77,.067,STEEL,0,true)
+        .box(0,2.92,0,.47,.093,.481,IRON,0,true)
+        .box(0,3.493,0,.43,.064,.406,IRON,0,true);
+      bin.put(bracket,x,0,z,mx,mz);
+      const panel=(dx,dz,axis)=>bin.put(pieces.crossing,x+dx*.302,3.205,z+dz*.302,dz,-dx,axis);
+      if(side===1)panel(-.8746,-.4848,1);
+      else panel(.4848,-.8746,0);
+    }
     // the street names, each blade lying along its own street
     [[a, 5.0], [b, 4.68]].forEach(([d, y]) => {
       const label = d.name && abbreviate(d.name), cell = label && nameAtlas.cells.get(label);
@@ -761,7 +845,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       for (let i = 0; i < bin.lcol.length / 3; i++) {
         if (i % 12 >= 6) continue;
         const axis = bin.lens[2 * i], kind = bin.lens[2 * i + 1];
-        const on = kind > 2.5 ? 1 : kind < 0.5 ? (axis > 0.5 ? 1 : 0.02) : kind > 1.5 ? (axis > 0.5 ? 0.02 : 1) : 0.02;
+        const on = kind > 3.5 ? ((kind===4)===(axis===0)?1:.016) : kind > 2.5 ? 1 : kind < 0.5 ? (axis > 0.5 ? 1 : 0.02) : kind > 1.5 ? (axis > 0.5 ? 0.02 : 1) : 0.02;
         glow.push(bin.lcol[3 * i] * on, bin.lcol[3 * i + 1] * on, bin.lcol[3 * i + 2] * on);
         gpos.push(bin.lpos[3 * i], bin.lpos[3 * i + 1], bin.lpos[3 * i + 2]);
       }

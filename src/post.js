@@ -86,9 +86,45 @@ const BLEND = /* glsl */ `
 // the finished picture: scene plus glow, graded
 const GRADE = /* glsl */ `
   uniform sampler2D tScene, tGlow;
+  uniform highp sampler2D tDepth;
+  uniform vec4 uEye;
+  uniform float uLocalContact;
   uniform vec2 uTexel;
   uniform float uStrength, uSharp, uNight, uTime, uAspect;
   varying vec2 vUv;
+  // Reconstruct camera-space positions, with the world measured in metres.
+  // The inner taps close the seam under shoes and shelf brackets. The outer
+  // taps pick up an overhanging sill or the end of an alley.
+  vec3 positionAt(vec2 uv){
+    float depth=texture2D(tDepth,uv).r;
+    float dist=uEye.x*uEye.y/(uEye.y-depth*(uEye.y-uEye.x));
+    return vec3((2.*uv-1.)/uEye.zw,-1.)*dist;
+  }
+  float occlusion(vec2 uv){
+    vec3 p=positionAt(uv);
+    if(p.z< -59.||p.z>-.06)return 0.;
+    vec2 ux=vec2(uTexel.x,0.),uy=vec2(0.,uTexel.y);
+    vec3 a=positionAt(uv+ux)-p,b=p-positionAt(uv-ux);
+    vec3 c=positionAt(uv+uy)-p,d=p-positionAt(uv-uy);
+    vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
+    float scale=mix(.34,.87,smoothstep(2.,20.,-p.z));
+    vec2 radius=min(uEye.zw*(.5*scale/-p.z),uTexel*54.);
+    float occ=0.;
+    // Same pattern in every frame. A small interleaved rotation avoids bands
+    // on the edges of cast iron work without any temporal history.
+    float phase=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    vec2 dir=vec2(cos(phase),sin(phase));
+    for(int i=0;i<12;i++){
+      float r=(float(i)+.75)/12.;
+      vec2 q=uv+dir*(radius*r*r+uTexel*1.28);
+      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+      vec3 delta=positionAt(q)-p;
+      float len=length(delta);
+      float h=(dot(delta,n)-.00085+min(0.,p.z)*.000069)/(len+.0001);
+      occ+=max(0.,h-.066)*(1.-smoothstep(scale*.44,scale,len));
+    }
+    return smoothstep(-59.,-19.,p.z)*clamp(occ*(1.29/12.),0.,.39);
+  }
   void main() {
     vec3 c = max(texture2D(tScene, vUv).rgb, 0.0);
     if (uSharp > 0.0) {
@@ -96,6 +132,10 @@ const GRADE = /* glsl */ `
       vec3 around = texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb
         + texture2D(tScene, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tScene, vUv - vec2(0.0, uTexel.y)).rgb;
       c = max(c + (c - max(around, 0.0) * 0.25) * uSharp, 0.0);
+    }
+    if(uLocalContact>.001){
+      float nearShade=uLocalContact*occlusion(vUv);
+      c*=1.-nearShade*(1.-.83*smoothstep(.67,1.3,max(c.r,max(c.g,c.b))));
     }
     c += texture2D(tGlow, vUv).rgb * uStrength;
     // highlights: leave everything up to 0.8 alone, then ease towards white instead of clipping
@@ -127,7 +167,7 @@ export function createPost(renderer, scene, camera) {
   const build = () => {
     for (const t of [sceneRT, plainRT, sumRT, ...levels]) if (t) t.dispose();
     drawn.set(Math.max(2, Math.round(size.x * scale)), Math.max(2, Math.round(size.y * scale)));
-    sceneRT = target(drawn.x, drawn.y, { samples, depthBuffer: true });
+    sceneRT = target(drawn.x, drawn.y, { samples, depthBuffer: true, depthTexture: new THREE.DepthTexture(drawn.x,drawn.y,THREE.UnsignedIntType) });
     plainRT = sumRT = null; // made when a recording first needs them
     levels = [];
     for (let i = 0, w = drawn.x, h = drawn.y; i < LEVELS; i++) {
@@ -148,6 +188,7 @@ export function createPost(renderer, scene, camera) {
     { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const blend = material(BLEND, { tMap: { value: null }, uWeight: { value: 1 } });
   const grade = material(GRADE, {
+    tDepth:{value:null},uEye:{value:new THREE.Vector4()},uLocalContact:{value:0},
     tScene: { value: null }, tGlow: { value: null }, uTexel: texel(), uStrength: { value: 0 }, uSharp: { value: 0 },
     uNight: env.uNight, uTime: env.uTime, uAspect: { value: 16 / 9 },
   });
@@ -187,6 +228,10 @@ export function createPost(renderer, scene, camera) {
       grow.uniforms.uKeep.value = WEIGHTS[i];
       pass(grow, levels[i]);
     }
+    const pr=camera.projectionMatrix.elements;
+    grade.uniforms.uEye.value.set(camera.near,camera.far,pr[0],pr[5]);
+    grade.uniforms.uLocalContact.value=scale>=.69?(scene.userData.contactShade||0):0;
+    grade.uniforms.tDepth.value=(texture===sceneRT.texture?sceneRT:plainRT).depthTexture;
     grade.uniforms.tScene.value = texture;
     grade.uniforms.tGlow.value = levels[0].texture;
     grade.uniforms.uTexel.value.set(1 / drawn.x, 1 / drawn.y);
@@ -204,6 +249,18 @@ export function createPost(renderer, scene, camera) {
     } finally {
       renderer.autoClear = auto;
       renderer.setRenderTarget(null);
+    }
+  };
+
+  // Keep main-view culling out of reflections, shadow maps and gameplay.
+  // Exposure samples have their own view offsets and must be tested separately.
+  const drawScene = () => {
+    const view = scene.userData.winterView;
+    try {
+      view?.apply(camera);
+      renderer.render(scene, camera);
+    } finally {
+      view?.restore();
     }
   };
 
@@ -246,11 +303,11 @@ export function createPost(renderer, scene, camera) {
     render() {
       if (!this.enabled) {
         renderer.setRenderTarget(null);
-        renderer.render(scene, camera);
+        drawScene();
         return;
       }
       renderer.setRenderTarget(sceneRT);
-      renderer.render(scene, camera);
+      drawScene();
       quietly(() => {
         gather(sceneRT.texture, 1, true);
         finish(sceneRT.texture);
@@ -261,7 +318,7 @@ export function createPost(renderer, scene, camera) {
     // gathered before averaging, so a light that streaks across the frame keeps its glow.
     renderExposure(count, step) {
       if (!plainRT) {
-        plainRT = target(drawn.x, drawn.y, { depthBuffer: true });
+        plainRT = target(drawn.x, drawn.y, { depthBuffer: true, depthTexture: new THREE.DepthTexture(drawn.x,drawn.y,THREE.UnsignedIntType) });
         sumRT = target(drawn.x, drawn.y);
       }
       for (let i = 0; i < count; i++) {
@@ -269,7 +326,7 @@ export function createPost(renderer, scene, camera) {
         // each render looks through the pixel grid shifted by a different fraction of a pixel
         camera.setViewOffset(drawn.x, drawn.y, halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5, drawn.x, drawn.y);
         renderer.setRenderTarget(plainRT);
-        renderer.render(scene, camera);
+        drawScene();
         quietly(() => {
           blend.uniforms.tMap.value = plainRT.texture;
           blend.uniforms.uWeight.value = 1 / count;

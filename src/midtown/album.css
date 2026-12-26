@@ -1,0 +1,72 @@
+/* Souvenirs use the game's brass, ink and paper palette. */
+body:has(dialog.souvenir[open]) #overlay { visibility:hidden; }
+dialog.souvenir, .souvenir * { box-sizing:border-box; }
+dialog.souvenir {
+  position:fixed;
+  inset:0;
+  width:min(1176px,96vw); max-width:none;
+  height:auto; max-height:94vh; max-height:94dvh;
+  margin:auto;
+  border:1px solid #b699606b;
+  padding:clamp(16px,2.1vw,34px);
+  color:var(--cream);
+  background:linear-gradient(152deg,#172c34,#0a181f 58%);
+  box-shadow:0 16px 75px #030a10bf;
+  border-radius:14px;
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  overscroll-behavior:contain;
+}
+.souvenir [hidden] { display:none !important; }
+.souvenir::backdrop { background:#03080edf; }
+.souvenir header { display:flex; gap:10px; align-items:center; padding:0 0 17px; }
+.souvenir header div { margin-right:auto; }
+.souvenir h2 { margin:0; font:600 clamp(21px,2vw,32px)/1.32 Georgia,"Songti SC",serif; }
+.souvenir small { line-height:1.5; color:#f0be7a; letter-spacing:.19em; font:600 10px/1.6 ui-monospace,monospace; }
+.souvenir button, .souvenir a, .souvenir select {
+  display:block; padding:10px 14px; min-height:44px; margin:0;
+  color:inherit; background:#11252d; cursor:pointer;
+  border-radius:6px; border:1px solid #cab6855e;
+  text-align:center; line-height:1.36;
+  font-family:inherit; font-size:14px; font-weight:550;
+  text-decoration:none; touch-action:manipulation;
+}
+.souvenir button:disabled { opacity:.7; cursor:default; }
+.souvenir button.paper, .souvenir a:hover, .souvenir button:hover:not(:disabled) { background:#f9e8c7; color:#152934; }
+.souvenir :focus-visible { outline:2px solid #ffc779; outline-offset:3px; }
+.souvenir .film { display:grid; grid-template-columns:minmax(0,1fr) clamp(208px,25vw,300px); align-items:center; gap:clamp(18px,2.6vw,32px); }
+.souvenir .image { display:flex; align-items:center; justify-content:center; }
+.souvenir canvas { display:block; background:#f9ecd8; max-width:100%; max-height:65vh; max-height:65dvh; width:auto; height:auto; box-shadow:0 10px 30px #0007; }
+.souvenir section { display:grid; gap:9px; grid-template-columns:minmax(0,1fr); }
+.souvenir p { color:#e0dece; font-size:14px; margin:2px 0 14px; }
+.souvenir .message { margin:0; color:#f7c376; }
+.souvenir select { width:100%; text-align:left; }
+.souvenir .collection { overflow:auto; overscroll-behavior:contain; height:min(64vh,634px); padding:4px; touch-action:pan-y; }
+.souvenir .contact-sheet { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(187px,100%),1fr)); gap:12px; }
+.souvenir article { padding:10px; border:1px solid #c4945252; border-radius:5px; display:flex; flex-direction:column; gap:10px; }
+.souvenir article b { font-weight:550; line-height:1.36; font-size:14px; }
+.souvenir article button { width:100%; font-size:13px; margin-top:auto; color:var(--brass); }
+.souvenir article div {
+  background:repeating-linear-gradient(135deg,#192a2f,#192a2f 3px,#1c2e33 3px,#1c2e33 4px);
+  aspect-ratio:1.62; display:grid; place-items:center;
+  font:italic 34px/1 Georgia,serif; color:#c8ac7c;
+}
+.souvenir img { width:100%; height:100%; object-fit:contain; min-height:0; max-height:141px; }
+@media(max-width:635px) {
+  .souvenir .film { grid-template-columns:1fr; gap:12px; }
+  .souvenir header { flex-wrap:wrap; padding-bottom:14px; }
+  .souvenir header div { width:100%; }
+  .souvenir header small { display:none; }
+  .souvenir header button { flex:1; }
+  .souvenir canvas { max-height:35dvh; }
+  .souvenir .contact-sheet { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  .souvenir article { padding:6px; gap:7px; }
+  .souvenir article button { padding:5px; }
+}
+@media(max-height:540px) {
+  dialog.souvenir { padding:10px 16px; font-size:12px; }
+  .souvenir header small { display:none; }
+  .souvenir header { padding-bottom:8px; }
+  .souvenir p { margin-bottom:4px; font-size:12px; }
+  .souvenir section { gap:5px; }
+  .souvenir button,.souvenir a,.souvenir select { min-height:38px; padding:6px 11px; font-size:13px; }
+}

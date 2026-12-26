@@ -7,6 +7,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatMaterial } from './shaders.js';
 
 const CHUNK = 500;
+// Index by the same Mesh and instance slot as the draw. When a temporary
+// quest stack occupies a roof we can move its coincident plant and its solid
+// together, without having to search or duplicate the global contact grid.
+const parts=new WeakMap();
+export const roofParts=mesh=>parts.get(mesh);
 
 function inRing(x, z, p) {
   let inside = false;
@@ -113,11 +118,15 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
   const add = (geo, list, each) => {
     if (!list.length) return;
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    const contacts=[];
     list.forEach((it, i) => {
-      each(it);
+      contacts.push(each(it));
       mesh.setMatrixAt(i, m.compose(pos, q, scl));
       mesh.setColorAt(i, tint);
     });
+    // The near-pass reuses the actual collidable instances, including yaw.
+    parts.set(mesh,contacts);
+    mesh.userData.plantType = geo===tower ? 'tank' : 'unit';
     mesh.computeBoundingSphere();
     mesh.layers.enable(1); // they cast shadows too
     scene.add(mesh);
@@ -129,12 +138,14 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
       q.setFromAxisAngle(up, it.angle);
       scl.set(it.w, it.h, it.d);
       tint.setRGB(it.shade, it.shade, it.shade * 1.03);
+      return colliders.contacts?.box('rooftop plant',it.x,it.y,it.z,it.w,it.h,it.d,it.angle);
     });
     add(tower, g.towers, (it) => {
       pos.set(it.x, it.y, it.z);
       q.setFromAxisAngle(up, it.angle);
       scl.setScalar(it.s);
       tint.setRGB(1, 1, 1);
+      return colliders.contacts?.post('water tower',it.x,it.y,it.z,1.81*it.s,6.68*it.s);
     });
   }
   return { count, triangles: Math.round(triangles) };

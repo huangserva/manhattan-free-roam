@@ -50,15 +50,19 @@ export class Player {
 
   // Take the reins of the sleigh (xmas.js: sleighRig). It comes to the player: it appears just ahead of
   // the camera, heading the way the player was looking, so the view carries on from where it was.
-  mount(sleigh) {
+  mount(sleigh, fromDeck=false) {
     if (this.mode === 'drive' || this.mode === 'sleigh') return false;
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const eye = this.mode === 'walk' ? this.camera.position : this.pos;
     const at = new THREE.Vector3(eye.x + sy * 24, Math.max(eye.y - 10.5, SLEIGH.floor + 2), eye.z - cy * 24);
+    // This close rooftop start needs lift before forward travel. The
+    // ordinary street/flight start keeps its original position and pace.
+    if(fromDeck){at.copy(this.pos);at.y+=17;}
+    const pace=fromDeck?SLEIGH.slow:SLEIGH.pace;
     const blocked = this._sleighBlocked(sleigh, this.yaw);
-    if (blocked(at.x, at.y, at.z)) at.set(eye.x, Math.max(eye.y, SLEIGH.floor + 2), eye.z);
+    if (!fromDeck && blocked(at.x, at.y, at.z)) at.set(eye.x, Math.max(eye.y, SLEIGH.floor + 2), eye.z);
     for (let i = 0; i < 200 && blocked(at.x, at.y, at.z); i++) at.y += 4; // (between walls: up to where there is room)
-    this.ride = { sleigh, pos: at, yaw: this.yaw, pitch: 0, lean: 0, speed: SLEIGH.pace, pace: SLEIGH.pace, rise: 0, held: 0, tilt: 0, camH: this.yaw, camP: 0, pull: 1 };
+    this.ride = { sleigh, pos: at, yaw: this.yaw, pitch: 0, lean: 0, speed: pace, pace, rise: 0, held: 0, tilt: 0, camH: this.yaw, camP: 0, pull: 1 };
     this.mode = 'sleigh';
     this.pitch = 0;
     this.vel.set(0, 0, 0);
@@ -82,17 +86,23 @@ export class Player {
 
   // Is a part of the sleigh or its team, r metres across at (x, y, z), in a building or a landmark's model?
   _sleighSolid(x, z, y, r) {
-    return this.colliders.hit(x, z, y - 1, y + 3.5, r) || (!!this.tops && this.tops.hit(x, z, y - 1, r));
+    return this.colliders.contacts?.hit(x,z,y-1,y+3.5,r) || this.colliders.hit(x, z, y - 1, y + 3.5, r) || (!!this.tops && this.tops.hit(x, z, y - 1, r));
   }
 
-  // The sleigh and its team as two points to keep out of walls: the sleigh itself and the leading deer.
+  // Sweep the team along its entire length, including when it banks and turns.
   _sleighBlocked(sleigh, yaw) {
-    const nose = sleigh.reach * 0.8;
-    return (x, y, z) => {
-      if (y < SLEIGH.floor) return true;
-      const h = this.ride ? this.ride.yaw : yaw;
-      return this._sleighSolid(x, z, y, 2.6) || this._sleighSolid(x + Math.sin(h) * nose, z - Math.cos(h) * nose, y, 2.2);
-    };
+    return (x,y,z) => this._teamHit(x,y,z,sleigh,this.ride?.yaw??yaw,this.ride?.pitch??0);
+  }
+
+  _teamHit(x,y,z,sleigh,h,pitch){
+    if(y<SLEIGH.floor || this._sleighSolid(x,z,y,2.6))return true;
+    const cp=Math.cos(pitch),sx=Math.sin(h)*cp,sz=-Math.cos(h)*cp,sy=Math.sin(pitch);
+    const n=Math.ceil(sleigh.reach/2.45);
+    for(let i=1;i<=n;i++){
+      const t=sleigh.reach*i/n;
+      if(y+t*sy<.75||this._sleighSolid(x+sx*t,z+sz*t,y+sy*t,i===n?1.1:1.85))return true;
+    }
+    return false;
   }
 
   // Flying the sleigh. The mouse (and A/D) say where to head, and the team swings round to it with a
@@ -105,14 +115,13 @@ export class Player {
     r.speed += ((boost ? SLEIGH.boost : r.pace) - r.speed) * (1 - Math.exp(-dt * 1.6));
     let swing = wrap(this.yaw - r.yaw) * (1 - Math.exp(-dt * 2.6));
     // the team cannot swing its head into a wall: it keeps its heading until there is room to turn
-    const nose = r.sleigh.reach * 0.8;
-    const noseHits = (h) => this._sleighSolid(r.pos.x + Math.sin(h) * nose, r.pos.z - Math.cos(h) * nose, r.pos.y, 2.2);
-    if (swing && noseHits(r.yaw + swing) && !noseHits(r.yaw)) {
-      swing = 0;
-      this.yaw = r.yaw + Math.max(-0.4, Math.min(0.4, wrap(this.yaw - r.yaw)));
+    const pitchStep=(this.pitch-r.pitch)*(1-Math.exp(-dt*2.6));
+    const n=Math.max(1,Math.ceil((Math.abs(swing)+Math.abs(pitchStep))*r.sleigh.reach/.32));
+    for(let j=0;j<n;j++){
+      if(!this._teamHit(r.pos.x,r.pos.y,r.pos.z,r.sleigh,r.yaw+swing/n,r.pitch))r.yaw+=swing/n;
+      else {this.yaw=r.yaw+Math.max(-.4,Math.min(.4,wrap(this.yaw-r.yaw)));swing=0;}
+      if(!this._teamHit(r.pos.x,r.pos.y,r.pos.z,r.sleigh,r.yaw,r.pitch+pitchStep/n))r.pitch+=pitchStep/n;
     }
-    r.yaw += swing;
-    r.pitch += (this.pitch - r.pitch) * (1 - Math.exp(-dt * 2.6));
     r.rise += (u * 22 - r.rise) * (1 - Math.exp(-dt * 3));
     const rate = dt > 0 ? swing / dt : 0;
     r.lean += (Math.max(-0.6, Math.min(0.6, -rate * 0.62)) - r.lean) * (1 - Math.exp(-dt * 4));
@@ -141,7 +150,7 @@ export class Player {
       r.pace = Math.min(r.pace, Math.max(r.speed, SLEIGH.pace));
       // (the longer the wall goes on, the faster it goes up it)
       const climb = (24 + r.held * 34) * dt * (1 - got / want);
-      if (!blocked(r.pos.x, r.pos.y + climb, r.pos.z)) r.pos.y += climb;
+      this._sweep(0,climb,0,blocked,r.pos);
       if (this.pitch < 0) this.pitch *= Math.exp(-dt * 4);
     }
     this.speed = dt > 0 ? from.distanceTo(r.pos) / dt : r.speed;
@@ -159,16 +168,11 @@ export class Player {
     const tx = r.pos.x, ty = r.pos.y + 2.5, tz = r.pos.z;
     const ix = tx - hx * cq * back, iy = Math.max(ty - hy * back + above - 2.5, 1.6), iz = tz - hz * cq * back;
     // closer in if a building comes between the camera and the sleigh (and out again more gently)
-    let t = 1;
-    for (let i = 1; i <= 14; i++) {
-      const k = i / 14, py = ty + (iy - ty) * k;
-      if (this.colliders.hitPoint(tx + (ix - tx) * k, tz + (iz - tz) * k, py - 0.4, py + 0.4)) {
-        t = Math.max((i - 1) / 14, 0.22);
-        break;
-      }
-    }
+    let t = this._wallCamera(tx,ty,tz,ix,iy,iz,.4);
+    t=Math.min(t,this.colliders.contacts?.camera(tx,ty,tz,ix,iy,iz,.28)??1);
     r.pull = t < r.pull ? t : r.pull + (t - r.pull) * (1 - Math.exp(-dt * 3));
     this.pos.set(tx + (ix - tx) * r.pull, ty + (iy - ty) * r.pull, tz + (iz - tz) * r.pull);
+    if (r.pull*back < 6) this._liftLens(ty + 2.15, .32);
     this.camera.position.copy(this.pos);
     const lead = r.sleigh.reach * 0.9;
     this.camera.up.set(0, 1, 0);
@@ -176,6 +180,18 @@ export class Player {
   }
 
   // Get into a car (walk -> drive).
+  // Enter/exit crosses the short space between a seat and the pavement.
+  // Testing just the destination would allow shortcuts through railings or glass.
+  clearBoardingPath(x,z,y,X,Z,Y) {
+    const n=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/.14));
+    for(let i=1;i<n;i++){
+      const t=i/n,u=x+(X-x)*t,v=z+(Z-z)*t,h=y+(Y-y)*t;
+      if(this.colliders.hitPoint(u,v,h+.32,h+1.54) ||
+        this.colliders.contacts?.hit(u,v,h+.32,h+1.54,.159))return false;
+    }
+    return true;
+  }
+
   enter(vehicle) {
     this.mode = 'drive';
     this.vehicle = vehicle;
@@ -195,7 +211,8 @@ export class Player {
       // driver's side first, then the passenger side, then behind the car
       const x = side ? v.x + cos * side * 2.1 : v.x - sin * (v.len / 2 + 1.2);
       const z = side ? v.z + sin * side * 2.1 : v.z + cos * (v.len / 2 + 1.2);
-      if (this.colliders.hit(x, z, v.y + 0.7, v.y + 1.85, 0.35)) continue;
+      if(this.colliders.hit(x,z,v.y+.7,v.y+1.85,.35)||this.colliders.contacts?.hit(x,z,v.y+.22,v.y+1.85,.35)||this._carTest(x,z,v.y+.22,v.y+1.85,v))continue;
+      if(this._crowdHit(x,v.y,z)||!this.clearBoardingPath(v.x,v.z,v.y,x,z,v.y))continue;
       v.vx = v.vz = 0;
       v.dark = true;
       this.vehicle = null;
@@ -229,24 +246,30 @@ export class Player {
     const flat = Math.cos(this.orbitPitch) * dist;
     const ix = tx - dx * flat, iy = ty + Math.sin(this.orbitPitch) * dist, iz = tz - dz * flat;
     // pull the camera in if a building is between it and the car
-    let t = 1;
-    for (let i = 1; i <= 12; i++) {
-      const k = i / 12;
-      const py = ty + (iy - ty) * k;
-      if (this.colliders.hitPoint(tx + (ix - tx) * k, tz + (iz - tz) * k, py - 0.3, py + 0.3)) {
-        t = Math.max((i - 1) / 12, 0.2);
-        break;
-      }
-    }
+    let t = this._wallCamera(tx,ty,tz,ix,iy,iz,.32);
+    t=Math.min(t,this.colliders.contacts?.camera(tx,ty,tz,ix,iy,iz,.23)??1);
+    t=this._cameraCars(tx,ty,tz,ix,iy,iz,t,v);
     this.pos.set(tx + (ix - tx) * t, ty + (iy - ty) * t, tz + (iz - tz) * t);
+    // When a wall retracts the boom, lift over our roof rather than showing
+    // the camera the inside of the vehicle. Leave a free orbit unchanged.
+    const margin = Math.max(Math.abs(Math.sin(hh-v.h)*flat*t)-v.radius,
+      Math.abs(Math.cos(hh-v.h)*flat*t)-v.len/2);
+    const lift = margin < 1.25 ? this._liftLens(
+      v.y + (v.height ?? 1.75) + .64, .28, Math.min(1,(1.25-margin)/.85),v) : 0;
     this.camera.position.copy(this.pos);
-    this.camera.lookAt(tx + dx * 1.5, ty, tz + dz * 1.5);
+    this.camera.lookAt(tx + dx * 1.5, ty+lift, tz + dz * 1.5);
   }
 
   toggleMode() {
     if (this.mode === 'drive' || this.mode === 'sleigh') return;
     this.mode = this.mode === 'fly' ? 'walk' : 'fly';
     if (this.mode === 'walk') {
+      // In flight the lowest point is 0.9 m below the eye. Give the taller
+      // walking capsule room to land without starting inside a spire.
+      if(this.pos.y>48 && this.tops){
+        const top=this.tops.support(this.pos.x,this.pos.z,.35);
+        if(top<=this.pos.y) this.pos.y=Math.max(this.pos.y,top+EYE);
+      }
       this.vel.set(0, Math.min(this.vel.y, 0), 0);
       this.onGround = false;
     } else {
@@ -292,25 +315,37 @@ export class Player {
     this.camera.rotation.set(this.pitch, -this.yaw, 0, 'YXZ');
     if (this.mode !== 'walk' || !this.thirdPerson) {
       this.camera.position.copy(this.pos);
+      this._follow=null; this.hideNear=false;
       return;
     }
-    // third person: back along the view direction from just above the head, pulled in if a wall is in the way
+    // A fully retracted lens must be inside the player's clear capsule. Start
+    // at eye height, and apply the extra height over the boom instead. The
+    // extended viewpoint stays exactly 0.65 m above the original sight line.
     const cp = Math.cos(this.pitch), dx = Math.sin(this.yaw) * cp, dy = Math.sin(this.pitch), dz = -Math.cos(this.yaw) * cp;
-    const hx = this.pos.x, hy = this.pos.y + 0.2, hz = this.pos.z, reach = 4.6;
+    const hx = this.pos.x, hy = this.pos.y, hz = this.pos.z, reach = 4.6;
+    const rise = .65 - dy * reach;
     let t = 1;
-    for (let i = 1; i <= 10; i++) {
-      const k = i / 10, py = hy - dy * reach * k + 0.45 * k;
-      if (py < fig.y + 0.25 || this.colliders.hitPoint(hx - dx * reach * k, hz - dz * reach * k, py - 0.25, py + 0.25)) {
-        t = Math.max((i - 1) / 10, 0.1);
+    for (let i = 1; i <= 30; i++) {
+      const k = i / 30, py = hy + rise * k;
+      const px=hx-dx*reach*k, pz=hz-dz*reach*k;
+      if (py < fig.y+.25 || this.colliders.hitPoint(px,pz,py-.25,py+.25) ||
+          (py>48 && this.tops?.hit(px,pz,py-.25,.23))) {
+        t = Math.max((i - 2) / 30, 0);
         break;
       }
     }
-    this.camera.position.set(hx - dx * reach * t, hy - dy * reach * t + 0.45 * t, hz - dz * reach * t);
+    t=Math.min(t,this.colliders.contacts?.camera(hx,hy,hz,hx-dx*reach,hy+rise,hz-dz*reach,.22)??1);
+    t=this._cameraCars(hx,hy,hz,hx-dx*reach,hy+rise,hz-dz*reach,t);
+    // Snap in before an obstruction and ease back out after clearing it.
+    if(this._follow!=null&&t>this._follow&&dt>0)t=this._follow+(t-this._follow)*(1-Math.exp(-dt*9));
+    this._follow=t;
+    this.hideNear=t<.22;
+    this.camera.position.set(hx - dx * reach * t, hy + rise * t, hz - dz * reach * t);
   }
 
   // The player's figure, when it should be drawn (on foot in third person), else null.
   get visibleFigure() {
-    return this.mode === 'walk' && this.thirdPerson ? this.figure : null;
+    return this.mode === 'walk' && this.thirdPerson && !this.hideNear ? this.figure : null;
   }
 
   _axes() {
@@ -333,9 +368,98 @@ export class Player {
     if (this.vel.lengthSq() < 0.0004) this.vel.set(0, 0, 0);
 
     // the street is solid, and so is every building
-    const blocked = (x, y, z) => y < 1.2 || this.colliders.hit(x, z, y - 0.9, y + 0.4, 0.4);
+    const blocked = (x, y, z) => y < 1.2 ||
+      (y>48 && this.tops?.hit(x,z,y-.9,.4)) ||
+      this.colliders.hit(x, z, y - 0.9, y + 0.4, 0.4) ||
+      this.colliders.contacts?.hit(x,z,y-.9,y+.4,.4) ||
+      (y<4 && this._carTest(x,z,y-.9,y+.4));
     this._sweep(this.vel.x * dt, this.vel.y * dt, this.vel.z * dt, blocked);
     this.pos.y = Math.min(this.pos.y, 2500);
+  }
+
+  _crowdHit(x,feet,z){
+    const people=this.visitors;
+    if(!people||feet>2.5)return false;
+    for(const a of people){
+      if(Math.abs(feet-a.y)>1.49)continue;
+      // A visitor is a round obstacle. Return its centre so the same tangent
+      // solver used at the rounded edge of a kiosk can slide around a shoulder.
+      // Report initial overlaps too. On a teleport, only testing whether the
+      // next step is closer can wedge a player between two readers and glass.
+      if((a.x-x)**2+(a.z-z)**2<.49*.49)
+        return {x:a.x,z:a.z,hw:0,hd:0,c:1,s:0,visitor:true};
+    }
+    return false;
+  }
+  // No positive minimum arm length: a wall can start less than a metre
+  // behind the car or sleigh. Sweep the near plane as well as its centre.
+  _wallCamera(x,y,z,X,Y,Z,r){
+    const n=Math.ceil(Math.hypot(X-x,Y-y,Z-z)/.34);
+    for(let i=1;i<=n;i++){
+      const k=i/n,py=y+(Y-y)*k;
+      const px=x+(X-x)*k,pz=z+(Z-z)*k;
+      if(this.colliders.hit(px,pz,py-r,py+r,r) || (py>48 && this.tops?.hit(px,pz,py-r,r)))return (i-1)/n;
+    }
+    return 1;
+  }
+  _liftLens(roof, r, weight=1, vehicle=null){
+    const {x,y,z}=this.pos;
+    if (roof<=y) return 0;
+    const height=y+(roof-y)*weight;
+    const t=Math.min(this._wallCamera(x,y,z,x,height,z,r),
+      this.colliders.contacts?.camera(x,y,z,x,height,z,r) ?? 1);
+    this.pos.y+=(height-y)*this._cameraCars(x,y,z,x,height,z,t,vehicle);
+    return this.pos.y-y;
+  }
+
+  _cameraCars(x,y,z,X,Y,Z,t,ignore=null){
+    if(!this.nearVehicles||Math.min(y,Y)>4)return t;
+    // Include long vehicles whose centre is beyond the end of the boom.
+    const vx=X-x,vy=Y-y,vz=Z-z;
+    const range=Math.max(8,Math.hypot(vx,vz)*.5+6.6);
+    const list=this.nearVehicles((x+X)*.5,(z+Z)*.5,Math.min(y,Y),range);
+    if(!list.length)return t;
+    for(const car of list){
+      if(car===ignore)continue;
+      const spec=this.carTypes[car.type];if(!spec)continue;
+      const top=(car.y||0)+spec.h+.19,lo=(car.y||0)-.12;
+      if(Math.min(y,Y)>top||Math.max(y,Y)<lo)continue;
+      // Intersect the whole camera segment with the vehicle in its own
+      // orientation. Use the same lateral clearance as a pedestrian instead
+      // of stepping over a glancing contact at the edge of the vehicle.
+      const c=Math.cos(car.h),s=Math.sin(car.h),w=spec.w*.5+.34,d=spec.len*.5+.34;
+      const ox=x-car.x,oz=z-car.z;
+      let near=0,far=t;
+      const slab=(o,v,l,h)=>{
+        if(Math.abs(v)<1e-10)return o>=l&&o<=h;
+        const a=(l-o)/v,b=(h-o)/v;
+        near=Math.max(near,Math.min(a,b));
+        far=Math.min(far,Math.max(a,b));
+        return near<=far;
+      };
+      if(slab(y,vy,lo,top) &&
+        slab(ox*c+oz*s,vx*c+vz*s,-w,w) &&
+        slab(oz*c-ox*s,vz*c-vx*s,-d,d)){
+        t=Math.max(0,near-.001);
+        if(!t)return 0;
+      }
+    }
+    return t;
+  }
+
+  _carTest(x,z,low,high,ignore=null,floor=false) {
+    let top=-Infinity;
+    if(this.nearVehicles)for(const v of this.nearVehicles(x,z,high)){
+      if(v===ignore)continue;
+      const t=this.carTypes[v.type],b=v.y||0;
+      if(!t||b>=high||b+t.h<=low)continue;
+      const c=Math.cos(v.h),s=Math.sin(v.h),px=x-v.x,pz=z-v.z;
+      const dx=Math.max(Math.abs(px*c+pz*s)-t.w/2,0),dz=Math.max(Math.abs(px*s-pz*c)-t.len/2,0);
+      if(dx*dx+dz*dz>.34*.34)continue;
+      if(!floor)return true;
+      if(b+t.h<=high)top=Math.max(top,b+t.h);
+    }
+    return floor?top:false;
   }
 
   _walk(dt) {
@@ -349,9 +473,20 @@ export class Player {
     this.vel.z += (want.z - this.vel.z) * k;
 
     // horizontal move: blocked by anything taller than a step
-    const feet0 = this.pos.y - EYE;
-    const blocked = (x, y, z) => this.colliders.hit(x, z, y - EYE + 0.7, y + 0.15, 0.35);
-    this._sweep(this.vel.x * dt, 0, this.vel.z * dt, blocked);
+    const field=this.colliders.contacts,step=this.onGround ? .255 : .05;
+    const blocked=(x,y,z)=>this.colliders.hit(x,z,y-EYE+.7,y+.15,.35)
+      || (y>48 && this.tops?.hit(x,z,y-EYE+step,.35))
+      || field?.query(x,z,y-EYE+.001,y+.15,.34,0,step)
+      || this._carTest(x,z,y-EYE+step,y+.15)
+      || !!this.walkFurniture?.(x,y-EYE,z)
+      || this._crowdHit(x,y-EYE,z);
+    const ox=this.pos.x,oz=this.pos.z;
+    this._sweep(this.vel.x*dt,0,this.vel.z*dt,blocked);
+    const feet0=this.pos.y-EYE;
+    if(dt>0){
+      const vx=(this.pos.x-ox)/dt,vz=(this.pos.z-oz)/dt;
+      if(Math.hypot(vx,vz)<RUN_SPEED+1){this.vel.x=vx;this.vel.z=vz;}
+    }
 
     // vertical move: gravity, then land on whatever is underneath (street or roof)
     if (this.onGround && this.active && this.key('Space')) {
@@ -360,9 +495,19 @@ export class Player {
     }
     this.vel.y = Math.max(this.vel.y - GRAVITY * dt, -TERMINAL);
     let feet = feet0 + this.vel.y * dt;
+    if(field && feet>feet0){
+      const height=EYE+.15;
+      const ceiling=field.head(this.pos.x,this.pos.z,feet0+height,feet+height,.34);
+      if(feet+height>=ceiling){feet=ceiling-height;this.vel.y=0;}
+    }
     // roofs and raised road decks both count as ground
     const deck = this.surfaces ? this.surfaces.heightAt(this.pos.x, this.pos.z, feet0, 0.6) : 0;
-    const floor = Math.max(this.colliders.floor(this.pos.x, this.pos.z, feet0, 0.6), deck);
+    // Do not project elevated façades onto sidewalk gameplay.
+    const crown = this.pos.y>48 && this.tops ? this.tops.support(this.pos.x,this.pos.z,.35) : 0;
+    const floor = Math.max(this.colliders.floor(this.pos.x, this.pos.z, feet0, 0.6), deck,
+      crown<=feet0+step ? crown : 0,
+      field?.floor(this.pos.x,this.pos.z,feet0,step,.34)??-Infinity,
+      this._carTest(this.pos.x,this.pos.z,feet0-5,feet0+step,null,true));
     if (feet <= floor) {
       feet = floor;
       this.vel.y = 0;
@@ -376,15 +521,66 @@ export class Player {
   // Move in small steps, sliding along whichever axis is still free.
   _sweep(dx, dy, dz, blocked, p = this.pos) {
     const dist = Math.hypot(dx, dy, dz);
+    // A teleport, a change of mode or a moving balloon may start in contact.
+    // Resolve to the nearest free space once. Never waive the next sweep.
+    const overlap=blocked(p.x,p.y,p.z);
+    if(overlap){
+      let clear=false;
+      if(overlap.visitor){
+        // Keep both feet on the same floor. Prefer open space in front of
+        // the group over the narrow gap between their backs and a window.
+        for(let ring=1;!clear&&ring<=22;ring++){
+          const d=ring*.05;
+          for(let j=0;j<24;j++){
+            const a=j*Math.PI/12,c=Math.cos(a),s=Math.sin(a);
+            if(blocked(p.x+c*d,p.y,p.z+s*d))continue;
+            if(blocked(p.x+c*(d+.19),p.y,p.z+s*(d+.19)))continue;
+            if(blocked(p.x+c*(d+.38),p.y,p.z+s*(d+.38)))continue;
+            p.x+=c*d;p.z+=s*d;clear=true;break;
+          }
+        }
+      }
+      for(let ring=1;!clear&&ring<=32;ring++){
+        const d=ring*.12;
+        for(let j=0;j<16;j++){
+          const a=j*Math.PI/8,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;
+          if(!blocked(x,p.y,z)){p.x=x;p.z=z;clear=true;break;}
+        }
+        if(!clear&&!blocked(p.x,p.y+d,p.z)){p.y+=d;clear=true;}
+      }
+      if(!clear){
+        for(let h=4;h<1100;h+=.5)if(!blocked(p.x,p.y+h,p.z)){p.y+=h;break;}
+      }
+    }
     if (dist < 1e-6) return;
-    const steps = Math.min(Math.ceil(dist / 1.5), 60);
+    const steps=Math.ceil(dist/(p===this.pos ? .13 : .31));
     const sx = dx / steps, sy = dy / steps, sz = dz / steps;
     for (let i = 0; i < steps; i++) {
-      // If we are somehow already inside something (e.g. the collision shape changed with the mode),
-      // let the move through so the player can never get stuck.
-      if (blocked(p.x, p.y, p.z) || !blocked(p.x + sx, p.y + sy, p.z + sz)) {
+      const hit = blocked(p.x + sx, p.y + sy, p.z + sz);
+      if (!hit) {
         p.x += sx; p.y += sy; p.z += sz;
         continue;
+      }
+      // A shop wall or newsstand can be diagonal to both world axes.
+      // Project the intent on the tangent of its nearest face or rounded
+      // corner. A direct hit has no tangent. A second obstacle still wins.
+      if (!sy && hit.hw != null) {
+        const dx=p.x-hit.x,dz=p.z-hit.z;
+        const u=dx*hit.c-dz*hit.s,v=dz*hit.c+dx*hit.s;
+        const a=u-Math.max(-hit.hw,Math.min(u,hit.hw));
+        const b=v-Math.max(-hit.hd,Math.min(v,hit.hd));
+        const nx=a*hit.c+b*hit.s,nz=b*hit.c-a*hit.s;
+        const len2=nx*nx+nz*nz;
+        if(len2>1e-10){
+          const into=Math.min(0,(nx*sx+nz*sz)/len2);
+          const tx=sx-nx*into,tz=sz-nz*into;
+          if(tx*tx+tz*tz<.0025*(sx*sx+sz*sz))break;
+          if(!blocked(p.x+tx,p.y,p.z+tz)){
+            p.x+=tx;p.z+=tz;
+            continue;
+          }
+          break;
+        }
       }
       let moved = false;
       if (sx) {

@@ -3,14 +3,23 @@ import * as THREE from 'three';
 import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shaders.js';
 import { buildCity } from './city.js';
 import { Colliders, Tops } from './collide.js';
+import { SolidField } from './contacts.js';
 import { Player } from './player.js';
-import { Cars, parkCars } from './cars.js';
+import { Cars, parkCars, CAR_TYPES } from './cars.js';
 import { RoadGraph, Traffic } from './traffic.js';
 import { Vehicle } from './drive.js';
 import { Nav } from './nav.js';
 import { Trees } from './trees.js';
 import { SunShadow } from './shadows.js';
 import { LightShow } from './lightshow.js';
+import { streetEncounters } from './midtown/encounters.js';
+import { souvenirAlbum } from './midtown/album.js';
+import { fastest, recordTime } from './midtown/progress.js';
+import { districtPlaces } from './midtown/guide.js';
+import { winterMarket } from './midtown/market.js';
+import { cityBlocks } from './midtown/blocks.js';
+import { wireCrossing } from './midtown/crossing.js';
+import { districtStudy, stageWindows } from './midtown/index.js';
 import { addRoofDetails } from './roofs.js';
 import { addSurroundings } from './surroundings.js';
 import { Surfaces } from './surfaces.js';
@@ -35,12 +44,60 @@ const overlay = $('overlay');
 const overlayTitle = $('overlay-title');
 const overlayText = $('overlay-text');
 
+const entry = document.body.dataset.entry;
+const winterMode = entry === 'winter';
 const packs = $('overlay-packs');
+let failed = false;
+function cannotStart(title, message) {
+  failed = true;
+  overlay.classList.remove('ready', 'hidden');
+  overlay.classList.add('failed');
+  overlay.inert = false;
+  overlayTitle.textContent = title;
+  overlayText.textContent = L('重新加载', 'Try again');
+  overlayText.disabled = false;
+  overlayText.onclick = () => location.reload();
+  packs.textContent = message;
+  document.querySelector('.quarter-script').hidden = true;
+}
+function getRenderer() {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  } catch (err) {
+    cannotStart(L('无法启动 3D 画面', 'WebGL 2 unavailable'),
+      L('请在浏览器中开启图形加速，或换用支持 WebGL 2 的浏览器。', 'Enable graphics acceleration or open this page in a browser that supports WebGL 2.'));
+    throw err;
+  }
+}
+const renderer = getRenderer();
+// Fetch the code for the starting district while the model packs arrive.
+// If the network drops out, boot handles the failure and offers a retry.
+const winterRoute = winterMode ? import('./midtown/postcard.js') : null;
+if (winterMode) {
+  Promise.all([
+    winterRoute, import('./midtown/avenue.js'), import('./midtown/promenade.js'),
+    import('./midtown/winter-light.js').then(m => m.prepareStreetMaps()),
+    import('./midtown/deck.js').then(m => m.prepareFittings())
+  ]).catch(() => {});
+}
 startModels((done, total) => {
+  if (failed) return;
   packs.textContent = done === total ? '' : L(`已处理 ${done} / ${total} 组城市模型`, `City models · ${done} of ${total} groups`);
 });
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // edges are smoothed in post.js, where the scene is drawn
-const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+const touchMode = new URLSearchParams(location.search).get('touch');
+const useTouch = touchMode === '1' || (touchMode !== '0' && matchMedia('(pointer: coarse)').matches);
+const touchModule = useTouch ? import('./midtown/touch.js') : null;
+if (useTouch) {
+  document.body.classList.add('touch');
+  if (entry === 'xmas') document.querySelector('.quarter-script').textContent =
+    L('穿过天使长廊。从 ••• 乘坐雪橇，向烟囱投递礼物。','Walk the Channel Gardens. Ride the sleigh via ••• to deliver gifts.');
+  if (entry === 'fly') document.querySelector('.quarter-script').textContent =
+    L('飞越曼哈顿，从 ••• 切换到步行，走到车旁就能上车。','Fly over Midtown. Switch to walking via ••• and approach a car to drive.');
+  document.querySelector('.quarter-help').textContent = L(
+    '左侧摇杆移动，右侧滑动转向。横屏更方便操作。',
+    'Move with the left stick. Drag to look. Landscape recommended.');
+}
+const pixelRatio = Math.min(window.devicePixelRatio || 1, useTouch ? 1.5 : 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 bakeClouds(renderer);
@@ -61,13 +118,25 @@ let city = null;
 let nightTarget = 0;
 let bellTime = 0;
 let sleighSince = -100; // when the player last took the sleigh's reins (the hint shows for a few seconds)
+let study, winter, blocks, encounters, market, album;
+let paused = false, pauseMute = false, showMap = null;
 let directorUI = null; // the shot-design panel (B)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
 let nav = null; // minimap, search, route
 let trees = null;
 let shadow = null;
 let people = null; // draws passers-by and the player's figure
-const crowd = []; // everyone to draw this frame
+const crowd = [];
+// Cull instances, not simulation. A mirrored sphere protects reflections on
+// the wet road and the extra angle matches the offscreen lens.
+const frameBounds=new THREE.Frustum(),projView=new THREE.Matrix4(),subject=new THREE.Sphere();
+function inView(o,r){
+  subject.center.set(o.x,o.y||0,o.z);
+  subject.radius=r+.137*subject.center.distanceTo(camera.position);
+  if(frameBounds.intersectsSphere(subject))return true;
+  subject.center.y=-subject.center.y;
+  return frameBounds.intersectsSphere(subject);
+}
 let peds = null; // passers-by (simulation only; people draws them)
 const movers = [], yieldTo = [];
 const myCar = { x: 0, y: 0, z: 0, h: 0, v: 0 }, myFeet = { x: 0, y: 0, z: 0 }, pedFocus = { x: 0, y: 0, z: 0 };
@@ -113,7 +182,28 @@ function carInReach() {
     const dx = best.x - p.x, dz = best.z - p.z, ahead = (Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / (Math.hypot(dx, dz) || 1);
     if (ahead < 0.7) best = null;
   }
+  if(best) {
+    // Walking into the bookshop should never offer a car on the other side of
+    // the pavement. Close to a door it remains possible to board facing away.
+    const dx=best.x-p.x,dz=best.z-p.z;
+    if(winterMode && bd>2.74*2.74 &&
+      dx*Math.sin(player.yaw)-dz*Math.cos(player.yaw)<.28*Math.sqrt(bd))return null;
+    if(!player.clearBoardingPath(p.x,p.z,feet,best.x,best.z,best.y||0))return null;
+  }
   return best;
+}
+function leaveCar() {
+  if (player.mode !== 'drive') return false;
+  if (player.speed >= 3) {
+    toast(L('请先刹车，停稳后再下车。','Brake to a stop before getting out.'));
+    return false;
+  }
+  if (!player.exit()) {
+    toast(L('车门被挡住了，请把车挪到空地。','No room to get out. Move the car into an open space.'));
+    return false;
+  }
+  audio.door();
+  return true;
 }
 function enterCar() {
   if (player.mode !== 'walk') return;
@@ -174,6 +264,7 @@ function resize() {
   renderer.getDrawingBufferSize(drawn);
   post.setSize(drawn.x, drawn.y, Math.round(quality.steps[quality.step][1] * quality.cap() * 100) / 100);
   scaleLights();
+  if (paused || nav?.searching) post.render();
 }
 window.addEventListener('resize', resize);
 // Draw at exactly w x h pixels whatever the window's size (for recording). Returns a function that undoes it.
@@ -201,11 +292,43 @@ function viewport(w, h) {
 
 // ---------------------------------------------------------------- input
 const locked = () => document.pointerLockElement === canvas;
+let queuedJump = false;
+function releaseControls() {
+  queuedJump = false;
+  dragging = false;
+  player?.keys.clear();
+  winter?.cancel?.();
+  touch?.release();
+}
+function pause() {
+  if (!player?.active || recorder?.busy || nav?.searching || failed) return;
+  releaseControls();
+  player.active = false;
+  paused = true;
+  pauseMute = audio.muted;
+  audio.setMuted(true);
+  overlayTitle.textContent = L('已暂停', 'Paused');
+  overlayText.textContent = L('继续游戏', 'Resume');
+  overlay.inert = false;
+  overlay.classList.remove('hidden');
+  overlayText.focus({preventScroll:true});
+  document.body.classList.add('paused');
+  if (locked()) document.exitPointerLock?.();
+}
 function start() {
-  if (!player) return;
+  if (!player || !overlay.classList.contains('ready') || nav?.searching) return;
+  if (paused) {
+    paused = false;
+    audio.setMuted(pauseMute);
+    document.body.classList.remove('paused');
+    clock.getDelta();
+  }
   player.active = true;
   audio.unlock();
   overlay.classList.add('hidden');
+  overlayText.blur();
+  overlay.inert = true;
+  if (touch?.enabled) return;
   // Some embedded browsers refuse pointer lock; dragging with the mouse button held still works there.
   try {
     canvas.requestPointerLock?.()?.catch?.(() => $('mouse-hint').textContent = L('按住拖动转向', 'hold the button and drag to look'));
@@ -213,20 +336,14 @@ function start() {
     $('mouse-hint').textContent = L('按住拖动转向', 'hold the button and drag to look');
   }
 }
-overlay.addEventListener('click', start);
+overlay.addEventListener('click', e => {
+  if (!e.target.closest('a') && (!paused || e.target.closest('#overlay-text'))) start();
+});
 canvas.addEventListener('click', () => {
-  if (player && !locked()) start();
+  if (player?.active && !locked() && !touch?.enabled) start();
 });
 document.addEventListener('pointerlockchange', () => {
-  if (!player) return;
-  if (!locked() && player.active) {
-    // Esc releases the mouse; keep the world visible but say how to get back in
-    overlayTitle.textContent = L('已暂停', 'Paused');
-    overlayText.textContent = L('点击画面继续', 'Click to go on');
-    overlay.classList.remove('hidden');
-    player.active = false;
-    player.keys.clear();
-  }
+  if (!locked()) pause();
 });
 let dragging = false;
 canvas.addEventListener('mousedown', () => {
@@ -236,11 +353,11 @@ canvas.addEventListener('mousedown', () => {
 });
 window.addEventListener('mouseup', () => (dragging = false));
 window.addEventListener('mousemove', (e) => {
-  if (!player) return;
-  if (locked() || (dragging && player.active)) player.look(e.movementX, e.movementY);
+  if (!player?.active) return;
+  if (locked() || dragging) player.look(e.movementX, e.movementY);
 });
 window.addEventListener('keydown', (e) => {
-  if (!player || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (album?.open || !player || !recorder || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
   if (recorder.busy && !recorder.playing) {
     // nothing may disturb a recording; Esc ends it early and keeps what was recorded
     // (a played-through capture, tools/xmas-capture.mjs, is the exception: its keys are the player's)
@@ -248,36 +365,86 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     return;
   }
+  if (nav?.searching && e.code === 'Escape') {
+    nav.closeSearch(null);
+    return;
+  }
+  if (!player.active) {
+    if (!e.repeat && !nav?.searching && !e.target.closest?.('a') &&
+        ['Enter', 'Space'].includes(e.code) && overlay.classList.contains('ready')) {
+      e.preventDefault();
+      start();
+    }
+    return;
+  }
   if (directorUI.handleKey(e)) return; // the shot panel's own keys, and any key while a shot plays
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  player.keys.add(e.code);
-  if (!player.active) return;
-  if (e.code === 'KeyF') return nav.openSearch();
-  if (e.code === 'KeyG') fireLight();
-  if (e.code === 'KeyM') audio.setMuted(!audio.muted);
-  if (e.code === 'KeyC' && player.mode === 'walk') player.thirdPerson = !player.thirdPerson;
-  if (e.code === 'KeyV') player.toggleMode();
+  command(e.code,e);
+});
+function command(code, e) {
+  if (code === 'Escape') return pause();
+  if (code === 'KeyP' && album && player.active && !recorder.busy) {
+    pause();
+    try { album.show(); }
+    catch (error) {
+      start();
+      console.warn('Postcard preview unavailable',error);
+      toast(L('无法生成明信片，请稍后再试。','Could not make a postcard. Please try again.'));
+    }
+    return;
+  }
+  // K is both a tap and a sustained input (e.g. winding the clock).
+  if (code === 'KeyK') player.keys.add(code);
+  if (encounters?.key(code)) {
+    if (code === 'KeyJ') winter?.cancel?.();
+    return;
+  }
+  if (winter?.key(code, e)) return;
+  if (code === 'KeyN') {
+    showMap = !document.body.classList.contains('show-map');
+    return;
+  }
+  if (code === 'Space' && player.mode === 'walk' && player.onGround) queuedJump = true;
+  player.keys.add(code);
+  if (code === 'KeyF') {
+    document.body.classList.remove('no-hud');
+    return nav.openSearch();
+  }
+  if (code === 'KeyG') fireLight();
+  if (code === 'KeyM') audio.setMuted(!audio.muted);
+  if (code === 'KeyC' && player.mode === 'walk') player.thirdPerson = !player.thirdPerson;
+  if (code === 'KeyV') player.toggleMode();
   // R: take the reins of the Christmas sleigh, or let it go back to its round
-  if (e.code === 'KeyR' && xmas && player.mode !== 'drive') {
+  if (code === 'KeyR' && xmas && player.mode !== 'drive') {
     if (player.mode === 'sleigh') player.dismount();
-    else if (player.mount(xmas.sleigh)) {
+    else if (player.mount(xmas.sleigh,winter?.onRoof())) {
       sleighSince = env.uTime.value;
       if (!xmas.gifts.running) xmas.gifts.begin(player.colliders, player.ride.pos);
     }
   }
-  if (e.code === 'KeyX') dropGift();
-  if (e.code === 'KeyE') {
-    const was = player.mode;
-    if (was === 'walk') enterCar();
-    else if (was === 'drive' && player.speed < 3) player.exit();
-    if (player.mode !== was) audio.door();
+  if (code === 'KeyX') dropGift();
+  if (code === 'KeyE') {
+    if (player.mode === 'drive') leaveCar();
+    else if (player.mode === 'walk') {
+      enterCar();
+      if (player.mode === 'drive') audio.door();
+      else toast(L('走近一辆停靠的车，面向车门再试。','Move closer to a parked car and face its door.'));
+    }
   }
-  if (e.code === 'KeyT') nightTarget = nightTarget ? 0 : 1;
-  if (e.code === 'KeyH') document.body.classList.toggle('no-hud');
+  if (code === 'KeyT') nightTarget = nightTarget ? 0 : 1;
+  if (code === 'KeyH') document.body.classList.toggle('no-hud');
+}
+function keyOff(code, e) {
+  player?.keys.delete(code);
+  if (player?.active) winter?.keyUp?.(code, e);
+}
+window.addEventListener('keyup', e => keyOff(e.code, e));
+window.addEventListener('blur', releaseControls);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause();
 });
-window.addEventListener('keyup', (e) => player?.keys.delete(e.code));
-window.addEventListener('blur', () => player?.keys.clear());
+let touch;
 
 // ---------------------------------------------------------------- presents (xmas.js: giftRun)
 const toastBox = $('toast');
@@ -293,12 +460,15 @@ function dropGift() {
   if (xmas.gifts.drop(player.ride)) audio.toss();
 }
 // the fastest round so far, kept by the browser
-const BEST = 'xmas-gift-best';
-let giftBest = 0;
-try { giftBest = Number(localStorage.getItem(BEST)) || 0; } catch { /* (no storage: only this visit's best) */ }
+let giftBest = fastest(0);
 function giftEvent(e) {
   if (e.type === 'begin') {
     xmas.tour.begin();
+    if(winter&&player.mode==='walk')return;
+    if (useTouch && e.count) {
+      toast(L(`点亮 ${e.count} 个烟囱，穿过金环可多得 ${xmas.tour.bonus} 秒。`,`Light ${e.count} chimneys. Gold rings add ${xmas.tour.bonus} seconds.`),3.7);
+      return;
+    }
     toast(e.count ? L(`第 ${e.round} 轮 · ${clockText(xmas.gifts.status().limit)} 内把礼物送进 ${e.count} 个亮着光柱的烟囱（按 X 投礼物）· 穿过金色光环：加速，再省 ${xmas.tour.bonus} 秒`, `Round ${e.round} · ${e.count} lit chimneys in ${clockText(xmas.gifts.status().limit)} (X drops a present) · a gold ring: a burst of speed and ${xmas.tour.bonus} s saved`) : L('这附近没有合适的屋顶，换个地方再上雪橇', 'No roofs to deliver to round here: take the sleigh somewhere else'), 7);
   } else if (e.type === 'ring') {
     // through a ring: seconds back, and the sight answers with fireworks
@@ -323,11 +493,8 @@ function giftEvent(e) {
     xmas.tour.finish(TREE.x, TREE.z, true);
     nightTarget = 1;
     lightShow.burst(e.x, e.z);
-    const record = !giftBest || e.seconds < giftBest;
-    if (record) {
-      giftBest = e.seconds;
-      try { localStorage.setItem(BEST, String(e.seconds)); } catch { /* (kept for this visit) */ }
-    }
+    const {record, value} = recordTime(e.seconds, giftBest);
+    giftBest = value;
     const stars = '★'.repeat(e.stars) + '☆'.repeat(3 - e.stars);
     toast(L(`全部送达！${stars} 用时 ${clockText(e.seconds)} · 完美投递 ${e.perfect} 次${record ? ' · 新纪录' : ''}`, `All delivered! ${stars} ${clockText(e.seconds)} · ${e.perfect} perfect${record ? ' · a new best' : ''}`), 10);
   }
@@ -349,8 +516,13 @@ function updateGiftHud() {
   if (near) {
     // which way it is from where the camera looks, and whether a present let go now would find it
     const turn = Math.atan2(near.target.x - ride.pos.x, -(near.target.z - ride.pos.z)) - ride.camH;
-    const reach = near.distance < xmas.gifts.reach;
-    giftHud.near.textContent = reach ? L('可以投了', 'Drop now') + ` · ${near.distance.toFixed(0)} m` : `${ARROWS[((Math.round(turn / (Math.PI / 4)) % 8) + 8) % 8]} ${near.distance.toFixed(0)} m`;
+    const {distance,climb,pending}=xmas.gifts.guidance(ride,near.target);
+    const close=distance<xmas.gifts.reach;
+    const reach=close && !climb && !pending;
+    const arrow=ARROWS[((Math.round(turn / (Math.PI / 4)) % 8) + 8) % 8];
+    giftHud.near.textContent = near.target.claimed ? L('投递中','On its way') :
+      close && climb ? L('升高 ','Climb ')+Math.ceil(climb)+' m' :
+      (reach ? (useTouch ? L('可投递','Drop now') : L('X 投礼物','X to drop'))+' · ' : arrow+' ')+distance.toFixed(0)+' m';
     giftHud.near.classList.toggle('go', reach);
   } else {
     giftHud.near.textContent = s.lost ? L('再来一轮', 'Another round') : L('下一轮马上开始', 'Next round in a moment');
@@ -374,7 +546,13 @@ function updateHud(fps) {
   const m = city.meta;
   const lat = m.lat0 - player.pos.z / m.mz, lon = m.lon0 + player.pos.x / m.mx;
   hud.mode.textContent = player.mode === 'drive' ? L('驾驶', 'Driving') : player.mode === 'sleigh' ? L('雪橇', 'Sleigh') : player.mode === 'fly' ? L('飞行', 'Flying') : player.onGround ? L('步行', 'On foot') : L('下落中', 'Falling');
-  const tip = player.mode === 'walk' && player.active && carInReach() ? L('按 E 上车', 'E: get in') : player.mode === 'drive' && player.speed < 3 ? L('按 E 下车', 'E: get out') : player.mode === 'sleigh' && env.uTime.value - sleighSince < 9 ? L('鼠标转向 · W/S 快慢 · Shift 冲刺 · 空格/Q 升降 · X 投礼物 · R 下雪橇', 'Mouse steers · W/S faster, slower · Shift sprints · Space/Q up, down · X drops a present · R leaves the sleigh') : '';
+  const canEnter = player.mode === 'walk' && player.active && carInReach();
+  const canExit = player.mode === 'drive' && player.speed < 3;
+  const rideTip = player.mode === 'sleigh' && env.uTime.value - sleighSince < (useTouch?4.5:9);
+  const tip = canEnter ? (useTouch ? L('轻点「上车」驾驶', 'Tap Drive to get in') : L('按 E 上车','E to get in')) :
+    canExit ? (useTouch ? L('停车后可下车','Tap Exit to get out') : L('按 E 下车','E to get out')) :
+    rideTip ? (useTouch ? L('滑动转向，箭头升降。靠近烟囱后轻点「投递」。','Drag to steer, use ↑ ↓ for height. Tap Drop above a chimney.') :
+      L('鼠标转向 · W/S 快慢 · Shift 冲刺 · 空格/Q 升降 · X 投礼物 · R 下雪橇', 'Mouse steers · W/S speed · Shift sprint · Space/Q up, down · X drop · R dismount')) : '';
   prompt.textContent = tip;
   prompt.classList.toggle('show', !!tip);
   hud.pos.textContent = `${lat.toFixed(5)}°N  ${Math.abs(lon).toFixed(5)}°W`;
@@ -390,7 +568,7 @@ function updateHud(fps) {
 const clock = new THREE.Clock();
 let xmas = null; // the Christmas edition (xmas.js)
 let street = null; // what stands on the pavements (street.js)
-let carry = null; // the sack of presents on the player's back (carry.js)
+let carry = null; // last parcel of the evening (carry.js)
 let night = 0, hudTimer = 0, frames = 0, fpsTime = 0, fps = 60;
 const look = new THREE.Vector3(), filmed = new THREE.Vector3();
 // Day (0) or night (1): read it with no argument, or switch at once, without the usual dusk.
@@ -452,6 +630,7 @@ const quality = {
 function frame() {
   requestAnimationFrame(frame);
   const elapsed = clock.getDelta(), dt = Math.min(elapsed, 0.05);
+  if (failed || paused || nav?.searching) return;
   if (recorder && recorder.busy) return; // the recorder steps and draws the game itself
   // (a long gap is the tab coming back or the city loading, not a slow frame)
   if (world && elapsed < 0.25 && !document.hidden) quality.frame(elapsed * 1000);
@@ -463,7 +642,10 @@ function frame() {
 // of many small steps within a frame (a recording's motion blur), so only what moves needs doing.
 function tick(dt, pose, fine = false) {
   env.uTime.value += dt;
-  if (xmas) xmas.update(dt);
+  if (xmas) {
+    xmas.update(dt);
+    player?.colliders.contacts.move();
+  }
 
   if (night !== nightTarget) {
     night += Math.sign(nightTarget - night) * dt / 1.6;
@@ -474,6 +656,13 @@ function tick(dt, pose, fine = false) {
   }
 
   if (player) {
+    const near=(player.mode==='walk'||player.mode==='drive') ? .106 : .4;
+    if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix();}
+    // A complete tap can fit between two frames on a busy device. Keep it
+    // through both the physics step and the street encounter that observes it.
+    const tap = queuedJump && player.mode === 'walk' && !player.keys.has('Space');
+    queuedJump = false;
+    if (tap) player.keys.add('Space');
     player.update(dt);
     if (toastUntil && env.uTime.value > toastUntil) {
       toastUntil = 0;
@@ -507,6 +696,12 @@ function tick(dt, pose, fine = false) {
       const reach = Math.min(look.y < -0.02 ? camera.position.y / -look.y : Infinity, 450 + camera.position.y);
       eye = filmed.set(camera.position.x + look.x * reach, camera.position.y, camera.position.z + look.z * reach);
     } else if (directorUI.update(dt)) eye = camera.position;
+    else winter?.opening();
+    winter?.update(dt);
+    encounters?.update(dt, !!eye || !!pose || recorder?.busy || directorUI?.open ||
+      winter?.inShop || document.body.classList.contains('winter-finale'));
+    if (tap) player.keys.delete('Space');
+    touch?.update();
     sky.position.copy(camera.position);
 
     // traffic lives around the player (or the car they are in), and gives way to cars the player has used
@@ -536,6 +731,8 @@ function tick(dt, pose, fine = false) {
       yieldTo.push(myFeet);
     }
     for (const p of peds.people) if (p.crossing) yieldTo.push(p);
+    if(player.visitors)for(const p of player.visitors)if(p.crossing)yieldTo.push(p);
+    traffic.clock=env.uTime.value;
     traffic.update(dt, eye || (v ? { x: v.x, y: 0, z: v.z } : player.pos), yieldTo);
     // driving into someone knocks them down
     if (v && Math.abs(v.speed) > 3) {
@@ -552,18 +749,38 @@ function tick(dt, pose, fine = false) {
       }
     }
     if (!fine) cars.updateParked(camera.position);
-    cars.drawDynamic(loose.length ? traffic.cars.concat(loose) : traffic.cars, camera.position, env.uNight.value);
+    let visible=null;
+    if(study?.avenue.on&&camera.position.y<48){
+      camera.updateMatrixWorld(true);
+      frameBounds.setFromProjectionMatrix(projView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      visible=inView;
+    }
+    cars.drawDynamic(loose.length ? traffic.cars.concat(loose) : traffic.cars, camera.position, env.uNight.value,visible);
     if (!fine) {
-      nav.update(dt, v || player.pos, v ? player.camH + player.orbit : player.yaw, player.flying ? player.pos.y : 0, !!v, hudDest);
+      const guided = !!nav.dest || nav.arrived > 0 || !!encounters?.tracked;
+      const autoMap = useTouch ? !!nav.dest || nav.arrived > 0 : !winter || player.mode !== 'walk' || guided;
+      const mapVisible = (showMap ?? autoMap) && !nav.searching && !document.body.classList.contains('winter-finale');
+      document.body.classList.toggle('show-map', mapVisible);
+      nav.update(dt, v || player.pos, v ? player.camH + player.orbit : player.yaw, player.flying ? player.pos.y : 0, !!v, hudDest, mapVisible, player.mode);
       trees.update(camera.position);
       if (street) street.update(camera.position);
     }
+    study?.update(camera.position);
+    blocks?.update(camera.position, dt);
     lightShow.update(dt, camera.position);
     crowd.length = 0;
     if (player.visibleFigure) crowd.push(player.visibleFigure);
     if (carry) carry.update(player.visibleFigure);
     for (const p of peds.people) crowd.push(p);
-    people.draw(crowd, dt, camera.position);
+    if(player.visitors)crowd.push(...player.visitors);
+    market?.update(camera.position,crowd,study.enabled);
+    people.draw(crowd, dt, camera.position,visible);
+    if (!fine) {
+      // The reflection pass samples the same comparison texture as the
+      // main camera. Allocate and update that shadow target before either.
+      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value);
+      study?.mirror(camera);
+    }
     // sound follows what the player is doing
     if (v && v.impact > 1.5 && env.uTime.value - lastThud > 0.18) {
       lastThud = env.uTime.value;
@@ -581,7 +798,6 @@ function tick(dt, pose, fine = false) {
         slip: v ? Math.abs(v.vx * Math.cos(v.h) + v.vz * Math.sin(v.h)) : 0,
         night: env.uNight.value,
       });
-      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value);
     }
 
     if (!fine) frames++; // (the in-between steps of a frame exposed over time are not frames)
@@ -620,6 +836,7 @@ async function boot() {
     overlayText.textContent = L(`安放地标 ${done} / ${total}`, `Placing landmarks ${done} / ${total}`);
   }));
   world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks);
+  const stage = stageWindows(world.shopFronts);
   {
     // what lights the streets at night: every street lamp, and the screens of Times Square
     const lit = [], at = world.lights.geometry.attributes.position, rnd = (i, k) => Math.abs(Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1;
@@ -648,6 +865,11 @@ async function boot() {
   overlayText.textContent = L('计算碰撞…', 'Working out what is solid…');
   await new Promise((r) => setTimeout(r));
   const colliders = new Colliders(city.buildings);
+  const contacts=colliders.contacts=new SolidField();
+  for(let i=0;i<trees.count;i++){
+    const h=trees.heights[i];
+    if(h>0)contacts.post('tree trunk',city.trees[i*3],0,city.trees[i*3+1],Math.min(.39,Math.max(.09,h*.022)),h*.67);
+  }
   // (the landmark models as they really stand, for the sleigh: their spires and domes are not in the prisms)
   const tops = new Tops(), topsBegan = performance.now();
   for (const shape of landmarks.shapes) tops.add(shape);
@@ -660,6 +882,7 @@ async function boot() {
   overlayText.textContent = L('停车、发车…', 'Parking cars, starting traffic…');
   await new Promise((r) => setTimeout(r));
   const graph = new RoadGraph(city.roads);
+  if(new URLSearchParams(location.search).get('detail')!=='0')wireCrossing(graph);
   cars = new Cars(scene);
   const models = await cars.loadModels();
   cars.buildParked(parkCars(graph, models));
@@ -674,12 +897,21 @@ async function boot() {
   lightShow.onBurst = (x, z) => audio.burst(Math.hypot(x - camera.position.x, z - camera.position.z));
   nav = new Nav(city, graph, scene);
   // typing in the search box must not fly the player around; closing it drops straight back into the game
+  let searchMute = false;
   nav.onOpen = () => {
+    releaseControls();
     player.active = false;
-    player.keys.clear();
+    touch?.update();
+    searchMute = audio.muted;
+    audio.setMuted(true);
     document.exitPointerLock?.();
   };
-  nav.onClose = start;
+  nav.onClose = () => {
+    clock.getDelta();
+    audio.setMuted(searchMute);
+    showMap = null;
+    start();
+  };
 
   overlayText.textContent = L('挂彩灯、套驯鹿…', 'Hanging the lights, harnessing the reindeer…');
   await new Promise((r) => setTimeout(r));
@@ -687,18 +919,29 @@ async function boot() {
   finishModels();
   overlayText.textContent = L('布置街道…', 'Dressing the streets…');
   await new Promise((r) => setTimeout(r));
-  peds.setObstacles(xmas.obstacles()); // people on foot walk round the Christmas pieces
+  const originalObstacles = xmas.obstacles();
+  contacts.install(xmas.scenery,xmas.gifts.targets);
+  peds.setObstacles(originalObstacles); // people on foot walk round the Christmas pieces
   // (?street=0 leaves the pavements bare, as they were: for before-and-after pictures)
-  if (new URLSearchParams(location.search).get('street') !== '0') street = createStreet({ scene, city, colliders, lamps: world.lamps, obstacles: xmas.obstacles() });
-  carry = createCarry(scene);
+  if (new URLSearchParams(location.search).get('street') !== '0') street = createStreet({ scene, city, colliders, lamps: world.lamps, obstacles: originalObstacles });
+  carry = createCarry(scene,xmas.props);
 
   const p = new Player(camera, colliders, city.meta.spawn, city.meta.bounds);
   p.solids = solidsAround;
+  peds.world = colliders;
+  peds.walker = p;
+  const localParked=[];
+  p.nearVehicles=(x,z,y,range=8)=>{
+    if(y<4)cars.parkedNear(x,z,range,localParked); else localParked.length=0;
+    for(const c of loose)if((c.x-x)**2+(c.z-z)**2<range*range)localParked.push(c);
+    if(y<5)for(const c of traffic.cars)if((c.x-x)**2+(c.z-z)**2<range*range)localParked.push(c);
+    return localParked;
+  };
+  p.carTypes=CAR_TYPES;
   p.tops = tops;
   p.surfaces = new Surfaces(city.roads);
-  // ?start=xmas: straight into Christmas Eve. Night, on foot in the Channel Gardens between the two rows of
-  // heralds, looking up the walk at the tree. (Without it the game starts as it always has, high over Midtown.)
-  if (new URLSearchParams(location.search).get('start') === 'xmas') {
+  // Preserve links to the original Christmas tree and the aerial start.
+  if (entry === 'xmas') {
     const [sx, , sz] = grid(53.5, 0.2, 0), yaw = Math.atan2(TREE.x - sx, -(TREE.z - sz));
     p.mode = 'walk';
     p.pos.set(sx, colliders.floor(sx, sz, 1e5) + 1.7, sz);
@@ -731,21 +974,52 @@ async function boot() {
   player = p;
   resize();
 
+  study = districtStudy({scene, city, xmas, camera, player, peds, originalObstacles, stage, facades: world.shopFronts, faces:world.avenueFaces, renderer, cars, traffic, loose,people});
+  if(winterMode){
+    overlayText.textContent=L('正在点亮西 50 街…','Lighting West 50th Street…');
+    const [route] = await Promise.all([winterRoute, study.prepare()]);
+    if (!study.avenue.mesh || !study.street.mesh || !study.roof.mesh) {
+      throw new Error(L('街区资源没有下载完整，请重新加载或选择自由飞行。', 'District assets are missing. Retry or choose Free flight.'));
+    }
+    nightNow(1);
+    winter = route.winterTour({player, study, scene, camera, toast, xmas, audio, leaveCar});
+  }
+  nav.places = city.places.concat(districtPlaces(winter ? study.avenue.mesh.userData.sites : []));
+  album = souvenirAlbum({
+    landmarks:city.landmarks, source:canvas, post, nav, player,
+    leave:start,
+    follow:place=>{
+      document.body.classList.remove('no-hud');
+      showMap=null;
+      nav.setDestination(place);
+    }
+  });
+  nav.onPhoto = site => toast(useTouch
+    ? L('已到达'+site.zh+'，从 ••• 选择「拍明信片」。','At '+site.n+'. Choose Photo album in •••.')
+    : L('已到达'+site.zh+'，按 P 留影。','At '+site.n+'. Press P to take a photo.'),4);
+  market = winterMarket({scene,xmas,contacts});
+  blocks = cityBlocks({scene, city, player, world, study, camera, xmas, renderer, street});
+  encounters = streetEncounters({scene, city, player, study, xmas, camera, world,
+    traffic, peds, toast, lightShow, graph, nav, audio, winter});
+  if (useTouch) {
+    const {touchInput} = await touchModule;
+    touch = touchInput({player,winter,encounters,canvas,down:command,up:keyOff});
+  }
   // Start drawing once the scene is assembled, not behind the opaque loading card.
   frame();
   const s = world.stats;
   $('counts').textContent = L(`${s.buildings.toLocaleString()} 栋楼 · ${s.roads.toLocaleString()} 段路 · ${s.trees.toLocaleString()} 棵树 · ${cars.parkedCount.toLocaleString()} 辆停着的车`, `${s.buildings.toLocaleString()} buildings · ${s.roads.toLocaleString()} road segments · ${s.trees.toLocaleString()} trees · ${cars.parkedCount.toLocaleString()} parked cars`);
-  overlayTitle.textContent = city.meta.name;
-  overlayText.textContent = L('点击画面开始', 'Click to begin');
+  overlayText.textContent = winter ? L('走上西 50 街','Enter West 50th') :
+    entry === 'xmas' ? L('走进广场','Enter the gardens') : L('开始飞行','Start flying');
+  overlayText.disabled = false;
   overlay.classList.add('ready');
 
   // handy for debugging from the console
-  window.__game = { tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
+  window.__game = { Vehicle, study, winter, blocks, encounters, album, tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
 }
 
 boot().catch((err) => {
   finishModels();
   console.error(err);
-  overlayTitle.textContent = L('加载失败', 'It did not load');
-  overlayText.textContent = String(err.message || err);
+  cannotStart(L('加载失败', 'Loading failed'), String(err.message || err));
 });

@@ -1,3 +1,5 @@
+import {WalkBuffers, steerWalker, walkFree} from './midtown/walkways.js';
+
 // Foot traffic follows the mapped pavements and crossings in both directions.
 const KEY = (x, z) => Math.round(x * 10) * 100003 + Math.round(z * 10);
 const GRID = 64;
@@ -158,25 +160,11 @@ export class Pedestrians {
   // Things standing in the way (the Christmas pieces): [x, z, radius, ...]. A walker's path bends round
   // each: it starts giving way at 1.6 radii and never comes inside one.
   setObstacles(list) {
-    this._obstacles = Array.isArray(list) ? list : [];
+    this._buffers = new WalkBuffers(Array.isArray(list) ? list : []);
   }
 
   _clear(pose) {
-    const list = this._obstacles;
-    if (!list) return;
-    // (three times over: stepping clear of one may have stepped into its neighbour)
-    for (let i = 0; i < list.length * 3; i += 3) {
-      const r = list[i % list.length + 2], reach = r * 1.6;
-      const ox = list[i % list.length], oz = list[i % list.length + 1];
-      let dx = pose.x - ox, dz = pose.z - oz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= reach * reach) continue;
-      let d = Math.sqrt(d2);
-      if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
-      const out = (r + (reach - r) * (Math.sqrt(d2) / reach)) / d;
-      pose.x = ox + dx * out;
-      pose.z = oz + dz * out;
-    }
+    this._buffers?.clear(pose);
   }
 
   setKinds(n) {
@@ -195,6 +183,7 @@ export class Pedestrians {
     // Limit travel after a frame hitch. Waiting and knockdown timers use elapsed time.
     const step = Math.min(elapsed, 0.25);
     const ease = 1 - Math.exp(-14 * step), turn = 1 - Math.exp(-9 * step);
+    this._focus = focus;
     const radius2 = this._radius ** 2;
     this._frame++;
     for (let i = people.length - 1; i >= 0; i--) {
@@ -289,6 +278,7 @@ export class Pedestrians {
     const pose = this._pose;
     this._graph.pose(route, s, lane, pose);
     this._clear(pose);
+    if (this.world && !walkFree(this.world,pose.x,pose.y,pose.z)) return;
     const d2 = this._distance2(pose, focus);
     if (d2 < inner2 || d2 > radius2 || (edge.kind === 2 && this._carsNear(edge, cars))) return;
 
@@ -349,14 +339,17 @@ export class Pedestrians {
     const pose = this._pose;
     this._graph.pose(m.route, m.s, m.lane, pose);
     this._clear(pose);
-    const dx = (pose.x - person.x) * ease, dy = (pose.y - person.y) * ease, dz = (pose.z - person.z) * ease;
+    const close = this.world && this._distance2(person, this._focus) < 76**2;
+    if (close) steerWalker(this.world, this.walker, person, m, pose, dt, ease);
+    const k = close ? 1 : ease;
+    const dx = (pose.x - person.x) * k, dy = (pose.y - person.y) * ease, dz = (pose.z - person.z) * k;
     person.x += dx;
     person.y += dy;
     person.z += dz;
     person.h = wrap(person.h + wrap(pose.h - person.h) * turn);
     person.phase = (person.phase + Math.sqrt(dx * dx + dy * dy + dz * dz) * TAU / STRIDE) % TAU;
     person.crossing = m.route.edge.kind === 2;
-    person.speed = person.state === 'walk' ? m.pace : 0;
+    person.speed = person.state === 'walk' && dx*dx+dz*dz>1e-7 ? m.pace : 0;
   }
 
   _carsNear(edge, cars) {

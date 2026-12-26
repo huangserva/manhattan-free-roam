@@ -97,10 +97,12 @@ export function startModels(progress) {
     }
   }));
 
-  // Prime the decoder while city geometry is being built. Failures are handled by
-  // loadModel at the point of use, the same as in dev.
+  // Queue both distances of each landmark when its pack arrives. Waiting
+  // for a tower's close mesh before requesting the distant one could put the
+  // latter behind every actor and prop. The city builder needs both first.
+  // The pending map shares each result with the normal consumer.
   for (const key of Object.keys(index.models)) {
-    if (!key.startsWith('landmarks/')) loadModel(root + 'models/' + key).catch(() => {});
+    loadModel(root + 'models/' + key).catch(() => {});
   }
 }
 

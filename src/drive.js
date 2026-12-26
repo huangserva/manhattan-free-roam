@@ -12,6 +12,7 @@ export class Vehicle {
     this.type = type;
     this.tint = tint;
     this.len = t.len;
+    this.height = t.h;
     this.radius = t.w / 2 + 0.15;
     this.x = x;
     this.y = 0;
@@ -46,19 +47,34 @@ export class Vehicle {
     // the faster you go, the less the wheels turn
     const maxSteer = 0.6 / (1 + Math.abs(vf) / 13);
     this.steer += (input.r * maxSteer - this.steer) * (1 - Math.exp(-dt * 9));
-    this.h += ((vf * Math.tan(this.steer)) / WHEELBASE) * (input.handbrake ? 1.3 : 1) * dt;
+    const swing=((vf*Math.tan(this.steer))/WHEELBASE)*(input.handbrake?1.3:1)*dt;
+    // Ease out of a tight parking space once, never waive a collision for a
+    // complete frame, even with a long vehicle or a slow display.
+    if(!this.checked){
+      this.checked=true;
+      if(this._blocked(colliders,this.x,this.z)){
+        outer:for(let d=.08;d<=2;d+=.08)for(let i=0;i<12;i++){
+          const x=this.x+Math.cos(this.h+i*Math.PI/6)*d,z=this.z+Math.sin(this.h+i*Math.PI/6)*d;
+          if(!this._blocked(colliders,x,z)){this.x=x;this.z=z;break outer;}
+        }
+      }
+    }
 
     this.vx = sin * vf + cos * vr;
     this.vz = -cos * vf + sin * vr;
     this.speed = vf;
     this.impact = 0;
 
-    // buildings: slide along walls, lose speed on impact
-    const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
-    if (this._blocked(colliders, this.x, this.z) || !this._blocked(colliders, nx, nz)) {
-      this.x = nx;
-      this.z = nz;
-    } else {
+    const n=Math.max(1,Math.ceil((Math.hypot(this.vx,this.vz)*dt+Math.abs(swing)*this.len*.5)/.20));
+    for(let step=0;step<n;step++){
+      const prior=this.h;
+      this.h+=swing/n;
+      if(this._blocked(colliders,this.x,this.z))this.h=prior;
+      const nx=this.x+this.vx*dt/n,nz=this.z+this.vz*dt/n;
+      if(!this._blocked(colliders,nx,nz)){
+        this.x=nx;this.z=nz;
+        continue;
+      }
       this.impact = Math.hypot(this.vx, this.vz);
       if (!this._blocked(colliders, nx, this.z)) {
         this.x = nx;
@@ -72,6 +88,7 @@ export class Vehicle {
         this.vx *= -0.3;
         this.vz *= -0.3;
       }
+      break;
     }
 
     // other cars: push ourselves out and shed speed; a moving car that gets hit stops for a moment
@@ -84,8 +101,10 @@ export class Vehicle {
         const d = Math.hypot(dx, dz), min = this.radius + o.r;
         if (d >= min || d < 1e-4) continue;
         const ux = dx / d, uz = dz / d;
-        this.x += ux * (min - d);
-        this.z += uz * (min - d);
+        const push=Math.min(.3,min-d);
+        if(!this._blocked(colliders,this.x+ux*push,this.z+uz*push)){
+          this.x+=ux*push;this.z+=uz*push;
+        }
         const into = this.vx * ux + this.vz * uz;
         if (into < 0) {
           this.impact = Math.max(this.impact, -into);
@@ -127,8 +146,16 @@ export class Vehicle {
   // The car as three circles along its length, tested against building footprints.
   _blocked(colliders, x, z) {
     const sin = Math.sin(this.h), cos = Math.cos(this.h);
+    // Don't push through a queue or through someone on the crosswalk.
+    if(this.y<2.2&&colliders.visitors)for(const p of colliders.visitors){
+      const u=p.x-x,v=p.z-z;
+      if(Math.abs(u)>this.len||Math.abs(v)>this.len)continue;
+      if(Math.abs(u*cos+v*sin)<this.radius+.123&&Math.abs(u*sin-v*cos)<this.len*.5+.27)return true;
+    }
     for (const off of [-this.len * 0.3, 0, this.len * 0.3]) {
-      if (colliders.hit(x + sin * off, z - cos * off, this.y + 0.3, this.y + 1.5, this.radius)) return true;
+      const u=x+sin*off,v=z-cos*off;
+      if(colliders.hit(u,v,this.y+.3,this.y+1.5,this.radius)
+        ||colliders.contacts?.hit(u,v,this.y+.16,this.y+CAR_TYPES[this.type].h,this.radius))return true;
     }
     return false;
   }

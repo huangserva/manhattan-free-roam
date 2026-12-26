@@ -4,6 +4,7 @@
 // with depth testing off (ground, parks, water, piers, footpaths, roads, crossings), which avoids
 // z-fighting entirely. Buildings and bridges are ordinary depth-tested geometry drawn afterwards.
 
+import { address } from './midtown/sites.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
 import { Earcut } from 'three/src/extras/Earcut.js';
@@ -55,6 +56,7 @@ function addBuilding(b, o) {
   const bay = [3.2, 2.7, 3.0, 1.6, 3.0, 1.8][st] * (0.9 + 0.2 * (((b.s / 1000) * 7.3) % 1));
   const code = st + (b.cr ? 8 : 0) + (b.ts ? 16 : 0), crownTop = b.t || b.h;
 
+  const arcade = b.h === 20 && ((b.s === 920 && b.p[0] === 481.5) || (b.s === 637 && b.p[0] === 491.5));
   const wall = (ring) => {
     const n = ring.length / 2;
     for (let i = 0; i < n; i++) {
@@ -65,6 +67,16 @@ function addBuilding(b, o) {
       const nx = Math.round((dz / len) * 127), nz = Math.round((-dx / len) * 127);
       const bays = len < 1.4 ? 0 : Math.max(1, Math.round(len / bay));
       const v = o.pos.length / 3;
+      // Hold only the four plaza-facing quads. The original face stays in place until
+      // the replacement is ready and returns when viewed at city scale.
+      if (arcade && !base && len > 26 && len < 32) {
+        const off = (x0 - 465)*.4848 - (z0 + 239.5)*.8746;
+        if (Math.abs(off)<9.5) o.bays.push({start:v, x0,z0,x1,z1});
+      }
+      if(!base && len>3.38){
+        const site=address(b.s,x0,z0,x1,z1);
+        if(site)o.bays.push({site,s:b.s,start:v,x0,z0,x1,z1,top});
+      }
       o.pos.push(x0, base, z0, x1, base, z1, x1, top, z1, x0, top, z0);
       o.uv.push(0, base, base, top, bays, base, base, top, bays, top, base, top, 0, top, base, top);
       for (let k = 0; k < 4; k++) {
@@ -327,10 +339,14 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
 
   // ground
   {
-    const g = new THREE.PlaneGeometry(60000, 60000);
+    // Two triangles spanning 60 km lose enough depth precision near the
+    // eye to punch through the 6 mm pavement. Keep the base as an occluder,
+    // but limit the span of its triangles to 625 m. Still one draw call.
+    const g = new THREE.PlaneGeometry(60000, 60000, 96, 96);
     g.rotateX(-Math.PI / 2);
-    const col = new Uint8Array(4 * 3);
-    for (let i = 0; i < 4; i++) col.set(GROUND_COLOUR, i * 3);
+    const count = g.getAttribute('position').count;
+    const col = new Uint8Array(count * 3);
+    for (let i = 0; i < count; i++) col.set(GROUND_COLOUR, i * 3);
     g.setAttribute('aColor', new THREE.BufferAttribute(col, 3, true));
     const ground = new THREE.Mesh(g, flatMaterial({ surface: 1 }));
     ground.renderOrder = -50;
@@ -445,12 +461,13 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     if (!list) chunks.set(k, (list = []));
     list.push(b);
   }
-  const material = buildingMaterial();
+  const material = buildingMaterial(), shopFronts = [], avenueFaces=[];
   let done = 0;
   for (const list of chunks.values()) {
-    const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [] };
+    const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [], bays: [] };
     for (const b of list) addBuilding(b, o);
     const mesh = new THREE.Mesh(buildingGeometry(o), material);
+    for (const face of o.bays) (face.site?avenueFaces:shopFronts).push({...face, geometry:mesh.geometry});
     mesh.layers.enable(1); // layer 1 = things that cast sun shadows
     scene.add(mesh);
     stats.triangles += o.idx.length / 3;
@@ -460,5 +477,5 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   }
 
 
-  return { stats, lights, lamps: { position: lamps, aim: lampAim } };
+  return { stats, lights, shopFronts, avenueFaces, lamps: { position: lamps, aim: lampAim } };
 }
