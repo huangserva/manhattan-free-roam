@@ -4,6 +4,7 @@
 // Traffic keeps a pool of cars alive around the player: each follows its lane, keeps a gap to the car
 // ahead, and takes turns at junctions (one approach gets a short green at a time).
 
+import { RIDER_SAMPLES } from './cycle/clearance.js';
 import { crossingTest } from './island/crosswalks.js';
 import { phase } from './midtown/crossing.js';
 import { CAR_TYPES, paintFor } from './cars.js';
@@ -121,10 +122,28 @@ const EXTRA_MIX = [['pickup', 8], ['police', 2.5], ['schoolbus', 1.5], ['ambulan
 const wrap = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 const tmp = { x: 0, y: 0, z: 0, h: 0 };
 
+// The same five body contacts and .34 m vehicle clearance as the
+// rider's collision test in Cycle.obstacle and Player._carTest.
+function crossesBike(p,car,x,y,z,h){
+  const model=CAR_TYPES[car.type];
+  const feet=p.pos.y-1.7;
+  if(!model||y+model.h<=feet+.12||y>=feet+1.85)return false;
+  const c=Math.cos(h),s=Math.sin(h),u=Math.sin(p.yaw),v=Math.cos(p.yaw);
+  for(const d of RIDER_SAMPLES){
+    if(Math.abs(d)>.5&&y>=feet+.82)continue;
+    const dx=p.pos.x+d*u-x,dz=p.pos.z-d*v-z;
+    const a=Math.max(0,Math.abs(dx*c+dz*s)-model.w/2);
+    const b=Math.max(0,Math.abs(dx*s-dz*c)-model.len/2);
+    if(a*a+b*b<=.34**2)return true;
+  }
+  return false;
+}
+
 export class Traffic {
   constructor(graph, available = []) {
     this.graph = graph;
     this.cars = [];
+    this.requests = new WeakMap();
     this.time = 0;
     this.filled = false;
     this.mix = MIX.concat(EXTRA_MIX.filter((m) => available.includes(m[0])));
@@ -151,7 +170,7 @@ export class Traffic {
       Math.abs(Math.sin(c.h)*d.s+Math.cos(c.h)*d.c)>.65;
   }
   // focus: where the player is. obstacles: [{ x, z }] things traffic should stop behind (the player's car).
-  update(dt, focus, obstacles = []) {
+  update(dt, focus, obstacles = [], rider=null) {
     this.time += dt;
     const radius = 420 + Math.min(focus.y, 500) * 0.8;
     const want = Math.min(420, Math.round(130 * (radius / 420) ** 2));
@@ -179,7 +198,7 @@ export class Traffic {
     for (let tries = first ? 4000 : 8; tries > 0 && this.cars.length < want; tries--) this._spawn(focus, radius, first,jumped);
     this.filled = true;
 
-    for (const c of this.cars) this._drive(c, dt, obstacles);
+    for (const c of this.cars) this._drive(c, dt, obstacles, rider);
   }
 
   _leave(c) {
@@ -243,7 +262,24 @@ export class Traffic {
     return options[0];
   }
 
-  _drive(c, dt, obstacles) {
+  // For an unsignalled crossing the first car in the update array used
+  // to win every new phase. Retain arrival order per approach while it
+  // has a clear exit and at least one driver still asking to enter.
+  _turn(node,id) {
+    const now=this.time;
+    if(now<node.until&&node.phase===id)return true;
+    let q=this.requests.get(node);
+    if(!q)this.requests.set(node,q=new Map());
+    for(const [d,last] of q)if(now-last>.24)q.delete(d);
+    q.set(id,now);
+    if(now<node.until+1.1)return false;
+    node.phase=q.keys().next().value;
+    q.delete(node.phase);
+    node.until=now+4.1+Math.random()*1.6;
+    return node.phase===id;
+  }
+
+  _drive(c, dt, obstacles, rider) {
     const g = this.graph;
     if (c.hit > 0) {
       // just been hit by the player: sit still for a moment
@@ -267,6 +303,12 @@ export class Traffic {
       } else {
         const light=c.de.light;
         const stopLine = remain - (light?.bar??5) - c.half;
+        const lane = Math.min(c.lane, g.laneCount(c.next.edge) - 1);
+        let blocked=false;
+        if(!light||stopLine>=0)for(const o of c.next.cars){
+          if(o.lane===lane&&o.s<o.half+c.half+4){blocked=true;break;}
+        }
+        if(blocked)free=Math.min(free,stopLine);
         if(light){
           // Match the illuminated heads. Permit a car already across the
           // painted line to finish; never hold it in the middle of a zebra.
@@ -275,17 +317,9 @@ export class Traffic {
             redLine=Math.max(0,stopLine);
             free=Math.min(free,redLine);
           }
-        }else if (node.deg >= 3 && remain > 4.5 + c.half) {
-          const green = node.phase === c.de.id && this.time < node.until;
-          if (!green) {
-            if (this.time >= node.until + 1.1) {
-              node.phase = c.de.id;
-              node.until = this.time + 5 + Math.random() * 3;
-            } else free = Math.min(free, stopLine);
-          }
+        }else if (!blocked&&node.deg>=3&&remain>4.5+c.half&&!this._turn(node,c.de.id)){
+          free=Math.min(free,stopLine);
         }
-        const lane = Math.min(c.lane, g.laneCount(c.next.edge) - 1);
-        for (const o of c.next.cars) if ((!light||stopLine>=0)&&o.lane === lane && o.s < o.half + c.half + 4) free = Math.min(free, stopLine);
       }
     }
 
@@ -311,24 +345,36 @@ export class Traffic {
     c.stuck = c.v < 0.2 ? c.stuck + dt : 0;
     if (c.stuck > 40) c.done = true; // hopelessly jammed: quietly remove
 
-    c.s += c.v * dt;
-    if (c.s >= e.len && c.next) {
-      this._leave(c);
-      c.s -= e.len;
-      c.de = c.next;
-      c.next = null;
-      c.lane = Math.min(c.lane, g.laneCount(c.de.edge) - 1);
-      c.de.cars.push(c);
+    // Keep graph membership and the rendered body in step. A turn may
+    // swing the rear of a bus into a bicycle even after the front passes.
+    // Test the eased pose, including residual steering at zero speed.
+    let distance=c.s+c.v*dt;
+    const advance=distance>=e.len&&c.next;
+    const de=advance||c.de;
+    if(advance)distance-=e.len;
+    const lane=advance?Math.min(c.lane,g.laneCount(de.edge)-1):c.lane;
+    const lat=c.lat+(g.laneOffset(de.edge,lane)-c.lat)*Math.min(1,dt*2);
+    g.pose(de,distance,lat,tmp);
+    const k=1-Math.exp(-dt*7);
+    const x=c.x+(tmp.x-c.x)*k,z=c.z+(tmp.z-c.z)*k,y=c.y+(tmp.y-c.y)*k;
+    let h=c.h+wrap(tmp.h-c.h)*(1-Math.exp(-dt*5));
+    if(rider&&(rider.pos.x-x)**2+(rider.pos.z-z)**2<(c.half+3)**2&&
+       crossesBike(rider,c,x,y,z,h)){
+      // If the centre can advance, let the back clear before completing
+      // the turn. Otherwise hold the entire pose and its lane coordinate.
+      if(crossesBike(rider,c,x,y,z,c.h)){
+        c.v=0;
+        return;
+      }
+      h=c.h;
     }
-
-    // ease towards the lane position, which also rounds off corners
-    const lat = g.laneOffset(c.de.edge, c.lane);
-    c.lat += (lat - c.lat) * Math.min(1, dt * 2);
-    g.pose(c.de, c.s, c.lat, tmp);
-    const k = 1 - Math.exp(-dt * 7);
-    c.x += (tmp.x - c.x) * k;
-    c.z += (tmp.z - c.z) * k;
-    c.y += (tmp.y - c.y) * k;
-    c.h += wrap(tmp.h - c.h) * (1 - Math.exp(-dt * 5));
+    if(advance){
+      this._leave(c);
+      c.enteredFrom=c.de;
+      c.de=de;c.next=null;
+      de.cars.push(c);
+    }
+    c.s=distance;c.lane=lane;c.lat=lat;
+    c.x=x;c.y=y;c.z=z;c.h=h;
   }
 }

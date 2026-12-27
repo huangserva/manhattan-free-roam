@@ -1,4 +1,51 @@
 export const AXLE=.555;
+export const RIDER_SAMPLES=Object.freeze([0,.34,-.34,.65,-.65]);
+
+// The centre may have crossed the node while the rear is still turning.
+// Use the actual terminal segments, not a line joining two distant nodes.
+function direction(edge,end){
+  const pts=edge.edge.pts,reverse=end===edge.forward;
+  const a=reverse?pts.length-3:0,b=reverse?a-3:3;
+  return end ? Math.atan2(pts[a]-pts[b],pts[b+1]-pts[a+1])
+             : Math.atan2(pts[b]-pts[a],pts[a+1]-pts[b+1]);
+}
+
+// Signed room to the tail of a vehicle turning across the bike into
+// its lane. A parked or waiting vehicle still has a solid body, but
+// does not reserve a corner. The rear clears progressively as it departs.
+export function rearGap(car,p,yaw){
+  if(!car.de||!car.half||!(car.v>=.35))return Infinity;
+  const leaving=car.enteredFrom&&car.s<car.half+1.5;
+  const incoming=leaving?car.enteredFrom:car.de,outgoing=leaving?car.de:car.next;
+  if(!outgoing)return Infinity;
+  const t=leaving?car.s:car.s-car.de.edge.len;
+  if(t<-(car.half+car.v*.62+1.4))return Infinity;
+  const exit=direction(outgoing,false);
+  if(Math.cos(exit-yaw)<.8||Math.abs(Math.cos(direction(incoming,true)-exit))>.8)return Infinity;
+  const s=Math.sin(exit),c=Math.cos(exit),x=p.x-outgoing.from.x,z=p.z-outgoing.from.z;
+  const before=z*c-x*s;
+  if(before<0||Math.abs(x*c+z*s)>2.32+Math.abs(car.lat))return Infinity;
+  return before-car.half-1.38+Math.max(0,t-.16*car.v);
+}
+
+// When following traffic, leave room for the front tyre and match the
+// car's speed before reaching it. This is a speed ceiling, never steering.
+// Cross traffic is handled separately by the yielding and contact tests.
+export function queueSpeed(cars,p,yaw,room){
+  const s=Math.sin(yaw),c=Math.cos(yaw);
+  let cap=Math.sqrt(12*Math.max(0,room-.1));
+  for(const a of cars){
+    if(!a.de||!a.half)continue;
+    const facing=Math.cos(yaw-a.h);
+    if(facing<.93)continue;
+    const dx=a.x-p.x,dz=a.z-p.z,along=s*dx-c*dz;
+    if(along<=0||Math.abs(c*dx+s*dz)>1.34)continue;
+    const gap=Math.max(0,along-a.half-1.84);
+    const v=Math.max(0,(a.v||0)*facing);
+    cap=Math.min(cap,v+gap*1.67,Math.sqrt(v*v+11*gap));
+  }
+  return cap<.135 ? 0 : cap;
+}
 
 // Both participants in a crossing reserve the same physical space: 34 cm
 // for a walker, 35 for the rider and 31 at either wheel. Negative values

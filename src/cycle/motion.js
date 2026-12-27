@@ -1,6 +1,6 @@
 // The player remains on the same walkable world. A signed distance moves the
 // rear wheel; steer about the rear contact patch, not the head or camera.
-import {AXLE,walkingGap} from './clearance.js';
+import {AXLE,RIDER_SAMPLES,walkingGap,rearGap,queueSpeed} from './clearance.js';
 
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
 const wrap = a => a - Math.round(a / (2*Math.PI)) * (2*Math.PI);
@@ -105,9 +105,13 @@ export class Cycle {
     const p=this.player,{x,y,z}=p.pos;
     // Include cars stopped inside a crossing. nearVehicles reuses its output
     // array for the camera and wheel tests later in this same frame.
+    this.turnRoom=Infinity;
     this.crossing.length=0;
     if(p.nearVehicles)for(const car of p.nearVehicles(x,z,y-EYE,18)){
-      if((car.de||car.v>1.2) && Math.abs((car.y||0)+EYE-y)<1.56)this.crossing.push(car);
+      if((car.de||car.v>1.2) && Math.abs((car.y||0)+EYE-y)<1.56){
+        this.crossing.push(car);
+        this.turnRoom=Math.min(this.turnRoom,rearGap(car,p.pos,p.yaw));
+      }
     }
     this.walkers.length=0;
     for(const list of [p.visitors, this.peds?.people])if(list)for(const a of list){
@@ -120,6 +124,7 @@ export class Cycle {
   // stop nose to nose, each waiting for the other to back up.
   approaching(x,z,h){
     const p=this.player;
+    if(this.turnRoom<.19&&(x-p.pos.x)*Math.sin(h)>(z-p.pos.z)*Math.cos(h))return true;
     for(const car of this.crossing){
       if(Math.abs(Math.cos(h-car.h))>.73)continue;
       const s=Math.sin(car.h),c=Math.cos(car.h);
@@ -128,12 +133,17 @@ export class Cycle {
       // Before committing, stop the nearest wheel outside traffic's
       // 2.1 m yield strip. Even at rest a car with an active route has
       // to be able to move off as soon as its light changes.
-      if(side>2.94 || side<2.25 || side>=Math.abs((p.pos.x-car.x)*c+(p.pos.z-car.z)*s))continue;
-      const ahead=dx*s-dz*c,half=car.half??p.carTypes[car.type].len*.5;
+      const half=car.half??p.carTypes[car.type].len*.5;
+      // Leave space for the overhang when a long vehicle turns. Keep
+      // ordinary crossings open for a rider who entered before a sedan.
+      const long=half>3;
+      if(side>(long?5.74:2.94) || side<2.25 ||
+         side>=Math.abs((p.pos.x-car.x)*c+(p.pos.z-car.z)*s))continue;
+      const ahead=dx*s-dz*c;
       const offset=(dx*c+dz*s)*Math.cos(h-car.h)/Math.sin(h-car.h);
       const path=ahead-offset;
       const allowance=Math.min(1.4,Math.abs(offset)*.52+.47);
-      if(path>-half-allowance && path<half+.34*car.v+allowance)return true;
+      if(path>-half-allowance && path<half+(long?.57:.34)*car.v+allowance)return true;
     }
     return false;
   }
@@ -153,7 +163,7 @@ export class Cycle {
   obstacle(x,z,y,h,lean=0) {
     const p=this.player,w=p.colliders,s=Math.sin(h),c=Math.cos(h);
     const dx=1.1*Math.sin(lean)*c,dz=1.1*Math.sin(lean)*s;
-    for(const d of [0,.34,-.34,.65,-.65]){
+    for(const d of RIDER_SAMPLES){
       const X=x+s*d,Z=z-c*d,tip=Math.abs(d)>.5;
       const top=y+(tip ? .82 : 1.85),r=tip ? .265 : .352;
       const u=tip?Math.sign(d)*.26:0;
@@ -270,7 +280,12 @@ export class Cycle {
     this.brake=hard || !!this.wait || f*this.speed<-.01;
     this.rolling=!hard && f>0;
     const guide=f>0&&!r&&!hard&&this.speed>=0&&this.coach?.(pos,p.yaw,this.speed);
-    const limit=guide ? guide.pace : boost ? 17.6 : 10.9;
+    const free=guide ? guide.pace : boost ? 17.6 : 10.9;
+    const limit=f>0&&!hard&&!r ? Math.min(free,queueSpeed(this.crossing,pos,p.yaw,this.turnRoom)) : free;
+    const easing=limit<free&&this.speed>limit+.18;
+    if(!limit&&this.speed<.14&&this.speed>=0){
+      this.speed=0;this.wait=1;this.held=.84;this.reason='car';this.brake=true;
+    }
     // Fixed small substeps cover low frame rates as well as narrow posts.
     const n=Math.max(1,Math.ceil(dt/.016),Math.ceil((Math.abs(this.speed)+.45)*dt/.117));
     const tick=dt/n;
@@ -283,7 +298,8 @@ export class Cycle {
       }else if(f<0)this.speed=Math.max(-1.86,speed-3.28*tick);
       else {
         const effort=boost?5.97:4.22;
-        this.speed=speed<limit ? speed+effort*(1-(speed/limit)**3)*tick : Math.max(limit,speed-(guide?5.9:1.81)*tick);
+        const decel=limit<free ? 6.72 : guide ? 5.9 : 1.81;
+        this.speed=speed<limit ? speed+effort*(1-(speed/limit)**3)*tick : Math.max(limit,speed-decel*tick);
       }
       this.speed=clamp(this.speed,-1.86,17.6);
       const moving=Math.abs(this.speed);
@@ -303,6 +319,7 @@ export class Cycle {
       this.parked=damp(this.parked,moving<.26?1:0,8,tick);
       if(!this.step((speed+this.speed)*.5*tick,(dyaw+pivot)*tick))break;
     }
+    if(easing||this.wait){this.brake=true;this.rolling=false;}
     this.lastX=pos.x;this.lastZ=pos.z;
     p.speed=Math.abs(this.speed);
     p.vel.set(dt>0?(pos.x-x0)/dt:0,0,dt>0?(pos.z-z0)/dt:0);

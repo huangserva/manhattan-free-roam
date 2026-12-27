@@ -3,7 +3,7 @@ import {env} from '../shaders.js';
 import {east,north} from './sites.js';
 import streetA from './maps/tarmac.webp';
 import streetB from './maps/tarmac-n.webp';
-import {tile,wallMaps} from './finishes.js';
+import {streetScan,wallMaps} from './finishes.js';
 import pathA from './maps/walk.webp';
 import pathB from './maps/walk-n.webp';
 
@@ -123,7 +123,10 @@ const finish=prelude+`
 `;
 let streetMaps;
 export function prepareStreetMaps() {
-  return streetMaps ||= Promise.all([tile(streetA),tile(streetB),wallMaps(),tile(pathA),tile(pathB)])
+  return streetMaps ||= Promise.all([
+    streetScan(streetA,[122,122,113]),streetScan(streetB),wallMaps(),
+    streetScan(pathA,[139,138,130]),streetScan(pathB)
+  ])
     .catch(e=>{streetMaps=null; throw e;});
 }
 export async function lighting(renderer,scene,cars) {

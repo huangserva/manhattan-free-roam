@@ -820,7 +820,7 @@ function tick(dt, pose, fine = false) {
     for (const p of peds.people) if (p.crossing) yieldTo.push(p);
     if(player.visitors)for(const p of player.visitors)if(p.crossing)yieldTo.push(p);
     traffic.clock=env.uTime.value;
-    traffic.update(dt, eye || (v ? { x: v.x, y: 0, z: v.z } : player.pos), yieldTo);
+    traffic.update(dt, eye || (v ? { x: v.x, y: 0, z: v.z } : player.pos), yieldTo,player.cycling?player:null);
     // driving into someone knocks them down
     if (v && Math.abs(v.speed) > 3) {
       const sn = Math.sin(v.h), cs = Math.cos(v.h), reach = (v.radius + 0.35) ** 2;

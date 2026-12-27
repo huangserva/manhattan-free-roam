@@ -97,11 +97,17 @@ node tools/island/prints.mjs "$WORK"
 
 `public/island/` 里的 `island.json`、`banks.json`、`shops.json`、`prints.json` 使用同一坐标系，门位会引用楼体序号。请同步更新这四个文件。`npm run build` 生成带内容指纹的压缩数据，浏览器不能解压时可用原始 JSON。扩展下载失败时，页面可以回到原有中城。
 
+## 在路口骑行
+
+靠近同一车道的队尾时，自行车会跟着前车减速。公交车和卡车转弯时，请等车尾离开车道再往前骑。需要自己刹车时按住空格。没有信号灯的路口按各方向的等候先后放行，出口堵住时要等前车驶离。
+
 ## 检查方法
 
 ```bash
 npm ci
 npm test
+# 可选。每个步长分别模拟 1,080 组佩里街车流，检查转弯车尾与骑手的间距。
+TRAFFIC_SEEDS=1080 node --test tools/island/right-of-way.test.mjs
 node tools/island/icons-check.mjs
 node tools/island/porches-check.mjs
 node tools/island/labs-check.mjs
