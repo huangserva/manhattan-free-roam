@@ -1,6 +1,6 @@
 # 骑过曼哈顿
 
-[从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[西 50 街的雪夜](MIDTOWN.md)
+[从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride)　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[西 50 街的雪夜](MIDTOWN.md)
 
 佩里街随时可以下车。按 `B` 收起自行车，穿过街道进门。出来后在人行道或车道上找块空地，按 `B` 继续骑。按 `C` 看骑手和后架上的包，或换回车把视角。
 
@@ -11,6 +11,10 @@
 1. **随便逛逛**　按 `I`，选「街区」。选一个想去的地方，点「漫骑集章」。第一站有一小段助跑距离，骑进紫色印章后自动指向下一站。只想看某一处时，在「发现」里切到「骑行图鉴」。到达后可以保存图鉴卡片。用地图直接跳到地点不会自动得章。
 2. **做一件委托**　在「委托」里选一份工作。第一家完成后，沿着地图上的路线去第二家。`B` 下车，朝店门走，靠近柜台按 `Q`。中途绕路或临时骑一场计时赛都可以。想找喜欢的店，用「进店」按类型筛选，或者输入街道名称。选「前往门口」可免去赶路。
 3. **骑一条完整路线**　「骑行」里先试 422 米左右的「佩里街短冲」。熟悉刹车之后，试试哈德孙河岸、中央公园环线，或者从炮台公园到英伍德约 24 公里的「从南到北」。距离按游戏路网计算。沿路有车和行人，请留意交叉口。
+
+八条路线都可以选择「轻松跟骑」。按住 `W` 或触屏的前进方向，车把会随道路转弯。按 `A`、`D` 可以自己转向，回到路线附近后继续踩踏，就能重新跟上。进路口先看车和行人，必要时按 `Space` 刹车。跟骑不计时。想挑战个人纪录，请选「开始计时」，自己完成转弯。
+
+[中央公园环线](https://huangserva.github.io/manhattan-free-roam/?start=park)沿 East Drive 向北，从 West Drive 返回，全长约 9.74 公里。游戏把骑行环路与横穿公园的机动车道分开，桥头坡度、铁栏和石沿按游玩尺度制作。
 
 ![街区总图，可检索、缩放和选取街道](docs/island/map.jpg)
 
@@ -66,5 +70,7 @@ npm run build
 python3 -m pip install playwright
 python3 tools/midtown/verify.py --more --out /tmp/midtown.json
 ```
+
+启动 `npm run preview` 后，在另一个终端运行 `python3 tools/island/routes-check.py --url 'http://localhost:4173/?start=ride'`，端口以实际预览地址为准。这个测试让自行车在游戏内按每秒 30 次的步长通过八条路线，检查转向、轮胎高度、固定物和停放车辆。行人和行驶中的车辆仍需正常试玩检查。
 
 用支持 WebGL 2 的 Chrome 复测。浏览器测试会创建独立试玩记录。详见[逐门检查](tools/island/shops-check.md)、[两站委托](tools/island/errands-check.md)、[柜台操作](tools/midtown/trades-guide.md)、[沿途发现](tools/midtown/passing-guide.md)、[地标](tools/island/icons-notes.md)和[住宅门廊](tools/island/porches-notes.md)。逐门测试在固定街景中检查通行、玻璃和柜台，计时路线的静态抽样也不会枚举每一种移动交通状况。桌面浏览器的触屏模拟无法代表手机的性能。

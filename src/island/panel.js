@@ -1,5 +1,5 @@
 import {L} from '../lang.js';
-import {districtAt,distance,metres,shopKinds} from './boroughs.js';
+import {districtHere,distance,metres,shopKinds} from './boroughs.js';
 import {keyOf} from './passport.js';
 import {timeLabel} from './courses.js';
 import {nextTurn} from './turns.js';
@@ -72,11 +72,12 @@ export function streetPanel(ctx,book,stories,journal){
     bar.hidden=!active||useTouch||!ride||entry<=0||!!encounters.journal;
     clock.hidden=!trial||!active;
     if(!active)return;
-    if(!clock.hidden)put(clock,trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
+    if(!clock.hidden)put(clock,trial.coach?L('轻松跟骑','Guided ride'):trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
     step-=dt;
     if(step>0&&last===site&&waypoint===nav.dest)return;
     step=.14;last=site;waypoint=nav.dest;
-    const d=districtAt(p.x,p.z),district=site?.district||d;
+    const guide=path.hidden?null:nextTurn(p,player.yaw,nav.route);
+    const d=districtHere(p.x,p.z),district=site?.district||d;
     const streetName=site?.street||roadCache(p)||'Manhattan';
     const address=title(district)+'  /  '+streetName;
     put(where,address);
@@ -86,7 +87,7 @@ export function streetPanel(ctx,book,stories,journal){
     if(ride){
       hint=useTouch?L('在全岛地图发起计时','Start a time trial on the map'):L('I 全岛地图  ·  L 响铃','I Map    L Bell');
       label=metres(book.total)+L('  ·  骑行里程','  ·  Ridden');
-      put(bar,L('W 踩踏　A D 转弯　Shift 冲刺　空格 刹车　C 换视角　B 下车',
+      put(bar,trial?.coach?L('按住 W 跟骑　A D 接管转向　空格 刹车　B 下车','Hold W to follow   A D Steer   Space Brake   B Dismount'):L('W 踩踏　A D 转弯　Shift 冲刺　空格 刹车　C 换视角　B 下车',
         'W Pedal    A D Turn    Shift Sprint    Space Brake    C View    B Dismount'));
     }
     if(book.task){
@@ -97,7 +98,8 @@ export function streetPanel(ctx,book,stories,journal){
     }
     if(trial){
       label=title(trial.plan.course)+'   '+(trial.index-1)+' / '+trial.total;
-      hint=L('下个计时点  ','Next checkpoint  ')+metres(distance(p,trial.gate));
+      const goal=guide?.remaining??distance(p,trial.gate);
+      hint=(trial.coach?(useTouch?L('按住前进跟骑  ','Hold forward  '):L('按住 W 跟骑  ','Hold W to follow  ')):L('下一站  ','Next checkpoint  '))+metres(goal);
       badge='R'+pad(trial.plan.course.index+1);
     }else if(hunt&&!site){
       label=title(hunt.district)+L('漫骑  ',' trail  ')+hunt.count+' / '+hunt.goal;
@@ -119,18 +121,20 @@ export function streetPanel(ctx,book,stories,journal){
     tag.classList.toggle('busy',!!trial||!!site||!!book.task);
     tag.classList.toggle('trail',!!hunt);
     if(!path.hidden){
-      const guide=nextTurn(p,player.yaw,nav.route);
       if(guide){
         const {road,in:gap,turn:t}=guide;
-        put(sign,arrows[t]);
+        put(sign,guide.rejoin?(t==='left'?'↖':'↗'):arrows[t]);
         const after=gap>3&&gap+1<guide.remaining&&t!=='back';
         const action=t==='back'?L('掉头','Turn around'):t==='left'?L('左转','Left'):t==='right'?L('右转','Right'):L('直行','Straight');
-        const instruction=after?L(metres(gap)+' 后'+action,action+' in '+metres(gap)):action;
+        const instruction=guide.rejoin?
+          (t==='left'?L('向左回到路线','Bear left to rejoin'):L('向右回到路线','Bear right to rejoin')):
+          after?L(metres(gap)+' 后'+action,action+' in '+metres(gap)):action;
         if(nav.route.door){
           const side=t==='end'?L('前方','Ahead'):t==='left'?L('左侧','Left'):t==='right'?L('右侧','Right'):L('身后','Behind');
           put(turn,ride?side+' · '+(useTouch?L('下车进店','Dismount'):L('B 下车进店','B Dismount')):side+' · '+title(nav.dest));
         }else put(turn,t==='end'?title(nav.dest):instruction+(road?' · '+road:''));
-        put(remaining,L('距终点 ','To destination  ')+metres(guide.remaining));
+        const left=trial?trial.plan.legs.slice(trial.index).reduce((sum,r)=>sum+r.length,guide.remaining):guide.remaining;
+        put(remaining,L('距终点 ','To destination  ')+metres(left));
         path.classList.toggle('race',!!trial);
       }
     }

@@ -27,12 +27,23 @@ export function nextTurn(p,heading,route){
     const remaining=Math.hypot(dx,dz);
     return {turn:remaining<1.3||Math.abs(angle)<.51?'end':Math.abs(angle)>2.36?'back':angle<0?'left':'right',remaining,in:remaining};
   }
-  const {at,leg}=project(p,route);
+  // A short perpendicular connector from the rider to the road centre
+  // isn't a junction. Reading it as one gave a right turn into the rail
+  // to anyone drifting out on the right-hand side of East Drive.
+  const near=project(p,route);
+  const first=route.legs[0].road===null&&route.legs[1]?.road?1:0;
+  const leg=Math.max(near.leg,first),at=Math.max(near.at,route.legs[leg].at);
   const ahead=sample(route,at+14,leg),aim=wrap(bearing(ahead.x-p.x,ahead.z-p.z)-heading);
-  const remaining=route.length-at;
+  const remaining=route.length-near.at;
   const direct=route.legs[ahead.leg].road?.n;
   if(Math.abs(aim)>2.23&&remaining>8)return {turn:'back',road:direct,in:0,remaining};
-  let initial=sample(route,at+3,leg).yaw;
+  const foot=sample(route,at,leg);
+  const offset=Math.hypot(foot.x-p.x,foot.z-p.z);
+  if(remaining>10&&offset>2.4&&Math.abs(aim)>.39){
+    const side=wrap(bearing(foot.x-p.x,foot.z-p.z)-heading);
+    if(side*aim>0)return {turn:aim<0?'left':'right',rejoin:true,road:direct,in:0,remaining};
+  }
+  const initial=sample(route,at+3,leg).yaw;
   for(let i=leg+1;i<route.legs.length;i++){
     const to=route.legs[i];
     const len=to.at-at;

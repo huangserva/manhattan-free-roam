@@ -1,6 +1,9 @@
 body[data-ride] #overlay:not(.ready){
   background:var(--shade),#101823 url('./perry.webp') center / cover no-repeat;
 }
+body[data-ride="park"] #overlay:not(.ready){
+  background-image:var(--shade),url('./park.webp');
+}
 #overlay #ride-now,body:not(.has-island) .island-only{display:none}
 body.has-island:not(.paused,[data-ride]) #overlay.ready #ride-now{
   display:inline-flex;gap:1em;align-items:center;margin:10px 0 0 9px;

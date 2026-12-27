@@ -1,11 +1,12 @@
 # 曼哈顿漫游 · manhattan-free-roam
 
-**[从西村出发骑行](https://huangserva.github.io/manhattan-free-roam/?start=ride)**　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
+**[从西村出发骑行](https://huangserva.github.io/manhattan-free-roam/?start=ride)**　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
 
 [![曼哈顿西村，秋天。第一人称骑行实机画面，沿佩里街穿过树影和褐石住宅](src/island/perry.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride)
 
 从佩里街出发，按住 `W` 踩踏板。第一个街口试试按 `L` 响铃，留意路边有什么在动。想一直往北骑，可以沿着哈德孙河岸穿过切尔西，绕进中央公园，最后到达英伍德。
 
+- **想边骑边看风景**　在「全岛地图 → 骑行」中选择「轻松跟骑」，按住 `W` 踩踏板，自行车沿路线转弯。按 `A` 或 `D` 可以随时自己掌握方向，遇到行人或来车请用 `Space` 刹车。这一模式不计入个人最佳成绩。
 - **第一次骑车**　`A`、`D` 转向，`Shift` 加速，`Space` 刹车，`B` 上下自行车，`C` 换视角。按 `I` 看全岛地图。选「街区 → 漫骑集章」，骑过第一个紫色圆章，下一站就会出现在路线上。
 - **下车进店**　在地图里选「进店」，按店名、类型或街道找店。选「前往门口」，走到柜台按 `Q`。想带着任务逛，试试「委托」里的博物馆大道，先在画廊拼好画，再去下一家店。
 - **西 50 街的平安夜**　[从雪夜入口开始](https://huangserva.github.io/manhattan-free-roam/)。按 `2` 去下一家任务店，挑书、给小火车上发条、印明信片。拿到三枚邮戳后按 `6` 去寄信。按 `5` 上楼顶，`R` 驾驶雪橇，`X` 投向烟囱。

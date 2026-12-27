@@ -47,6 +47,17 @@ export function districtAt(x,z) {
   return chosen;
 }
 
+// The narrow park is over four kilometres long. At either end a purely
+// nearest-anchor HUD puts a rider on the surrounding avenues. Keep saved
+// catalog assignments stable and use the park boundary for the live fix.
+const central=boroughs.find(b=>b.id==='park');
+export function districtHere(x,z){
+  const east=(x-758)*.87462+(z+1000)*.48481;
+  const north=(x-758)*.48481-(z+1000)*.87462;
+  if(east> -617&&east<205&&north> -44&&north<4066)return central;
+  return districtAt(x,z);
+}
+
 export const shopKinds={
   cafe:['咖啡馆','Café'],florist:['花店','Florist'],bakery:['面包店','Bakery'],toys:['玩具店','Toys'],
   records:['唱片店','Records'],pharmacy:['药店','Pharmacy'],books:['书店','Bookshop'],photo:['照相馆','Studio'],

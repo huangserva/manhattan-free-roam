@@ -286,19 +286,22 @@ function addRibbon(o, p, width, ys, yOff, colour, paint = NO_PAINT, i0 = 0, i1 =
       o.idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); // wound to face up
     }
   }
-  if (rim) addDeck(o, rim, length, paint.flags);
+  if (rim) {
+    addDeck(o, rim, length, paint.flags, !!paint.parkEdges);
+    if (paint.parkEdges) paint.parkEdges.push({rim,drive:!!paint.drive});
+  }
 }
 
 // Gives a raised ribbon some body: an underside, and a low wall along each edge. The walls shrink
 // away near junctions so that roads merging on a bridge are not walled off from each other, and
 // near the ground so that a ramp grows its walls as it rises.
 const DECK_UNDER = [46, 48, 52], DECK_SIDE = [128, 126, 120];
-function addDeck(o, rim, length, flags) {
+function addDeck(o, rim, length, flags, stone) {
   const n = rim.length / 6;
   const at = (i) => {
     const k = 6 * i, y = rim[k + 4], along = rim[k + 5];
     const gap = Math.min(flags & 2 ? along : 1000, flags & 4 ? length - along : 1000);
-    const wall = Math.min(0.9, Math.max(0, y - 0.3)) * Math.min(1, Math.max(0, (gap - 10) / 8));
+    const wall = stone ? 0 : Math.min(0.9, Math.max(0, y - 0.3)) * Math.min(1, Math.max(0, (gap - 10) / 8));
     return { rx: rim[k], rz: rim[k + 1], lx: rim[k + 2], lz: rim[k + 3], top: y + wall, under: Math.max(0.02, y - 0.9) };
   };
   const strip = (colour, corners) => {
@@ -410,7 +413,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   // roads
   onProgress(L('铺设路网…', 'Laying the streets…'));
   const layers = [tiles(newRoad),tiles(newFlat),tiles(newRoad)];
-  const elevated = newRoad();
+  const elevated = newRoad(), parkEdges=[];
   const toKerb=roadEdge(city.roads);
   const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
   // How many street ends meet at each point: 3 or more is a junction, where lane paint stops.
@@ -424,9 +427,13 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   }
   const junction = (r, i) => degree.get(NODE_KEY(r.p[2 * i], r.p[2 * i + 1])) >= 3;
   for (const r of city.roads) {
-    const raised = r.y && r.y.some((v) => v > 0.3);
-    const into = raised ? elevated : layer(layers[r.k],r), ys = raised ? r.y : null, yOff = raised ? 0.008 : 0;
-    if (r.k === 1) addRibbon(into, r.p, r.w, ys, yOff, r.bk==='path'?[70,119,99]:ROAD_COLOUR[1]);
+    const raised = r.y && r.y.some((v) => v > 0);
+    const into = raised ? elevated : layer(layers[r.parkDrive ? 0 : r.k],r), ys = raised ? r.y : null, yOff = raised ? 0.008 : 0;
+    if (r.parkDrive) {
+      const paint={parkEdges,drive:true,lanes:0,flags:r.bk==='left'?0:1,lw:1,park:0,kind:-(r.bk==='left'?64:128)-r.w/2};
+      addRibbon(into, r.p, r.w, ys, yOff, [86,88,87],paint);
+    } else if (r.k === 1) addRibbon(into, r.p, r.w, ys, yOff, r.bk==='path'?[70,119,99]:ROAD_COLOUR[1],
+      r.parkWalk&&raised?{...NO_PAINT,parkEdges}:NO_PAINT);
     else if (r.k === 2) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[0], ZEBRA);
     else if (r.c > 2) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[0]);
     else {
@@ -492,5 +499,5 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     if(performance.now()-lastYield>17){await tick();lastYield=performance.now();}
   }
 
-  return { stats, lights, shopFronts, avenueFaces, lamps: { position: lamps, aim: lampAim } };
+  return { stats, parkEdges, lights, shopFronts, avenueFaces, lamps: { position: lamps, aim: lampAim } };
 }

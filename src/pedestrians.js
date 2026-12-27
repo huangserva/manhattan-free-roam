@@ -17,7 +17,9 @@ class WalkGraph {
     this.minX = this.minZ = Infinity;
     this.maxX = this.maxZ = -Infinity;
 
-    const paths = roads.filter((r) => (r.k === 1 || r.k === 2) && r.p.length >= 4);
+    // The park drives have their own adjacent footpaths. Do not use
+    // a broad bicycle carriageway as the centre of a walking route.
+    const paths = roads.filter((r) => !r.parkDrive && (r.k === 1 || r.k === 2) && r.p.length >= 4);
     const use = new Map();
     for (const { p } of paths) {
       for (let i = 0; i < p.length; i += 2) {

@@ -163,7 +163,7 @@ export class Cycle {
   ground(x,z,feet){
     const p=this.player,w=p.colliders;
     return Math.max(w.floor(x,z,feet,STEP),
-      p.surfaces?.heightAt(x,z,feet,STEP)??0,
+      p.surfaces?.heightAt(x,z,feet,STEP,.73)??0,
       w.contacts?.floor(x,z,feet,STEP,.14)??0);
   }
 
@@ -252,7 +252,8 @@ export class Cycle {
     }else this.wait=0;
     this.brake=hard || !!this.wait || f*this.speed<-.01;
     this.rolling=!hard && f>0;
-    const limit=boost ? 17.6 : 10.9;
+    const guide=f>0&&!r&&!hard&&this.speed>=0&&this.coach?.(pos,p.yaw,this.speed);
+    const limit=guide ? guide.pace : boost ? 17.6 : 10.9;
     // Fixed small substeps cover low frame rates as well as narrow posts.
     const n=Math.max(1,Math.ceil(dt/.016),Math.ceil((Math.abs(this.speed)+.45)*dt/.117));
     const tick=dt/n;
@@ -265,7 +266,7 @@ export class Cycle {
       }else if(f<0)this.speed=Math.max(-1.86,speed-3.28*tick);
       else {
         const effort=boost?5.97:4.22;
-        this.speed=speed<limit ? speed+effort*(1-(speed/limit)**3)*tick : Math.max(limit,speed-1.81*tick);
+        this.speed=speed<limit ? speed+effort*(1-(speed/limit)**3)*tick : Math.max(limit,speed-(guide?5.9:1.81)*tick);
       }
       this.speed=clamp(this.speed,-1.86,17.6);
       const moving=Math.abs(this.speed);
@@ -274,8 +275,9 @@ export class Cycle {
       const slip=hard ? clamp((moving-3)*.2,0,1)*(.36+.58*wet) : 0;
       this.skid=damp(this.skid,slip,hard?16:23,tick);
       const rate=Math.max(.64,1.86-.078*moving);
-      const desired=r*Math.min(.58,Math.atan(rate*LENGTH/Math.max(1,moving)));
-      this.steer=damp(this.steer,desired,r?9.6:15,tick);
+      const range=Math.min(.58,Math.atan(rate*LENGTH/Math.max(1,moving)));
+      const desired=guide ? clamp(guide.steer,-range,range) : r*range;
+      this.steer=damp(this.steer,desired,guide?12:r?9.6:15,tick);
       const dyaw=this.speed*Math.tan(this.steer)*(1-.27*this.skid)/LENGTH;
       const pivot=!f&&!hard&&moving<.39 ? 1.56*r*(1-moving/.39) : 0;
       const lean=clamp(Math.atan(dyaw*this.speed*.059),-.362,.362);

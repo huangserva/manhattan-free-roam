@@ -1,4 +1,5 @@
 import {filterIconBuilding,clearIconApproaches} from './icons-sites.js';
+import {prepareParkDrives} from './park-drives.js';
 import {preparePorches} from './porches.js';
 import {roadEdge} from './kerbs.js';
 import {readPrints} from './journal.js';
@@ -64,6 +65,7 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   city.mapped=combined.length;
   city.buildings=combined.filter(b=>!filterIconBuilding(b));
   city.roads=city.roads.concat(extra.roads);
+  prepareParkDrives(city.roads);
   const grid=new PlaceGrid(shops);
   const trees=city.trees.concat(extra.trees),edge=roadEdge(city.roads);
   // Remove precisely the obstructing trees. Preserve the original Midtown

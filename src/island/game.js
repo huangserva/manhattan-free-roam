@@ -3,10 +3,11 @@ import {createTrades} from '../trades/index.js';
 import {streetStories} from '../passing/index.js';
 import {albumPlaces} from '../midtown/album-places.js';
 import {iconSites} from './icons-sites.js';
-import {districtAt,distance} from './boroughs.js';
+import {districtAt,districtHere,distance} from './boroughs.js';
 import {fieldBook,spotOf} from './passport.js';
 import {perry,courses,layout,onRoad,timeTrial,timeLabel} from './courses.js';
 import {markers} from './guidance.js';
+import {makeCoach} from './pace.js';
 import {streetInk} from './ink.js';
 import {nextPrint,runIn} from './approach.js';
 import {rideJournal} from './journal.js';
@@ -28,6 +29,7 @@ export function islandGame(ctx){
   const plans=new Map();
   const doc=document.body;
   let atlas=null,trial=null,hunt=null,pending='',lastStamp=-1,wasTrial=0;
+  cycle.coach=(pos,yaw,speed)=>trial?.coach?.(pos,yaw,speed,trial.index);
   const stories=streetStories({...ctx,found,onFind(entry){
     if(book.find(entry)){
       panel.reveal(entry);
@@ -191,18 +193,19 @@ export function islandGame(ctx){
     if(!plans.has(course.id))plans.set(course.id,layout(course,nav.streets));
     return plans.get(course.id);
   }
-  function race(course){
+  function race(course,relaxed=false){
     const plan=planFor(course);if(!plan)return false;
     const first=plan.gates[0];
     if(!spawnAt(first,true))return false;
     trial=timeTrial(plan,player.pos,cycle.distance);wasTrial=0;
+    if(relaxed)trial.coach=makeCoach(plan);
     nav.setDestination(trial.gate);
     return true;
   }
   function stopTime(){
     if(!trial)return;
     if(nav.dest===trial.gate)nav.setDestination(null);
-    trial=null;toast(L('计时结束。全岛地图可以重新出发。','Ride ended. Restart it in the city guide.'),2.25);
+    trial=null;toast(L('骑行结束。可以在全岛地图重新出发。','Ride ended. Restart it on the city map.'),2.25);
   }
   function timed(dt){
     if(!trial)return;
@@ -215,10 +218,13 @@ export function islandGame(ctx){
       nav.setDestination(trial.gate);ctx.audio?.bikeBell?.();
     }
     if(state==='done'){
-      const {time,plan:{course}}=trial;
+      const {time,plan:{course},coach}=trial;
       trial=null;nav.setDestination(null);
-      const best=book.logRun(course.id,time);
-      toast(title(course)+'  ·  '+timeLabel(time)+'   '+(best?L('个人最佳','Personal best'):L('全程完成','Finish')),5);
+      if(coach)toast(title(course)+L('  ·  全程骑完','  ·  Tour finished'),5);
+      else{
+        const best=book.logRun(course.id,time);
+        toast(title(course)+'  ·  '+timeLabel(time)+'   '+(best?L('个人最佳','Personal best'):L('全程完成','Finish')),5);
+      }
       ctx.audio?.bikeBell?.();
     }
   }
@@ -249,8 +255,8 @@ export function islandGame(ctx){
     if(valid&&player.cycling)journal.advance(player.pos,cycle.distance);
     else if(!player.cycling)journal.reset();
     if(valid){
-      const district=districtAt(p.x,p.z);
-      if((player.vehicle||player.pos.y<5)&&distance(p,district)<1680&&!player.colliders.water?.(p.x,p.z))book.mark(district);
+      const district=districtHere(p.x,p.z);
+      if((player.vehicle||player.pos.y<5)&&(district.id==='park'||distance(p,district)<1680)&&!player.colliders.water?.(p.x,p.z))book.mark(district);
       if(rooms?.inside)book.visit(rooms.inside);
       if(winter&&lastStamp!==winter.count){
         for(const id of winter.stamps)book.win(book.sites.get('w'+id));
@@ -268,6 +274,11 @@ export function islandGame(ctx){
     daylight:nightNow,weather,travel,approach,point,opening,beginHunt,pauseClock,
     get hunt(){return hunt;},
     get atTrade(){return !!rooms?.desk&&!rooms.desk.mission;},get atlas(){return atlas;},get trial(){return trial;},get modal(){return trades.active||atlas?.active;},
+    park(){
+      if(!city.island)return false;
+      nightNow(0);weather(false,true);
+      return race(courses.find(c=>c.id==='park'),true);
+    },
     perry(){
       if(!city.island)return false;
       nightNow(0);weather(false,true);

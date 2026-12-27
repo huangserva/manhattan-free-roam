@@ -130,13 +130,20 @@
         el.textContent = zh;
         el.dataset.en = english;
       };
-      const rideEntry = entry === 'ride' && routeName === 'winter';
+      const rideEntry = (entry === 'ride' || entry === 'park') && routeName === 'winter';
       if (rideEntry) {
         document.body.dataset.ride = '1';
         document.getElementById('district-name').textContent = 'MANHATTAN   /   PERRY ST';
         setCopy('#overlay-title','骑行曼哈顿','Ride Manhattan');
         setCopy('.quarter-script','从西村出发。骑过街角时响铃，遇到喜欢的小店，就下车走进去。','Roll out from the West Village. Ring your bell at street art and stop inside a shop.');
         setCopy('.quarter-help','W 踩踏　A D 转向　空格 刹车　L 响铃　B 下车　I 全岛地图','W Pedal　A D Turn　Space Brake　L Bell　B Dismount　I Map');
+      }
+      if (rideEntry && entry === 'park') {
+        document.body.dataset.ride = 'park';
+        document.getElementById('district-name').textContent = 'MANHATTAN   /   CENTRAL PARK';
+        setCopy('#overlay-title','中央公园环线','Central Park Loop');
+        setCopy('.quarter-script','按住 W 沿着秋日林荫路轻松跟骑。跟骑不计时，遇到行人请刹车让行。','Hold W to follow the autumn loop. This tour is untimed. Brake for pedestrians.');
+        setCopy('.quarter-help','W 跟骑　A D 接管转向　空格 刹车　C 换视角　I 全岛地图','W Follow　A D Steer　Space Brake　C Camera　I Map');
       }
       if (routeName !== 'winter') {
         const tree = routeName === 'xmas';

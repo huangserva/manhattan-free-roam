@@ -19,6 +19,7 @@ import { RoadGraph, Traffic } from './traffic.js';
 import { Vehicle } from './drive.js';
 import { Nav } from './nav.js';
 import { parkTrail } from './island/park-trail.js';
+import { parkRails } from './island/park-rails.js';
 import { leafFall } from './island/autumn.js';
 import { Trees } from './trees.js';
 import { SunShadow } from './shadows.js';
@@ -312,7 +313,7 @@ function releaseControls() {
   winter?.cancel?.();
   touch?.release();
 }
-function pause() {
+function pause(showMenu=true) {
   if (!player?.active || recorder?.busy || nav?.searching || failed) return;
   releaseControls();
   player.active = false;
@@ -320,11 +321,15 @@ function pause() {
   island?.pauseClock();
   pauseMute = audio.muted;
   audio.setMuted(true);
-  overlayTitle.textContent = L('已暂停', 'Paused');
-  overlayText.textContent = L('继续游戏', 'Resume');
-  overlay.inert = false;
-  overlay.classList.remove('hidden');
-  overlayText.focus({preventScroll:true});
+  // A shop counter or the atlas already owns the screen and focus. Do
+  // not fade a second pause card in underneath it, then out on return.
+  if(showMenu){
+    overlayTitle.textContent = L('已暂停', 'Paused');
+    overlayText.textContent = L('继续游戏', 'Resume');
+    overlay.inert = false;
+    overlay.classList.remove('hidden');
+    overlayText.focus({preventScroll:true});
+  }
   document.body.classList.add('paused');
   if (locked()) document.exitPointerLock?.();
 }
@@ -902,6 +907,7 @@ async function boot() {
   const contacts=colliders.contacts=new SolidField();
   if(city.island){
     icons=addIslandIcons({scene,contacts});
+    parkRails(scene,contacts,world.parkEdges,city.roads);
     colliders.venues=city.island.grid;
     colliders.water=waterfront(city);
   }
@@ -1051,12 +1057,14 @@ async function boot() {
     cycle.door=rooms.atDoor;cycle.water=colliders.water;
   }
   island=islandGame({player,city,scene,study,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
-    cycle,env,leaveCar,audio,toast,releaseControls,pause,start,nightNow,useTouch});
+    cycle,env,leaveCar,audio,toast,releaseControls,pause:()=>pause(false),start,nightNow,useTouch});
   if (useTouch) {
     const {touchInput} = await touchModule;
     touch = touchInput({player,winter,encounters,canvas,down:command,up:keyOff,island});
   }
-  if(rideStart&&city.island)island.perry();
+  if(rideStart&&city.island){
+    if(document.body.dataset.ride!=='park'||!island.park())island.perry();
+  }
   // Start drawing once the scene is assembled, not behind the opaque loading card.
   frame();
   const s = world.stats;

@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {expandCity,waterfront} from '../../src/island/world.js';
-import {boroughs,distance} from '../../src/island/boroughs.js';
+import {boroughs,distance,districtHere} from '../../src/island/boroughs.js';
+import {Cycle} from '../../src/cycle/motion.js';
+import {Surfaces} from '../../src/surfaces.js';
+import {makeCoach} from '../../src/island/pace.js';
 import {Streets} from '../../src/island/streets.js';
 import {fieldBook,keyOf,spotOf} from '../../src/island/passport.js';
 import {runIn,nextPrint} from '../../src/island/approach.js';
@@ -99,6 +102,30 @@ test('A clear final stretch does not direct the cyclist back to Madison Ave',()=
     assert.equal(toDoor({...p,y:23},goal),null);
   }
   assert.equal(toDoor(perry,goal),null);
+});
+
+test('Kerb offsets are not turns. Steer away from the East Drive bridge railing',()=>{
+  const p={x:1050.913585,z:-1471.366062,y:3.260374};
+  const gate=layout(courses.find(c=>c.id==='park'),streets).gates[1];
+  const route=streets.route(p,gate,true);
+  const hint=nextTurn(p,1.0698012,route);
+  assert.equal(hint.turn,'left');
+  assert.equal(hint.in,0);
+  assert.equal(hint.rejoin,true);
+  assert.equal(hint.road,'East Drive');
+  const road={n:'Avenue'};
+  for(const side of [-1,1]){
+    const s={x:side*4,z:0},r={pts:[s.x,s.z,0,0,0,-200],
+      legs:[{at:0,road:null},{at:4,road}],length:204};
+    assert.equal(nextTurn(s,0,r).turn,'forward');
+    assert.equal(nextTurn(s,side*.35,r).turn,side===1?'left':'right');
+    assert.equal(nextTurn(s,Math.PI,r).turn,'back');
+    r.pts.push(25,-200);
+    r.legs.push({at:204,road:{n:'Cross street'}});r.length+=25;
+    const crossing=nextTurn({x:0,z:-129},0,r);
+    assert.equal(crossing.turn,'right');
+    assert.equal(crossing.in,71);
+  }
 });
 
 test('A completed first counter survives a reload, a detour and a second play',()=>{
@@ -226,4 +253,93 @@ test('Every district offers a five-stop trail using connected, uncollected locat
   for(const s of prints)b.stamp(s);
   assert.equal(nextPrint(b,streets,perry,0),null);
   assert.equal(runIn(prints[0],street,()=>true,streets),null);
+});
+
+test('Central Park loop starts northbound and links the full drive without a crossing under the arch',()=>{
+  const plan=layout(courses.find(c=>c.id==='park'),streets);
+  assert.equal(plan.legs.length,12);
+  assert(plan.gates[0].yaw>0&&plan.gates[0].yaw<Math.PI/2);
+  assert(plan.length>9500&&plan.length<9800);
+  let h=0,peak=0;
+  for(const {legs,pts} of plan.legs)for(const [i,{road,y,dy}] of legs.entries()){
+    assert(road.parkDrive&&road.k===1&&road.bk);
+    const len=Math.hypot(pts[i*2+2]-pts[i*2],pts[i*2+3]-pts[i*2+1]);
+    assert(Math.abs(h-y)<.02);
+    assert(Math.abs(dy)<=.106*len+.001);
+    h=y+dy;peak=Math.max(peak,h);
+  }
+  for(const gate of plan.gates)assert.equal(districtHere(gate.x,gate.z).id,'park');
+  assert.equal(peak,Math.fround(3.45));
+  assert(Math.abs(h)<.01);
+  const from=sample(plan.legs[0],80);
+  const next=streets.route({...from,y:from.y+1.7},plan.gates[1],true);
+  assert(next.legs.length&&next.length<plan.legs[0].length-75);
+  assert(Math.abs(next.legs[0].y-from.y)<.01);
+});
+
+test('A deck cap cannot add a wheel-high step to a descent, and an underpass stays separate',()=>{
+  const surfaces=new Surfaces([
+    {w:10,p:[0,0,0,-15,0,-45],y:[3,3,0]},
+    {w:6,p:[-8,-5,8,-5],y:[.5,.5]}
+  ]);
+  for(const s of [15.5,16,17,19,20]){
+    assert(Math.abs(surfaces.heightAt(0,-s,3,.19)-(3-(s-15)*.1))<.001);
+  }
+  assert.equal(surfaces.heightAt(0,-5,.5,.19),.5);
+  assert.equal(surfaces.heightAt(0,-5,3,.19),3);
+  assert.equal(surfaces.heightAt(4.9,-10,3,.19,.73),-Infinity);
+});
+
+function testBike(plan,surfaces,axis){
+  const vec=(x=0,y=0,z=0)=>({x,y,z,set(x,y,z){Object.assign(this,{x,y,z});}});
+  const {x,z,yaw}=plan.gates[0];
+  const player={pos:vec(x,1.7,z),vel:vec(),yaw,active:true,mode:'walk',onGround:true,figure:{},
+    _axes:()=>axis,key:code=>axis.brake&&code==='Space',_carTest:()=>false,
+    colliders:{floor:()=>0,hit:()=>false},surfaces};
+  const bike=new Cycle(player);
+  bike.camera=()=>{};
+  assert(bike.start());
+  return bike;
+}
+
+test('All eight untimed tours clear the real elevations using only forward input at 20 Hz',()=>{
+  const decks=new Surfaces(city.roads),dt=.05;
+  for(const course of courses){
+    const plan=layout(course,streets),coach=makeCoach(plan);
+    const bike=testBike(plan,decks,{f:1,r:0});
+    const tr=timeTrial(plan,bike.player.pos,0);
+    bike.coach=(...args)=>coach(...args,tr.index);
+    let result;
+    for(let i=0;i<plan.length*4;i++){
+      bike.update(dt);
+      result=tr.advance(bike.player.pos,bike.distance,dt,true);
+      assert.equal(bike.reason,'',course.id);
+      if(result==='done'||result==='cancel')break;
+    }
+    assert.equal(result,'done',course.id);
+    assert(bike.distance>plan.length*.96);
+  }
+});
+
+test('Assist cannot pedal, brake, reverse or steer against the rider',()=>{
+  const axis={f:0,r:0};
+  const plan=layout(courses.find(c=>c.id==='park'),streets);
+  const bike=testBike(plan,new Surfaces(city.roads),axis);
+  let calls=0;
+  bike.coach=()=>{calls++;return {pace:6,steer:.2};};
+  bike.update(.05);
+  assert.equal(bike.distance,0);
+  axis.f=1;axis.r=-1;
+  bike.update(.05);
+  assert(bike.steer<0);
+  axis.r=0;axis.brake=true;
+  bike.update(.05);
+  assert.equal(bike.speed,0);
+  axis.f=-1;axis.brake=false;
+  bike.update(.05);
+  assert(bike.speed<0);
+  assert.equal(calls,0);
+  axis.f=1;
+  for(let i=0;i<10;i++)bike.update(.05);
+  assert(calls>0&&bike.steer>0);
 });

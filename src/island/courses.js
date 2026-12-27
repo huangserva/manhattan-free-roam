@@ -7,7 +7,7 @@ const westPark=[[361,-1451],[843,-2100],[1021,-2504],[1420,-3173],[2071,-4180],[
 const eastPark=[[2498,-4551],[2446,-4004],[2248,-3295],[1672,-2699],[1410,-2152],[1009,-1448]];
 const uptown=[[2205,-6049],[2840,-7188],[3575,-8507],[3875,-9044],[4401,-9992],[4899,-10884]];
 const street=(n,a)=>a.map(([x,z])=>[x,z,n]);
-const ave=street('Broadway',[[-2444,5569],[-1956,4801],[-1650,4322],[-1329,3825],[-954,3245],[-772,2963],[-586,2482],[-412,1323],[-310,552],[-158,-77],[138,-882]]);
+const ave=street('Broadway',[[-2444,5569],[-1956,4801],[-1650,4322],[-1329,3825],[-954,3245],[-772,2963],[-586,2482],[-412,1323],[-310,552],[-172,-90],[138,-882]]);
 const rows=[
   ['perry','佩里街短冲','Perry dash','穿过西村三个街口。起步到第一个路口，试试响铃。','Head across the Village. Ring the bell as you approach the first junction.',
     street('Perry Street',[[perry.x,perry.z],[-1747,2341],[-1631,2319],[-1524,2298],[-1429,2279]])],
@@ -24,8 +24,8 @@ const rows=[
   ['uptown','高地来客','Uptown express','从哥大向北，沿阿姆斯特丹大道经过哈莱姆，进入高地。','Ride north from Columbia through Harlem into the Heights.',
     street('Amsterdam Avenue',uptown)],
   ['long','从南到北','End to end','从港湾出发，沿河岸北上，穿过公园和哈莱姆，终点在英伍德。','Leave the harbor for the river path. Cross the park and Harlem to reach Inwood.',
-    [[-2423,6059,'Battery Bikeway'],...street('Hudson River Greenway',pier),...street('West Drive',westPark),
-      ...street('Amsterdam Avenue',uptown),[5222,-12113]]],
+    [[-2423,6059,'Battery Bikeway'],...street('Hudson River Greenway',pier),...street('East Drive',eastPark.slice().reverse()),[2422,-4701,'West Drive'],
+      ...street('Amsterdam Avenue',[[2212,-6062],...uptown.slice(1)]),[5222,-12113]]],
 ];
 
 export const courses=rows.map(([id,zh,n,line,hint,points],i)=>({id,zh,n,line,hint,points,index:i,x:points[0][0],z:points[0][1]}));

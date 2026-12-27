@@ -115,7 +115,7 @@ function collide(field,{kind,x,z,yaw}){
 // Coordinates are (prop, right, metres down the approach, turn).
 // Each uses the same collision / water / pavement checks as the infill.
 const arrivals=[
-  [0,1008.84,-1448.33,-1.967,[
+  [0,1008.84,-1448.33,1.027,[
     ['sign',-7.22,11,.42],['bench',-7.32,6.68],['urn',-7.35,8.65],
     ['rail',-6.86,25.75],['bench',10.9,9.2],['urn',11.21,11.54],
     ['rail',11.15,14,-1.78],['shelter',-19,28,.45],['rail',-15,35],['rail',-15.31,8.55,1.16],

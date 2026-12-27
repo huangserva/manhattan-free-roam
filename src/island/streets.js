@@ -137,7 +137,7 @@ export class Streets{
   }
   // Return the point on a line, not a street intersection a block away.
   // Optional condition is used for safe map starts, not for path cost.
-  snap(p,{r=48,filter,ground=false,prefer='',any=false}={}){
+  snap(p,{r=48,filter,ground=false,prefer='',any=false,height}={}){
     const {grid,x,z,y,to,ways,roads,connected,length}=this;
     let best=Infinity,index=-1,t=0;
     const x0=Math.floor((p.x-r)/TILE),x1=Math.floor((p.x+r)/TILE);
@@ -156,7 +156,8 @@ export class Streets{
         const X=x[a]+dx*f,Z=z[a]+dz*f;
         const d=sq(p.x-X,p.z-Z);
         if(d>r*r)continue;
-        const score=d+(prefer==='street'&&!road.n?484:0)+(prefer==='bike'&&!road.bk?49:0)+
+        const dh=height==null?0:height-(y[a]+(y[b]-y[a])*f);
+        const score=d+16*dh*dh+(prefer==='street'&&!road.n?484:0)+(prefer==='bike'&&!road.bk?49:0)+
           (road.k===0?0:road.bk?0:prefer==='ride'?100:9);
         if(score>=best||filter&&!filter(X,Z,road,dx,dz))continue;
         t=f;index=e;best=score;
@@ -176,8 +177,13 @@ export class Streets{
   // be mid-link, including on the same one-way street.
   route(from,target,ride=false){
     const {x,z,length,to,ways,roads,prev,distance,closed,queue,head,next,driving}=this;
-    const options={prefer:ride?'ride':'',ground:!driving&&from.y<4};
-    const s=this.closest(from,options),t=this.closest(target,{...options,ground:!driving&&!target.altitude});
+    // Riding up a ramp the centreline can be well above ground. Match the
+    // tyre's level to the deck, including above/below another path. The
+    // destination is independent of the player's current elevation.
+    const deck=ride&&!driving&&from.y>=1.7?from.y-1.7:undefined;
+    const prefer=ride?'ride':'';
+    const s=this.closest(from,{prefer,height:deck,ground:!driving&&(deck==null?from.y<4:deck<.18)});
+    const t=this.closest(target,{prefer,ground:!driving&&!target.altitude});
     if(!s||!t)return null;
     const weight=e=>{
       const r=roads[ways[e]];

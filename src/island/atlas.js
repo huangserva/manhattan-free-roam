@@ -1,5 +1,5 @@
 import {L} from '../lang.js';
-import {districtAt,shopKinds,distance,metres} from './boroughs.js';
+import {districtAt,districtHere,shopKinds,distance,metres} from './boroughs.js';
 import {courses,timeLabel} from './courses.js';
 import {streetMap} from './cartography.js';
 import {themes} from './journal.js';
@@ -175,7 +175,7 @@ export function createAtlas(ctx,api){
     gallery.hidden=key!=='events'||!prints.length;
     gallery.value='artworks';
     refresh();bar.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-    if(pick)select(tab,tab==='areas'?book.districts[districtAt(origin.x,origin.z).index]:matches[0]);
+    if(pick)select(tab,tab==='areas'?book.districts[districtHere(origin.x,origin.z).index]:matches[0]);
   }
   function act(text,fn,primary=false){
     return button(quick,primary?'mh-primary':'',text,()=>{
@@ -239,7 +239,8 @@ export function createAtlas(ctx,api){
       subtitle=describe(type,o);
       line=L(o.line,o.hint);
       if(plan){
-        act(api.trial?.plan===plan?L('重新计时','Restart'):L('开始计时','Time trial'),()=>api.race(o),true);
+        act(api.trial?.plan===plan&&!api.trial.coach?L('重新计时','Restart'):L('开始计时','Time trial'),()=>api.race(o),true);
+        act(L('轻松跟骑','Guided ride'),()=>api.race(o,true));
         act(L('自由骑行','Free ride'),()=>api.travel(plan.gates[0],true));
         if(!keep)map.fit(plan.gates);
       }
@@ -285,7 +286,7 @@ export function createAtlas(ctx,api){
   }
   function footer(){
     end.replaceChildren();
-    if(api.trial||nav.dest)button(end,'mh-stop',api.trial?L('结束计时','End race'):L('停止导航','Stop route'),()=>{api.cancel();footer();select(selectedTab,selected,true);});
+    if(api.trial||nav.dest)button(end,'mh-stop',api.trial?.coach?L('结束跟骑','End tour'):api.trial?L('结束计时','End race'):L('停止导航','Stop route'),()=>{api.cancel();footer();select(selectedTab,selected,true);});
     button(end,'',L('昼夜','Day/night'),e=>{api.daylight(!ctx.nightNow());e.currentTarget.textContent=ctx.nightNow()?L('切换白天','Go to day'):L('切换夜晚','Go to night');});
     const season=()=>ctx.env.uSnow.value?L('换到秋日','Autumn'):ctx.env.uAutumn.value?L('换到夏日','Summer'):L('换到冬雪','Winter');
     button(end,'',season(),e=>{
@@ -322,7 +323,7 @@ export function createAtlas(ctx,api){
     else if(book.task)select('jobs',book.task);
     else {
       switchTab('areas',false);
-      select('areas',book.districts[districtAt(p.x,p.z).index],true);
+      select('areas',book.districts[districtHere(p.x,p.z).index],true);
       map.focus(p,.26);
     }
     closeButton.focus({preventScroll:true});

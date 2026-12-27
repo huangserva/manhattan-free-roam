@@ -3,6 +3,7 @@
 // a connected public road, never a path to an indoor or private address.
 import {readFileSync,writeFileSync} from 'node:fs';
 import {Streets} from '../../src/island/streets.js';
+import {prepareParkDrives} from '../../src/island/park-drives.js';
 import {onRoad} from '../../src/island/courses.js';
 import {boroughs,districtAt,distance} from '../../src/island/boroughs.js';
 const dir=process.argv[2];
@@ -10,7 +11,8 @@ if(!dir)throw new Error('node tools/island/prints.mjs <extract directory>');
 const read=f=>JSON.parse(readFileSync(f,'utf8'));
 const city=read('public/city.json'), extra=read('public/island/island.json');
 for(const [n,tag] of extra.lanes)if(city.roads[n])city.roads[n].bk=tag;
-const streets=new Streets(city.roads.concat(extra.roads));
+const roads=city.roads.concat(extra.roads);
+const streets=new Streets(roads);
 const family={
   arch:['bridge','station','history','tower','quay'],
   stage:['stage','cinema','music'],
@@ -54,6 +56,20 @@ function fill(min,max){
 // OSM density varies enormously between parks and central shopping
 // districts. Give all neighbourhoods a selection, even the least dense.
 fill(165,6);fill(128,12);fill(110,25);fill(82,5);
+// Pick IDs with the original map above so previously earned stamps
+// survive the park resurfacing. Move affected pickups to a level stretch
+// beside the same arch. Never route an arrival to a bridge in mid-air.
+prepareParkDrives(roads);
+const finalStreets=new Streets(roads);
+for(const p of chosen){
+  if(finalStreets.snap(p,{r:.2,filter:onRoad,ground:true}))continue;
+  const [,,,X,Z]=raw[p.id];
+  const next=finalStreets.snap({x:X,z:Z},{r:80,filter:onRoad,ground:true});
+  if(!next)throw new Error('No level approach for '+p.name);
+  const x=+next.x.toFixed(1),z=+next.z.toFixed(1);
+  Object.assign(p,{x,z,street:next.road.n||'',district:districtAt(x,z),
+    side:Math.round(Math.atan2(X-x,z-Z)*100)/100,gap:Math.round(next.gap)});
+}
 // On the December extract these four POIs project under a structure
 // or across a deck. Keep their OSM name & location, but put the ride-by
 // stamp on the nearest checked, open approach (local x,z in metres).
@@ -66,7 +82,7 @@ const access=new Map([
 for(const p of chosen){
   if(!access.has(p.id))continue;
   const [x,z]=access.get(p.id);
-  const stop=streets.snap({x,z},{r:1,filter:onRoad,ground:true});
+  const stop=finalStreets.snap({x,z},{r:1,filter:onRoad,ground:true});
   const [,,,X,Z]=raw[p.id];
   if(!stop||Math.hypot(X-x,Z-z)>72)continue;
   Object.assign(p,{x,z,district:districtAt(x,z),street:stop.road.n||'',
