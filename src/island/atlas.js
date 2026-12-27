@@ -284,15 +284,18 @@ export function createAtlas(ctx,api){
       subtitle=o.street+'  ·  '+(run.complete?name(run)+L('纪念卡 ✓',' print ✓'):
         name(run)+L('纪念卡 ',' print ')+run.count+'/5');
       const photo=album.saved(o.id);
-      line=photo?voice(o):directions(o,ctx.useTouch);
+      const artist=o.kind==='wash';
+      line=artist&&album.negative&&!album.saved(o.id,true)?
+        L('骑到画架前响铃，画家会把你的骑行照画成版画。','Ring at the easel to turn your last ride photo into a print.'):
+        photo?voice(o):directions(o,ctx.useTouch);
       if(photo){
         const hang=api.lab?page=>api.exhibit(page,true):null;
         const view=()=>openPrint(dlg,locals,album,o,false,hang,close);
         const thumb=button(detail,'mh-print',null,view,L('放大照片','Enlarge photo'));
         const image=element('img',thumb);image.alt=title;image.src=photo;
         button(quick,'mh-primary',L('查看照片','View photo'),view);
-        if(o.kind==='lens'&&album.saved(o.id,true)){
-          button(quick,'mh-rider-print',L('看骑行照','My ride'),()=>openPrint(dlg,locals,album,o,true,hang,close));
+        if((artist||o.kind==='lens')&&album.saved(o.id,true)){
+          button(quick,'mh-rider-print',artist?L('看画作','My print'):L('看骑行照','My ride'),()=>openPrint(dlg,locals,album,o,true,hang,close));
         }
         if(api.lab)act(L('去照相馆看展','Show in photo lab'),()=>api.exhibit(o));
       }

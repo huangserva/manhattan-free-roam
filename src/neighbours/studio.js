@@ -1,11 +1,12 @@
 import * as T from 'three';
+import {preparePrint} from './impression.js';
 import {seeded} from '../midtown/batch.js';
 import {env} from '../shaders.js';
 import {properties,shade,pulse,white,glass,gold,ink,red,wood,smooth,tau,v} from './props.js';
 
 // A new little gouache for each easel. Kept as a pair of tiles so
 // revealing the second coat never needs a texture upload mid-ride.
-function easelPainting(root,site){
+function easelPainting(root,site,album){
   const rand=seeded(site.seed);
   const cv=document.createElement('canvas');cv.width=768;cv.height=320;
   const c=cv.getContext('2d');
@@ -57,10 +58,29 @@ function easelPainting(root,site){
   const canvas=new T.Mesh(new T.PlaneGeometry(.594,.486),mat);
   canvas.name='Easel • second wash';canvas.userData={owned:true,art};
   canvas.position.set(-.674,1.271,.22);root.add(canvas);
-  return fill;
+  let source=null,sketch=null,cancel,preparing=false;
+  art.addEventListener('dispose',()=>cancel?.());
+  return function reveal(age,line){
+    if(album?.negative&&source!==album.negative){
+      cancel?.();
+      source=album.negative;sketch=null;preparing=true;
+      cancel=preparePrint(source,site,(data,image)=>{
+        preparing=false;
+        if(!data)return;
+        // Keep the actual print uncropped, with an ivory mat on the easel.
+        tile(384,0,384,320,'#fff1d2');
+        c.drawImage(image,384,30,378,260);
+        art.needsUpdate=true;
+        sketch=data;
+      });
+    }
+    if(sketch)fill.value=age<0?-.11:1.22*smooth((age-.044)/.514)-.11;
+    else fill.value=age<0||age>7.4?.1+.1*line:smooth((age-.19)/1.41)*(1.-smooth((age-6)/1.4));
+    return {wash:fill.value,sketch,preparing};
+  };
 }
 
-export function painter(root,site,body){
+export function painter(root,site,body,album){
   const prop=properties(root,'Plein air');
   const board=prop(b=>{
     for(const x of [-1,1]){
@@ -79,7 +99,7 @@ export function painter(root,site,body){
   });
   board.name='Wooden tripod and gouache jars';
   shade(root,-.67,.05,.479,.282);
-  const progress=easelPainting(root,site);
+  const reveal=easelPainting(root,site,album);
   const brush=prop(b=>{
     b.tube(0,-.091,0,0,.125,0,.008,gold,.05,.2,8);
     b.tube(0,.125,0,0,.161,0,.009,glass,0,.53,8);
@@ -93,14 +113,13 @@ export function painter(root,site,body){
     const look=pulse(age,.44,1.86,.65),u=Math.sin(4*t);
     const reach=.5+.5*Math.cos(t*2.3);
     const line=.56+.365*Math.sin(1.115*t);
-    progress.value=age<0||age>7.4?.1+.1*line:smooth((age-.19)/1.41)*(1.-smooth((age-6)/1.4));
     body.pose(t,{turn:-.41+.46*look,lean:-.09,tilt:.061,gaze:-.548*(1-look)+gaze*look,nod:.066-.109*look,
       right:[-.336-.112*reach*(1-look),1.126+.149*line+.301*look,.284,-.52,.38,.481],
       left:[.114,.987+.038*u,.261,-.39,.31,1]});
     brush.position.copy(body.hands[0]);brush.rotation.z=.93-.63*look+.18*u;
     brush.rotation.x=-.149-.129*reach;
     palette.position.copy(body.hands[1]);palette.rotation.set(.35,0,-.148);
-    return {wash:progress.value};
+    return reveal(age,line);
   };
 }
 

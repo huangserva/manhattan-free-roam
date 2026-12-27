@@ -174,7 +174,9 @@ export function islandGame(ctx){
       !player.nearVehicles?.(x,z,0,3.4)?.length);
     if(!go(spot))return false;
     lab.select(entry,riding);
-    toast(site.name+L('  ·  照片已挂进橱窗，右边可以进店','  ·  Your photo is on display. Entrance to the right.'),3.8);
+    toast(site.name+(riding&&entry.kind==='wash'?
+      L('  ·  版画在左边橱窗，右边可以进店','  ·  Your print is on the left. Entrance to the right.'):
+      L('  ·  照片已挂进橱窗，右边可以进店','  ·  Your photo is on display. Entrance to the right.')),3.8);
     return true;
   }
   function begin(job,atDoor){

@@ -4,6 +4,8 @@ import {PerspectiveCamera,Vector3} from 'three';
 
 const key='manhattan/street-portraits/v1/';
 const riderKey='manhattan/photographers/v1/';
+const sketchKey='manhattan/linocuts/v1/';
+const lastKey='manhattan/last-ride/v1';
 const isImage=s=>typeof s==='string'&&s.length<228000&&/^data:image\/(webp|jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(s);
 export function portraitFrame(width,height,x,y,h){
   // The browser's GL canvas contains the street only, without menus.
@@ -90,11 +92,14 @@ function syncImage(canvas){
 export function portraits(entries,storage,show){
   const known=new Set(entries.map(e=>e.id)),taken=new Set(),memory=new Map();
   const photographers=new Set(entries.filter(e=>e.kind==='lens').map(e=>e.id));
-  let work=null,pending=null,cover=null;
+  const painters=new Set(entries.filter(e=>e.kind==='wash').map(e=>e.id));
+  const reverseKey=id=>photographers.has(id)?riderKey:painters.has(id)?sketchKey:null;
+  let work=null,pending=null,cover=null,negative=null;
   const lens=new PerspectiveCamera(45,16/11,.065,7200);
   const saved=(id,rider=false)=>{
-    if(!(rider?photographers:known).has(id))return;
-    const ref=(rider?riderKey:key)+id;
+    const prefix=rider?reverseKey(id):key;
+    if(!prefix||!known.has(id))return;
+    const ref=prefix+id;
     if(memory.has(ref))return memory.get(ref);
     try{
       const jpg=storage?.getItem(ref);
@@ -102,6 +107,12 @@ export function portraits(entries,storage,show){
     }catch{/* Storage may not be available in an embedded tab. */}
   };
   for(const e of entries)if(saved(e.id))taken.add(e.id);
+  function latest(id){
+    if(photographers.has(id)&&taken.has(id))negative=saved(id,true)||null;
+  }
+  try{latest(storage?.getItem(lastKey));}catch{/* Storage blocked. */}
+  // Albums made before the painter arrived have no last-ride pointer.
+  for(const id of photographers)if(!negative)latest(id);
   function store(ref,data){
     if(storage)try{storage.setItem(ref,data);memory.delete(ref);return true;}catch{/* Session only. */}
     memory.set(ref,data);
@@ -110,14 +121,24 @@ export function portraits(entries,storage,show){
   function save(site,data,ride){
     if(!known.has(site.id)||!isImage(data))return;
     let durable=store(key+site.id,data);
-    if(ride)durable=store(riderKey+site.id,ride)&&durable;
+    if(ride){
+      const prefix=reverseKey(site.id);
+      if(prefix&&isImage(ride)){
+        const kept=store(prefix+site.id,ride);
+        durable=kept&&durable;
+        if(prefix===riderKey){
+          negative=ride;
+          if(kept)try{storage.setItem(lastKey,site.id);}catch{/* Still available on the roll. */}
+        }
+      }else ride=undefined;
+    }
     taken.add(site.id);
     cover={site,data};
     show?.(site,data,durable,taken.size,ride);
   }
   function commit(image){
     const {site,reverse}=pending;
-    let ride;
+    let ride=pending.sketch;
     if(reverse){
       try{const print=reverse.print(syncImage);if(isImage(print))ride=print;}catch{/* One-way exposure. */}
     }
@@ -171,6 +192,10 @@ export function portraits(entries,storage,show){
       }
       if(t<1.12)return;
     }
+    if(s.kind==='wash'){
+      if(pose?.sketch)pending.sketch=pose.sketch;
+      else if(pose?.preparing&&t>=.61&&t<1.28)return;
+    }
     if(t<pending.next)return;
     pending.next=t+.104;
     if(!work){
@@ -217,5 +242,5 @@ export function portraits(entries,storage,show){
       pending.best=score;
     }
   }
-  return {taken,saved,record,frame,finish,get cover(){return cover;},get active(){return !!pending;}};
+  return {taken,saved,record,frame,finish,get negative(){return negative;},get cover(){return cover;},get active(){return !!pending;}};
 }

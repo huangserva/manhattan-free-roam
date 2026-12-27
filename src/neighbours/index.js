@@ -66,7 +66,7 @@ export function posture(site){
   }
   return {angle,bounds};
 }
-function build(ctx,site){
+function build(ctx,site,album){
   const {player,people,scene}=ctx;
   const {bounds,angle}=posture(site);
   const w=player.colliders,field=w.contacts;
@@ -82,7 +82,7 @@ function build(ctx,site){
   const visible={...site,x:site.tx,z:site.tz,poseHeight:site.kind==='bunch'?3.18:site.kind==='foam'?2.56:2.04};
   // Picking, eye-line checks and the crop need the actor, not the bicycle
   // waypoint; the latter always stays on the routable side of the kerb.
-  const play=action(props,site,actor),visitor=new Vector3();
+  const play=action(props,site,actor,album),visitor=new Vector3();
   const owner={visible:true};
   const contacts=bounds.map(([x,z,r,h],i)=>field.post(i?'street equipment':'street performer',x,0,z,r,h,owner));
   const poses={x:site.tx,y:0,z:site.tz,h:-angle,scale:1};
@@ -136,7 +136,7 @@ export function neighbourhood(ctx,storage,show){
     if(!high)for(const site of list){
       const d=(site.tx-x)**2+(site.tz-z)**2;
       if(d>53**2||d<1.4**2||live.has(site))continue;
-      const a=build(ctx,site);
+      const a=build(ctx,site,album);
       if(a){live.set(site,a);changed=true;}
     }
     if(changed){

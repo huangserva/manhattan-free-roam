@@ -6,7 +6,7 @@ const activities={
   court:['看篮球从地面弹起来，停在指尖上。','Watch the dribble turn into a finger spin.'],
   lens:['骑到相机前，摄影师也会给你拍一张。','Ride in front of the camera for your own print.'],
   foam:['试着骑过前面这串肥皂泡。','Try riding through the trail of bubbles.'],
-  wash:['留意画布上新添的颜色。','Look for the new brushstrokes on the canvas.'],
+  wash:['先找摄影师拍一张骑行照，再来请画家画你。','Visit a photographer first. The painter will turn your ride into a print.'],
   sweep:['看看扫帚边的叶子会飘到哪里。','Follow the leaves at the tip of the broom.'],
   bunch:['抬头看看手里那束气球。','Look up at the balloons tugging on their strings.'],
   toss:['看看三个橘子是怎么换手的。','Watch the three tangerines change hands.'],
@@ -60,19 +60,23 @@ export function openPrint(host,list,album,site,reverse=false,hang,leave){
     save.textContent=photo;
     i=(i+shift+pages.length)%pages.length;
     const page=pages[i];
-    const ride=page.kind==='lens'&&album.saved(page.id,true);
+    const art=page.kind==='wash';
+    const ride=(art||page.kind==='lens')&&album.saved(page.id,true);
     flip.hidden=!ride;
     riding=!!(ride&&back);
-    flip.textContent=riding?L('看摄影师','Photographer'):L('看骑行照','My ride');
+    flip.textContent=art?(riding?L('看画家','Painter'):L('看画作','My print')):
+      riding?L('看摄影师','Photographer'):L('看骑行照','My ride');
     image.src=riding?ride:album.saved(page.id);
     index.textContent=`${pad(i+1)} / ${pad(pages.length)}`;
-    caption.textContent=image.alt=riding?L('摄影师镜头里的你','You on the ride'):title(page);
+    caption.textContent=image.alt=riding?
+      art?L('街头画家笔下的你','The painter’s print'):L('摄影师镜头里的你','You on the ride'):title(page);
+    if(riding&&art)save.textContent=L('保存画作','Save artwork');
     street.textContent=page.street+' · '+title(page.district);
     current=edition(page,album);
     book.hidden=!current;
     if(riding&&hang){
       book.disabled=false;
-      book.textContent=book.title=L('展出骑行照','Exhibit my ride');
+      book.textContent=book.title=art?L('展出画作','Exhibit print'):L('展出骑行照','Exhibit my ride');
     }else if(current){
       book.disabled=!current.complete;
       book.textContent=current.complete?L('查看纪念卡','View print'):L('纪念卡 ','Print ')+current.count+'/5';
@@ -85,7 +89,7 @@ export function openPrint(host,list,album,site,reverse=false,hang,leave){
   }
   const flip=action('',()=>display(0,!riding),'mh-flip');
   const save=action(photo,()=>{
-    const id=riding?{index:pages[i].index,key:pages[i].key+'-ride'}:pages[i];
+    const id=riding?{index:pages[i].index,key:pages[i].key+(pages[i].kind==='wash'?'-linocut':'-ride')}:pages[i];
     download(card?{index:Number(current.no)-1,key:'neighbours'}:id,image.src);
   },'mh-save');
   book.onclick=async()=>{

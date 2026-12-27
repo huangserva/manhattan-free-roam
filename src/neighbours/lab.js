@@ -3,13 +3,14 @@ import {edition} from './editions.js';
 
 // One sheet shared by all the loaded photo labs. A change of the featured
 // portrait stores only its identifier. Image pixels stay in the local album.
+const hasBack=s=>s?.kind==='lens'||s?.kind==='wash';
 const key='manhattan/darkroom/v1';
 export function hangingOrder(site,album,riding=false){
   const run=edition(site,album);
   if(!run||!album.taken.has(site.id))return [];
   return [site.key,...run.keys.filter(k=>k!==site.key)].map(k=>{
     const id='local-'+k;
-    const other=riding&&site.kind==='lens'&&k===site.key&&album.saved(id,true);
+    const other=riding&&hasBack(site)&&k===site.key&&album.saved(id,true);
     return {id,no:run.keys.indexOf(k)+1,photo:other||album.saved(id)};
   });
 }
@@ -91,7 +92,7 @@ export function streetLab({list,album},storage){
   const owns=s=>s&&album.taken.has(s.id);
   const featured=chosen?.startsWith('ride:')?chosen.slice(5):chosen;
   let lead=list.find(s=>s.id===featured&&owns(s))||list.find(owns);
-  const available=s=>s?.kind==='lens'&&!!album.saved(s.id,true);
+  const available=s=>hasBack(s)&&!!album.saved(s.id,true);
   let riding=!!(lead&&chosen==='ride:'+lead.id&&available(lead));
   let texture=null,generation=0,clients=0;
   function paint(){

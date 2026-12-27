@@ -52,15 +52,22 @@ export function streetPanel(ctx,book,stories,journal,locals){
   }
   function portrait(site,data,durable,total,ride){
     instant.hidden=!ride;
-    if(ride)instant.src=ride;
+    const painting=site.kind==='wash';
+    if(ride){
+      instant.src=ride;
+      instant.alt=painting?L('画家送你的骑行版画','A print of your ride'):L('街头摄影师拍下的骑行照','Your ride, seen from the street');
+    }
     b.hidden=!!ride;badgeInk.hidden=true;
     put(b,'◇ '+pad(total)+' / '+locals.list.length);
-    put(work,voice(site));
+    put(work,ride&&painting?L('画好了，这张送给你。','Here. This print is yours.'):voice(site));
     const location=(useTouch?'':'I  ')+L('街坊相册 → 去照相馆看展','Street album → Show in photo lab');
     const run=edition(site,locals.album);
     const reward=run.complete?title(run)+L('纪念卡已收齐',' print ready'):
       title(run)+L('纪念卡 ',' print ')+run.count+'/5';
-    const note=ride?(useTouch?'':'I  ')+L('街坊相册 · 看骑行照','Street album · My ride'):reward+'  ·  '+location;
+    const next=site.key==='perry-snap'&&Math.sin(player.yaw-0.19)>.45;
+    const albumHint=(useTouch?'':'I  ')+(painting?L('街坊相册 · 看画作','Street album · My print'):
+      L('街坊相册 · 看骑行照','Street album · My ride'));
+    const note=ride?(next?L('前方约 70 米，向画家响铃','Ring by the easel in about 70 m'):albumHint):reward+'  ·  '+location;
     put(story,durable?note:L('这张照片仅保留到关闭页面。','Photo available during this visit.'));
     until=4.28;
     passing.classList.remove('ink');

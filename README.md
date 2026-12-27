@@ -8,6 +8,7 @@
 
 - **集齐五张照片**　左上角出现街坊的名字时按 `L`，手机点车铃。按 `I` 打开「街坊相册」，选择「我的相册」，打开照片即可查看和保存纪念卡。[怎么玩](ISLAND.md#街坊相册)
 - **让摄影师给你拍张照**　骑到[佩里街摄影师面前](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-snap&lang=zh)按 `L`，等她举起相机。在「我的相册」选她的照片，点「看骑行照」，再点「展出骑行照」就能在橱窗里看到骑车的自己。
+- **让画家画下你**　拍完照沿佩里街往前骑约 70 米，到[画架](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-ink&lang=zh)旁再按一次 `L`。画家会把刚拍的骑行照画成版画。在「我的相册」选画家，点「看画作」就能保存或展出。
 - **把照片挂进橱窗**　在「我的相册」里选一张照片，点「去照相馆看展」。走进店里，柜台后面的晾晒线上也有你的作品。照片保存在当前浏览器里。
 - **约人骑一段**　进[中央公园](https://huangserva.github.io/manhattan-free-roam/?start=park&lang=zh)先响铃，等骑友回应后一起骑 200 米。
 
