@@ -59,6 +59,49 @@ export function fan(g,x,y,w,paint,trim,seed){
   g.box(x,y+.015,.206,w+.15,.082,.116,paint);
   g.face(x,y+.165,.149,.309,.156,((18+seed%79)<<16),13);
 }
+// A shallow elliptical transom, fitted above an existing rectangular
+// sash. Light comes through fan-shaped pieces of amber and smoky glass.
+// The stone blocks return into the wall and project over the glazing.
+// Do not extend the painted glass down over the moving scene in the sash.
+export function sunburst(B,x,y,w,trim,sash,seed,upper){
+  const g=B.g;
+  const a=.5*w+.033,b=Math.min(.286,a*.354);
+  const glass=upper?.032:.081,bead=upper?.071:.121;
+  const face=upper?.158:.234,depth=face-(upper?.006:.041);
+  const frame=muted(sash,.71),sand=muted(trim,.864);
+  const count=9,delta=Math.PI/count;
+  const warm=(seed&3)!==0;
+  for(let j=0;j<count;j++){
+    const t=delta*j,l=t+delta;
+    const X=a*Math.cos(t),Y=b*Math.sin(t);
+    const dark=j%3===1;
+    const panel=warm?(dark?0x644838:0x8c704b):(dark?0x313b43:0x455258);
+    g.quad(x,y,glass,X,Y,0,a*Math.cos(l),b*Math.sin(l),0,panel,2);
+    const k=(g.count-2)*3;
+    g.p.copyWithin(k,k+3,k+6);
+    wedge(g,x,y,bead,0,a-.039,b-.038,.04,t,l,frame);
+    if(j===2||j===4||j===5||j===7){
+      const scale=.009/Math.hypot(X,Y);
+      g.quad(x+Y*scale,y-X*scale,bead-.008,X,Y,0,-2*Y*scale,2*X*scale,0,frame);
+    }
+    const key=j===4,extra=key?.047:0,th=.132+extra;
+    wedge(g,x,y,face+extra,depth+extra,a,b,th,t+.006,l-.006,
+      j%2?sand:trim,true);
+    if(key)for(const dir of [-1,1]){
+      // Real cheeks on the projecting central keystone.
+      const r=dir>0?t+.006:l-.006,dx=Math.cos(r),dy=Math.sin(r);
+      g.quad(x+a*dx,y+b*dy,dir>0?face+extra:face-depth,0,0,-dir*(depth+extra),dx*th,dy*th,0,sand,15);
+    }
+  }
+  g.box(x,y+.006,bead+.016,w+.124,.069,bead,frame);
+  g.box(x,y+.026,bead+.022,.093,.089,.045,0xa9804e,1);
+  for(const dir of [-1,1]){
+    g.box(x+dir*(a+.063),y+.002,face+.009,.186,.092,depth+.008,trim,15);
+  }
+  const id=upper?'archedSashes':'archedParlours';
+  B.stats[id]=(B.stats[id]||0)+1;
+}
+
 export function muted(col,t=.82){
   return (Math.round((col>>16)*t)<<16)|(Math.round(((col>>8)&255)*t)<<8)|Math.round((col&255)*t);
 }

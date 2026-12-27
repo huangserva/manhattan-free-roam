@@ -1,6 +1,6 @@
 // A reversible layer over the OSM shells. Use the same BlockBatch, shadow
 // model, material and collision owner as the other street frontages.
-import {mixSeed as hash,houseKey,housePaint,fan,muted,cornice,downpipe,climber} from './stonework.js';
+import {mixSeed as hash,houseKey,housePaint,fan,sunburst,muted,cornice,downpipe,climber} from './stonework.js';
 import {entranceRoof,hallLight,grille,doorFurniture} from './entrances.js';
 import {buildGardenRoom,gardenPlan} from './garden-room.js';
 import {parlour,bayDepth,frontGarden} from './parlour.js';
@@ -217,7 +217,7 @@ function boxOfFlowers(B,x,y,w,s,iron){
   B.solid('flower box',x,y-.283,.255,w+.04,.52,.39);
   B.stats.planters++;
 }
-function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style,bottom){
+function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style,bottom,arched=false){
   const {g}=B;
   const y=base+1.027;
   const high=y+1.027;
@@ -241,9 +241,10 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style,bottom){
   if(panes>0)for(let i=1;i<=panes;i++)g.face(x+((i/(panes+1))-.5)*w,y,.11,.023,2.042,sash);
   if(style===0 || style===3)for(const side of dirs)g.face(x,y+side*.485,.109,w,.022,sash);
   const head=simple?w+.294:w+.452;
-  g.box(x,high+.053,.185,head,.157,.17,trim,15);
+  if(arched)sunburst(B,x,high+.036,w,trim,sash,s,false);
+  else g.box(x,high+.053,.185,head,.157,.17,trim,15);
   if(!simple)g.box(x,high+.151,.242,w+.55,.065,.235,trim,15);
-  if(style===2||style===3)g.box(x,high+.079,.207,.145,.221,.152,trim,15);
+  if(!arched&&(style===2||style===3))g.box(x,high+.079,.207,.145,.221,.152,trim,15);
   g.box(x,base-.068,.247,head+.03,.138,.213,trim,15);
   g.face(x,base-.17,.06,head-.061,.065,muted(trim,.42),15);
   if(!simple){
@@ -254,7 +255,7 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style,bottom){
       g.box(col,high-.036,.208,.126,.184,.085,trim,15);
       g.box(col,high+.022,.235,.153,.046,.09,trim,15);
     }
-  }else if(style===2){
+  }else if(style===2&&!arched){
     const groove=muted(trim,.44);
     for(const side of dirs)for(const ratio of [.21,.364]){
       g.quad(x+side*head*ratio-.007,high-.023,.188,.014,0,0,side*.045,.153,0,groove);
@@ -410,7 +411,8 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
     }
     const flower=((s>>>6)%3===0||v%6===2)&&space(B,city,x,Math.min(bay-.468,1.716),.457,1.78);
     windowBay(B,x,Math.max(.88,Math.min(1.576,rise+.6)),Math.min(1.525,bay-.691),
-      v,trim,sash,iron,flower,style,band);
+      v,trim,sash,iron,flower,style,band,
+      style===2&&bay>1.718&&gf>=4.27&&((look>>>12)%10)!==4);
   }
   for(const j of dirs){
     const edge=door+j*(stairW/2+.144);

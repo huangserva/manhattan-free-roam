@@ -1,7 +1,7 @@
 // Terra-cotta console, dark green shutters, projecting stone, ironwork,
 // screens and air conditioners. Placement is tied to the actual window
 // grid. Upper-floor decorations are omitted on the fire stair flight.
-import {muted,mixSeed,houseKey,housePaint} from './stonework.js';
+import {muted,mixSeed,houseKey,housePaint,sunburst} from './stonework.js';
 
 const dark=0x292b28,ash=0x484c46;
 const pair=[-1,1];
@@ -66,9 +66,13 @@ export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight){
   const g=B.g,code=houseKey(b),key=mixSeed(code^Math.imul(i+1,2311)^Math.imul(k+1,8941)^idx);
   const [,trim,,,sash,iron]=housePaint(b);
   const edge=bay-w;
+  let arched=false;
   if(residential&&hi+.493<top-.63){
     const family=(code>>>12)%10;
-    if(family===2||family===6){
+    if(!flight&&edge>.59&&((family===3&&k<2)||(family===9&&k===0))){
+      sunburst(B,x,hi+.023,w,trim,sash,key,true);
+      arched=true;
+    }else if(family===2||family===6){
       const W=Math.min(.559,edge/2-.156);
       if(W>.311&&!flight&&k<4){
         const tone=[0x2b4840,0x353736,0x3a4848,0x333d36][(code>>>5)&3];
@@ -90,6 +94,7 @@ export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight){
     condenser(g,x,lo,w,key);
     B.stats.units++;
   }
+  return arched;
 }
 
 // A cloth canopy has a sloping upper surface, a shaded underside,

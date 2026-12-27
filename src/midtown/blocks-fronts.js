@@ -69,10 +69,10 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
       if(k===0&&i===deck&&balcony(B,x,gf+.148,bay,seed,b,w,hi-(gf+.148)))continue;
       g.box(x,lo-.043,.096,w+.14,.115,.096,trim);
       if(glass)continue;
-      dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight&&Math.abs(x)<2.17+w*.5);
+      const arched=dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight&&Math.abs(x)<2.17+w*.5);
       if(residential){
         const sash=housePaint(b)[4],edge=federal?.036:.06;
-        g.box(x,hi+.073,.119,w+.22,.155,.118,trim,15);
+        if(!arched)g.box(x,hi+.073,.119,w+.22,.155,.118,trim,15);
         g.face(x,lo-.125,.018,w+.126,.077,muted(trim,.38));
         for(const s of [-1,1]){
           g.box(x+s*(w*.5+.024),(hi+lo)/2,.083,edge,hi-lo,.082,sash);
