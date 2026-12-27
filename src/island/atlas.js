@@ -214,7 +214,8 @@ export function createAtlas(ctx,api){
       if(!keep)map.focus(o,.39);
     }else if(type==='shops'){
       point=o.spawn;title=o.name;subtitle=name(o.district)+' / '+label(o);
-      line=(o.mission?L('雪夜明信片任务','Postcard quest'):L('走进店里，在柜台按 Q','Walk to the counter and press Q'))+
+      line=(o.mission?L('雪夜明信片任务','Postcard quest'):
+        ctx.useTouch?L('走到柜台，点按「挑战」','Walk to the counter and tap Play'):L('走进店里，在柜台按 Q','Walk to the counter and press Q'))+
         '  ·  '+o.street;
       act(L('前往门口','Go to door'),()=>api.visit(o),true);
       guideTo(o);
@@ -257,7 +258,9 @@ export function createAtlas(ctx,api){
       if(!keep)map.focus(o,.74);
     }else if(type==='events'){
       point=o;subtitle=name(nearest(type,o))+'  /  '+L('街头装置','Kinetic art');
-      line=won(type,o)?L(o.detail,o.description):L('骑近装置，观察它的变化。按 L 响铃。','Approach by bike. Ring the bell with L.');
+      line=won(type,o)?L(o.detail,o.description):ctx.useTouch?
+        L('骑近装置，点按「响铃」，看看会发生什么。','Ride up and tap Bell to see what happens.'):
+        L('骑近装置，观察它的变化。按 L 响铃。','Approach by bike. Ring the bell with L.');
       act(L('骑去看看','Ride to it'),()=>api.approach(o),true);
       guideTo(o);
       if(!keep)map.focus(o,.64);

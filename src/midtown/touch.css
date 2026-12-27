@@ -152,6 +152,9 @@
   white-space: normal;
   line-height: 1.3;
 }
+/* The island trial already gives directions at the top of the screen.
+   Keep the centre slot clear for its timer, including in landscape. */
+.touch.riding #hud:has(.mh-race:not([hidden])) #status,
 .touch:has(#winter-action:not([hidden]),.finds-open,#pad-menu:not([hidden])) #hud #status { visibility: hidden; }
 @media (max-width: 680px), (orientation: portrait) {
   .touch.show-map #hud #status:has(#row-dest:not([hidden])) {

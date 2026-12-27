@@ -37,6 +37,12 @@ export const env = {
   uNight: { value: 0 },
   uTime: { value: 0 },
   uShadowMap: { value: null },
+  uRiderMap: { value: null },
+  uRiderMatrix: { value: new THREE.Matrix4() },
+  uRiderInfo: { value: new THREE.Vector4(0,0,0,0) },
+  uLeafMap: { value: null },
+  uLeafSlope: { value: new THREE.Vector2() },
+  uLeafInfo: { value: new THREE.Vector4() },
   uShadowMatrix: { value: new THREE.Matrix4() },
   uShadowInfo: { value: new THREE.Vector4(0, 0, 700, 0) },
   // light-show shock waves: x, z of the impact and the time it happened (see lightshow.js)
@@ -50,7 +56,8 @@ export const env = {
   uDistrict: { value: 0 },
   uPaving: { value: null }, uPavingOn: { value: 0 },
 };
-export const SUN_DIR = DAY.sunDir; // where the daytime sun is, for the shadow pass
+export const SUN_DIR = DAY.sunDir;
+export const AUTUMN_SUN = V(-.615,.65,.365).normalize();
 
 // The cloud layer is slow to work out and the same wherever it is seen (the sky dome, every pane of glass
 // that mirrors it), so it is drawn once into a texture that repeats: red = how much cloud there is, before
@@ -116,7 +123,7 @@ export function bakeClouds(renderer) {
 
 export function setNight(t) {
   env.uNight.value = t;
-  env.uSunDir.value.lerpVectors(DAY.sunDir, NIGHT.sunDir, t).normalize();
+  env.uSunDir.value.lerpVectors(env.uAutumn.value ? AUTUMN_SUN : DAY.sunDir, NIGHT.sunDir, t).normalize();
   env.uSunCol.value.lerpVectors(DAY.sun, NIGHT.sun, t);
   env.uSkyCol.value.lerpVectors(DAY.sky, NIGHT.sky, t);
   env.uGndCol.value.lerpVectors(DAY.gnd, NIGHT.gnd, t);
@@ -128,6 +135,12 @@ export const COMMON = /* glsl */ `
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol;
 uniform float uFogDensity, uNight, uTime;
 uniform highp sampler2DShadow uShadowMap; // compared and filtered by the GPU
+uniform highp sampler2DShadow uRiderMap;
+uniform mat4 uRiderMatrix;
+uniform vec4 uRiderInfo;
+uniform highp sampler2DShadow uLeafMap;
+uniform vec4 uLeafInfo;
+uniform vec2 uLeafSlope;
 uniform mat4 uShadowMatrix;
 uniform vec4 uShadowInfo; // centre x, centre z, radius covered (m), strength 0..1
 uniform vec4 uWaves[4];
@@ -164,6 +177,31 @@ float sunShadow(vec3 wp, vec3 n) {
       lit += texture(uShadowMap, vec3(sc.xy + vec2(float(i), float(j)) * (1.0 / 4096.0), depth));
   lit /= 9.0;
   float edge = smoothstep(0.8, 1.0, distance(wp.xz, uShadowInfo.xy) / r);
+  if (uLeafInfo.w > 0. && wp.y < 35. && lit > .0) {
+    vec2 offset = wp.xz - cameraPosition.xz;
+    float d2 = dot(offset,offset);
+    if (d2 < 2500.) {
+      vec2 leafUv = (wp.xz - uLeafInfo.xy - wp.y * uLeafSlope) * uLeafInfo.z + .5;
+      float leaf = texture(uLeafMap,vec3(leafUv,1. - (wp.y + .24) / 64.));
+      vec2 border = abs(leafUv-.5);
+      float falloff = (1.-smoothstep(820.,2500.,d2)) * (1.-smoothstep(.46,.5,max(border.x,border.y)));
+      lit *= 1. - .86 * (1. - leaf) * falloff;
+    }
+  }
+  if (uRiderInfo.w > .5 && lit > .0) {
+    vec3 relative = wp - uRiderInfo.xyz;
+    if (dot(relative,relative) < 14.) {
+      vec3 uvz = (uRiderMatrix * vec4(wp+n*.012,1.)).xyz;
+      if (all(greaterThan(uvz.xy,vec2(0.))) && all(lessThan(uvz.xy,vec2(1.)))) {
+        // Four rotated taps soften the spoke and helmet edges.
+        vec2 d=vec2(.0024,.00085);
+        vec3 test=uvz-vec3(.0,.0,.0014);
+        float bike=.25*(texture(uRiderMap,test+vec3(d,.0))+texture(uRiderMap,test-vec3(d,.0))+
+          texture(uRiderMap,test+vec3(-d.y,d.x,.0))+texture(uRiderMap,test-vec3(-d.y,d.x,.0)));
+        lit *= .1+.9*bike;
+      }
+    }
+  }
   return mix(1.0, mix(lit, 1.0, edge), uShadowInfo.w);
 }
 // Light show: x = how strongly a shock front is passing this spot, y = how switched-on the spot is behind it.

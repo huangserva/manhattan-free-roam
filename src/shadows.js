@@ -1,16 +1,20 @@
-// Sun shadows: one depth map of the buildings and trees around the player, seen from the sun.
+// Sun shadows: a city depth map, plus a local autumn foliage pass.
 //
-// Everything that casts is static, so the map is only redrawn when the player has moved far enough
-// that its square of coverage needs re-centring (or when they climb and need a wider area).
-// Objects on layer 1 cast; every material reads the map through sunShadow() in shaders.js.
+// The city and canopy are redrawn when the rider leaves their patches.
+// Only the small rider pass needs to follow every frame of animation.
+// Layer 1 casts permanent structures, layer 11 the simplified tree crowns.
 
 import * as THREE from 'three';
-import { env, SUN_DIR } from './shaders.js';
+import { env, SUN_DIR, AUTUMN_SUN, setNight } from './shaders.js';
+import { Canopy } from './canopy.js';
+import { RiderShadow } from './cycle/sun.js';
 
 const SIZE = 4096; // must match the texel size used in sunShadow()
 
 export class SunShadow {
-  constructor(renderer, scene) {
+  constructor(renderer, scene, trees) {
+    this.trees = trees;
+    this.canopy = null;
     this.renderer = renderer;
     this.scene = scene;
     const depth = new THREE.DepthTexture(SIZE, SIZE);
@@ -25,11 +29,37 @@ export class SunShadow {
     this.radius = 0;
     this.toUv = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     env.uShadowMap.value = depth;
+    env.uLeafMap.value = env.uRiderMap.value = depth;
+    env.uRiderInfo.value.w = 0;
+    env.uLeafInfo.value.set(0,0,0,0);
   }
 
   // focus: the point to keep covered. altitude: how high the viewer is. night: 0 day .. 1 night.
-  update(focus, altitude, night) {
+  update(focus, altitude, night, rig) {
     env.uShadowInfo.value.w = 0.92 * (1 - night);
+    const autumn = !!env.uAutumn.value;
+    const detail = autumn && !!this.trees?.local && altitude < 46;
+    if(detail) {
+      this.canopy ??= new Canopy(this.renderer, this.trees, env, AUTUMN_SUN);
+      this.canopy.update(focus);
+    }
+    env.uLeafInfo.value.w = detail ? 1 : 0;
+    if (this.autumn !== autumn || this.detail !== detail) {
+      this.radius = 0;
+      setNight(night);
+      this.autumn = autumn;
+      this.detail = detail;
+      if(detail)this.camera.layers.disable(11);
+      else this.camera.layers.enable(11);
+    }
+    env.uRiderInfo.value.w = 0;
+    if(rig?.root?.visible && night < .98) {
+      if (this.rider?.source !== rig.root) {
+        this.rider?.dispose();
+        this.rider = new RiderShadow(rig, env);
+      }
+      this.rider.draw(this.renderer,autumn ? AUTUMN_SUN : SUN_DIR);
+    }
     const radius = altitude < 160 ? 700 : altitude < 520 ? 1300 : 2400;
     const drift = Math.max(Math.abs(focus.x - this.centre.x), Math.abs(focus.z - this.centre.z));
     if (radius === this.radius && drift < radius * 0.2) return;
@@ -42,7 +72,7 @@ export class SunShadow {
     // near and far just bracket the city inside the square (towers up to ~500 m), to keep depth precise
     cam.near = radius * 0.5 + 100;
     cam.far = radius * 2.5 + 550;
-    cam.position.copy(this.centre).addScaledVector(SUN_DIR, back);
+    cam.position.copy(this.centre).addScaledVector(autumn ? AUTUMN_SUN : SUN_DIR, back);
     cam.lookAt(this.centre);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -50,11 +80,15 @@ export class SunShadow {
     env.uShadowInfo.value.set(this.centre.x, this.centre.z, radius, env.uShadowInfo.value.w);
 
     const r = this.renderer, before = r.getRenderTarget();
+    const old = this.scene.overrideMaterial;
     this.scene.overrideMaterial = this.material;
     r.setRenderTarget(this.target);
-    r.clear();
-    r.render(this.scene, cam);
-    r.setRenderTarget(before);
-    this.scene.overrideMaterial = null;
+    try {
+      r.clear();
+      r.render(this.scene, cam);
+    } finally {
+      r.setRenderTarget(before);
+      this.scene.overrideMaterial = old;
+    }
   }
 }

@@ -101,6 +101,10 @@ const useTouch = touchMode === '1' || (touchMode !== '0' && matchMedia('(pointer
 const touchModule = useTouch ? import('./midtown/touch.js') : null;
 if (useTouch) {
   document.body.classList.add('touch');
+  if (document.body.dataset.ride === 'park') document.querySelector('.quarter-script').textContent =
+    L('向上推住左侧摇杆，沿着林荫路跟骑。遇到行人请点按刹车让行。','Hold the left stick forward to follow the loop. Tap Brake to let walkers cross.');
+  if (entry === 'winter' && !document.body.dataset.ride) document.querySelector('.quarter-script').textContent =
+    L('在西 50 街寄出雪夜明信片，或从西村出发骑行。点按「全岛」就能查找店铺和委托。','Send a postcard on West 50th or ride from the Village. Tap Guide for shops and errands.');
   if (entry === 'xmas') document.querySelector('.quarter-script').textContent =
     L('穿过天使长廊。从 ••• 乘坐雪橇，向烟囱投递礼物。','Walk the Channel Gardens. Ride the sleigh via ••• to deliver gifts.');
   if (entry === 'fly') document.querySelector('.quarter-script').textContent =
@@ -817,7 +821,7 @@ function tick(dt, pose, fine = false) {
     if (!fine) {
       // The reflection pass samples the same comparison texture as the
       // main camera. Allocate and update that shadow target before either.
-      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value);
+      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value, player.cycling ? player.cycle.rig : null);
       study?.mirror(camera);
     }
     // sound follows what the player is doing
@@ -934,7 +938,7 @@ async function boot() {
   const models = await cars.loadModels();
   cars.buildParked(parkCars(graph, models));
   traffic = new Traffic(graph, models);
-  shadow = new SunShadow(renderer, scene);
+  shadow = new SunShadow(renderer, scene, trees);
   people = new People(scene);
   overlayText.textContent = L('准备行人动作…', 'Preparing the pedestrians…');
   await new Promise((r) => setTimeout(r));

@@ -113,6 +113,10 @@ export function streetPanel(ctx,book,stories,journal){
       if(!site)hint=ride?
         (useTouch?L('下车后步行进店','Dismount to enter'):L('B 下车  ·  步行进店','B Dismount  ·  Walk inside')):
         (useTouch?L('走近玻璃门，自动开门','Step up to the door'):L('沿门口走进去','Walk in through the door'));
+      else if(useTouch&&!s.mission)hint=rooms.desk?
+        (owned(s)?L('点按「挑战」重玩，后退离店','Tap Play to retry or back out to leave'):
+          L('点按「挑战」收集印章','Tap Play for a stamp')):
+          L('走近柜台参加挑战','Walk up to the counter');
       else if(rooms.desk)hint=owned(s)?L('Q 再玩一次  ·  往后走离开','Q Replay  ·  Back out to leave'):
         L('Q 参加挑战，收集印章','Q Play for a stamp');
       else hint=L('走近柜台，按 Q 互动','Walk up to the counter and press Q');

@@ -163,7 +163,11 @@
       }
       const changeLang = document.getElementById('switch-language');
       changeLang.lang = en ? 'zh' : 'en';
-      changeLang.href = '?start=' + (rideEntry?'ride':routeName) + '&lang=' + (en ? 'zh' : 'en');
+      const translated = new URLSearchParams({start:rideEntry ? entry : routeName,lang:en ? 'zh' : 'en'});
+      for (const key of ['island', 'touch']) {
+        if (params.get(key) === '0' || params.get(key) === '1') translated.set(key, params.get(key));
+      }
+      changeLang.href = '?' + translated;
     </script>
     <noscript>请启用 JavaScript 以进入游戏。 Please enable JavaScript to play.</noscript>
 

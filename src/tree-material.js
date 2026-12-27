@@ -14,6 +14,9 @@ const instances = /* glsl */ `
   attribute vec4 aPlace; // x, z, size, yaw (radians)
   attribute vec4 aTone; // brightness, yellow, seed, species
   uniform float uAutumn;
+  uniform highp sampler2DShadow uLeafMap;
+  uniform vec2 uLeafSlope;
+  uniform vec4 uLeafInfo;
   uniform vec3 uPalette[${TREE_SPECIES.length}];
   uniform float uHeight[${TREE_SPECIES.length}];
   vec3 rotateY(vec3 p, vec2 turn) {
@@ -25,8 +28,8 @@ const instances = /* glsl */ `
       // Ginkgos turn yellow, oaks copper and the last planes keep a
       // few green crowns. Both LODs use exactly the same keyed hue.
       float t=aTone.z;
-      vec3 gold=vec3(.868,.618,.146),lemon=vec3(.916,.776,.206);
-      vec3 rust=vec3(.73,.264,.087),ochre=vec3(.765,.407,.151);
+      vec3 gold=vec3(.812,.593,.205),lemon=vec3(.851,.738,.291);
+      vec3 rust=vec3(.674,.288,.131),ochre=vec3(.703,.425,.197);
       vec3 late=kind==3?mix(gold,lemon,t):kind==2?mix(rust,ochre,t):
         kind==4?mix(ochre,gold,t):kind==1?mix(ochre,lemon,t):mix(ink,gold,t);
       ink=mix(ink,late,uAutumn*(kind==3?1.:smoothstep(.07,.39,t+.06*aTone.y)));
@@ -69,6 +72,19 @@ const leafShadow = /* glsl */ `
     if (any(lessThan(sc, vec3(0.0))) || any(greaterThan(sc, vec3(1.0)))) return 1.0;
     float lit = texture(uShadowMap, vec3(sc.xy, sc.z - 0.7 / (2.0 * radius + 450.0)));
     float edge = smoothstep(0.8, 1.0, distance(world.xz, uShadowInfo.xy) / radius);
+    // Keep the real branch occlusion near the camera. Use the anchor
+    // height, not the tip of each leaf, so swaying leaves do not shimmer.
+    if (uLeafInfo.w > .0) {
+      vec2 q=world.xz-cameraPosition.xz;
+      float weight=1.-smoothstep(900.,2400.,dot(q,q));
+      if(weight>.0) {
+        vec2 st=(world.xz-uLeafInfo.xy-world.y*uLeafSlope)*uLeafInfo.z+.5;
+        vec2 border=abs(st-.5);
+        weight*=1.-smoothstep(.46,.5,max(border.x,border.y));
+        float sun=texture(uLeafMap,vec3(st,1.-(world.y+.62)/64.));
+        lit*=1.-.83*weight*(1.-sun);
+      }
+    }
     return 1.0 - (1.0 - lit) * uShadowInfo.w * (1.0 - edge);
   }
 `;

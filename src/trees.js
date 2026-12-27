@@ -181,7 +181,7 @@ export class Trees {
       const caster = new THREE.InstancedMesh(proxy, proxyMaterial, list.length);
       caster.position.set(x, 0, z);
       caster.updateMatrix();caster.matrixAutoUpdate=false;
-      caster.layers.set(far ? 1 : 0);
+      caster.layers.set(far ? 11 : 0);
       if (!far) caster.layers.enable(1);
       caster.name = far ? 'Tree shadows' : 'Tree fallback';
       for (let slot = 0; slot < list.length; slot++) {
@@ -248,6 +248,32 @@ export class Trees {
       };
       this.scene.onBeforeRender = this.beforeRender;
     }
+  }
+
+  // Reuse the existing geometry and placement data. The camera's
+  // frustum would omit the trees that cast into view from behind us.
+  shadowBatches(scene, material) {
+    const groups=this.local.map(({core:{source}})=>{
+      const mesh=new THREE.Mesh(instanced(source,0,true),material);
+      mesh.frustumCulled=false;
+      mesh.visible=false;
+      scene.add(mesh);
+      return {source,mesh,instances:[],capacity:0,list:[]};
+    });
+    return (x,z,r)=>{
+      for(const b of groups)b.list.length=0;
+      for(let u=Math.floor((x-r)/CELL);u<=Math.floor((x+r)/CELL);u++){
+        for(let v=Math.floor((z-r)/CELL);v<=Math.floor((z+r)/CELL);v++){
+          const entries=this.cells.get(cellKey(u,v));
+          if(!entries)continue;
+          for(const i of entries){
+            if(Math.abs(x-this.data[3*i])<=r&&Math.abs(z-this.data[3*i+1])<=r)
+              groups[this.species[i]].list.push(i);
+          }
+        }
+      }
+      for(const b of groups)this._populate(b,b.list);
+    };
   }
 
   _populate(batch, list) {

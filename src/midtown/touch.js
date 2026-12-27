@@ -203,7 +203,7 @@ export function touchInput({player, winter, encounters, canvas, down, up, island
     const riding=player.cycling;
     const shop=!!document.querySelector('.mh-street:not([hidden])')&&!!island?.shops?.length;
     const canEnter = !riding&&(car && player.speed<3 || walk && document.getElementById('prompt').classList.contains('show'));
-    const tag = [player.mode,riding,shop,island?.modal,journal,unpin,select,canEnter,encounters.active,winter?.inShop].join('/');
+    const tag = [player.mode,riding,shop,island?.modal,island?.atTrade,journal,unpin,select,canEnter,encounters.active,winter?.inShop].join('/');
     if (previous === tag) return;
     previous = tag;
     flip.hidden = !journal && !select;
@@ -225,7 +225,7 @@ export function touchInput({player, winter, encounters, canvas, down, up, island
     label(enter,car?L('下车','Exit'):L('上车','Drive'));
     label(sleigh,ride?L('离开雪橇','Leave sleigh'):L('乘坐雪橇','Ride sleigh'));
     label(jump,car||riding?L('刹车','Brake'):walk?L('跳','Jump'):'↑');
-    label(context,riding?L('响铃','Bell'):ride?L('投递','Drop'):walk?'Q':'↓');
+    label(context,riding?L('响铃','Bell'):ride?L('投递','Drop'):island?.atTrade?L('挑战','Play'):walk?'Q':'↓');
     label(find,journal?'K · '+(unpin?L('取消','Unpin'):L('追踪','Pin')):'K');
   }
   return {enabled:true, update, release};
