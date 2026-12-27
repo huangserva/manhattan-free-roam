@@ -63,8 +63,8 @@ function valance(g,x,y,w,trim,arch){
 
 export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight){
   if((b.st||0)>1||w<.85||hi>21)return;
-  const g=B.g,code=houseKey(b),key=mixSeed(code^Math.imul(i+1,2311)^Math.imul(k+1,8941)^idx);
-  const [,trim,,,sash,iron]=housePaint(b);
+  const g=B.g,code=houseKey(b,idx),key=mixSeed(code^Math.imul(i+1,2311)^Math.imul(k+1,8941)^idx);
+  const [,trim,,,sash,iron]=housePaint(b,idx);
   const edge=bay-w;
   let arched=false;
   if(residential&&hi+.493<top-.63){

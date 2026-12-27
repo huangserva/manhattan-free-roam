@@ -7,7 +7,7 @@
 import { roadEdge, lampsAlong, lampSites } from './island/kerbs.js';
 import { callSheet } from './neighbours/places.js';
 import { isRowHome } from './island/porches.js';
-import { housePaint } from './island/stonework.js';
+import { housePaint, frontsOn, firstBay } from './island/stonework.js';
 import { address } from './midtown/sites.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
@@ -50,7 +50,8 @@ function addBuilding(b, o) {
   const top = b.h - pyramid;
   const seed = Math.round((b.s / 1000) * 255);
   const glass = b.g ? 255 : 0;
-  const exterior = isRowHome(b) ? housePaint(b)[0] : b.c;
+  const row = isRowHome(b);
+  const exterior = row ? housePaint(b)[0] : b.c;
   const cr = (exterior >> 16) & 255, cg = (exterior >> 8) & 255, cb = exterior & 255;
   const rc = b.rc != null ? b.rc : null;
   const rr = rc != null ? (rc >> 16) & 255 : Math.round(cr * 0.35 + 78);
@@ -84,14 +85,15 @@ function addBuilding(b, o) {
       }
       // All four pieces use the uninterrupted facade UVs. While the room is
       // resident only the *six* indices sealing its mouth are withdrawn.
-      function quad(t0,t1,lo,hi){
+      function quad(t0,t1,lo,hi,unit=0){
         const id=o.pos.length/3;
+        const tint=unit?housePaint(b,unit)[0]:exterior;
         const X=x0+t0*dx,Z=z0+t0*dz,U=x0+t1*dx,V=z0+t1*dz;
         o.pos.push(X,lo,Z,U,lo,V,U,hi,V,X,hi,Z);
         o.uv.push(t0*bays,lo,base,top,t1*bays,lo,base,top,t1*bays,hi,base,top,t0*bays,hi,base,top);
         for(let k=0;k<4;k++){
           o.nor.push(nx,0,nz);
-          o.col.push(cr,cg,cb);
+          o.col.push(tint>>16,(tint>>8)&255,tint&255);
           o.info.push(seed,0,glass,code);
           o.b.push(crownTop,bays?len/bays:len);
         }
@@ -102,6 +104,15 @@ function addBuilding(b, o) {
         quad(0,a,base,top);quad(bound,1,base,top);quad(a,bound,4.16,top);
         o.bays.push({venue:b.gameShop,start:o.idx.length,vertex:o.pos.length/3});
         quad(a,bound,base,4.16);
+      }else if(row&&ring===outer&&frontsOn(len)>1){
+        // Our outer ring faces the street in the reverse direction from
+        // the trim batch. Keep the original continuous UV and split only
+        // on complete bays, including the odd middle bay on short lots.
+        const count=frontsOn(len);
+        for(let k=count-1;k>=0;k--){
+          const left=firstBay(k,count,bays),right=firstBay(k+1,count,bays);
+          quad((bays-right)/bays,(bays-left)/bays,base,top,k);
+        }
       }else quad(0,1,base,top);
     }
   };

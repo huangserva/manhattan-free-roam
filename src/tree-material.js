@@ -29,11 +29,13 @@ const instances = /* glsl */ `
       // Ginkgos turn yellow, oaks copper and the last planes keep a
       // few green crowns. Both LODs use exactly the same keyed hue.
       float t=aTone.z;
-      vec3 gold=vec3(.709,.489,.204),lemon=vec3(.728,.577,.293);
-      vec3 rust=vec3(.55,.278,.164),ochre=vec3(.62,.381,.203);
-      vec3 late=kind==3?mix(gold,lemon,t):kind==2?mix(rust,ochre,t):
-        kind==4?mix(ochre,gold,t):kind==1?mix(ochre,lemon,t):mix(ink,gold,t);
-      ink=mix(ink,late,uAutumn*(kind==3?1.:smoothstep(.07,.39,t+.06*aTone.y)));
+      vec3 gold=vec3(.662,.484,.268),lemon=vec3(.674,.567,.317);
+      vec3 rust=vec3(.475,.227,.165),ochre=vec3(.539,.351,.234);
+      vec3 olive=vec3(.387,.402,.216),copper=mix(ochre,rust,t);
+      vec3 plane=mix(mix(olive,gold,smoothstep(.16,.57,t)),copper,smoothstep(.57,.97,t));
+      vec3 late=kind==3?mix(gold,lemon,t):kind==2?copper:
+        kind==4?mix(ochre,gold,t):kind==1?mix(olive,lemon,t):plane;
+      ink=mix(ink,late,uAutumn*(kind==3?1.:smoothstep(.06,.32,t+.05*aTone.y)));
     }
     return ink * aTone.x * vec3(1.0 + aTone.y * 0.20, 1.0 + aTone.y * 0.05, 1.0 - aTone.y * 0.32);
   }
@@ -269,7 +271,16 @@ export function treeMaterial(tier, map) {
         p = mix(root, p, mix(scale, 1., handoff));
         float top = smoothstep(.29, .92, aAnchor.y / uHeight[kind]);
         vec3 variation = mix(vec3(.79, .67, .67),vec3(1.06, 1.13, 1.04),age);
+        // The outer, bright tips turn before the shaded interior. Use
+        // the fixed bud centre, not world position after wind displacement.
+        float edge = smoothstep(.6,3.1,length(aAnchor.xz));
+        float change = dot(aAnchor.xz,vec2(.73,-.57)) + top*1.63;
+        float shade = 1. - smoothstep(.07,1.93,change + age - .60*edge);
+        float gold = smoothstep(.25,.89,aTone.z) + (kind==3?.83:0.);
+        float olive = uAutumn * (1.-handoff) * shade * (1.-.87*min(gold,1.));
+        vTint = mix(vTint,vec3(.319,.369,.19)*aTone.x,olive*.71);
         variation *= .82 + .19 * top;
+        variation *= mix(vec3(1.),mix(vec3(.89,.97,.99),vec3(1.05,1.01,.9),edge),uAutumn);
         vTint *= mix(vec3(1.), variation, (1.-handoff)*(.53+.47*uAutumn));
       } else if (aSurface.x < -1.5) {
         vec3 eye = cameraPosition - origin - root;

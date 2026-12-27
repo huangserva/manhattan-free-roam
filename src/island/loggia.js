@@ -64,7 +64,7 @@ export function gardenDoor(g,x,y,width,rise,trim,sash,seed){
   g.box(latch+side*(double ? .047 : -.047),y+1.04,.189,.124,.026,.022,0xd5a666,1);
 }
 
-export function balcony(B,x,y,bay,seed,b,width=bay*(b.st ? .4 : .46),rise=b.st?2.192:2.492){
+export function balcony(B,x,y,bay,seed,b,width=bay*(b.st ? .4 : .46),rise=b.st?2.192:2.492,unit=0){
   const g=B.g,w=Math.min(2.254,bay-.436);
   if(w<1.73||width<.847||width+.214>=w||rise<2.04)return false;
   // Require space all the way from both brackets to the end of the slab,
@@ -75,7 +75,7 @@ export function balcony(B,x,y,bay,seed,b,width=bay*(b.st ? .4 : .46),rise=b.st?2
     const X=g.x+g.a*u-g.b*d,Z=g.z+g.b*u+g.a*d;
     if((B.street(X,Z)?.gap??0)<1.767||B.colliders?.venues?.reserved(X,Z,.45))return false;
   }
-  const [,trim,,,sash,iron]=housePaint(b),post=w*.5-.067;
+  const [,trim,,,sash,iron]=housePaint(b,unit),post=w*.5-.067;
   // Slab, cut stone fascia and two stepped corbels.
   g.box(x,y-.073,1.326,w,.149,1.324,trim,15,true);
   g.box(x,y-.111,1.357,w+.048,.046,1.354,trim,15,true);

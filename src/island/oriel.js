@@ -25,7 +25,7 @@ export function openColumn(B,seed,from,to,bay,offset){
   return -1;
 }
 
-export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed){
+export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,unit=0){
   const wide=Math.min(bay-.46,w+.486);
   if(wide<w+.155||wide<1.42)return 0;
   const depth=.474+((seed>>>6)%4)*.053;
@@ -47,7 +47,7 @@ export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed){
     }
   }
 
-  const g=B.g,[,trim,stone,,sash,iron]=housePaint(b);
+  const g=B.g,[,trim,stone,,sash,iron]=housePaint(b,unit);
   const alloy=metal[seed%metal.length];
   const casing=seed&4?alloy:trim;
   const recess=muted(casing,.63),edge=muted(casing,1.084);

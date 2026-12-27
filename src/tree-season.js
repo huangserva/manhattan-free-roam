@@ -23,7 +23,14 @@ export const sprayGrowth = /* glsl */ `
   }
   float autumnScale(float weight, vec4 tone) {
     float vigor = fract(tone.x * 3.59 + tone.y * .78);
+    // A tree sheds its lightest sprays first. Pick branches in model
+    // space so the remaining gaps never switch sides as a rider passes.
+    float late = smoothstep(.38, .86, tone.z + .18 * tone.y);
+    float sheltered = smoothstep(.09, .28, vigor);
+    float loss = late * (.31 - .17 * sheltered) + .074;
+    float bare = 1. - smoothstep(loss*.48,loss+.158,weight);
     float retained = .42 + .31 * weight + .16 * vigor;
-    return retained + (tone.w == 1. ? .09 : tone.w == 3. ? -.044 : 0.);
+    float span = retained + (tone.w == 1. ? .09 : tone.w == 3. ? -.044 : 0.);
+    return span * (1. - .74 * bare - .062 * late);
   }
 `;

@@ -9,19 +9,34 @@ const finishes = [
   [0x864431,0x925f48,0x916a54,0x181d25,0x241f1d,0x191f1f],
   [0x784135,0xa58871,0x826858,0x473127,0xede2c8,0x272325],
   [0x844737,0xb18b74,0x9b806e,0x214444,0x282223,0x172727],
-  [0x754333,0xe9dfce,0x9f9182,0x233437,0xe1d4bd,0x1b2425],
+  [0xada795,0xe8ddc4,0xa99c87,0x283a58,0x30323a,0x24292a],
   [0xbab1a2,0xe2d5bf,0xb3a18f,0x29444e,0x222827,0x232724],
-  [0x9c5846,0xb38a6d,0x896c5e,0x3f2421,0x272727,0x281d18],
+  [0xa27251,0xd2ad84,0x896c5e,0x3f2421,0x272727,0x281d18],
   [0x884b39,0xd8cdbd,0x937865,0x2a4e48,0xece0d1,0x152422],
-  [0x744232,0xae8669,0x877064,0x752e2b,0x1e232a,0x171d23]
+  [0x683d36,0xb29377,0x796358,0x752e2b,0xbdb6a2,0x171d23]
 ];
 export function mixSeed(n){
   n=Math.imul(n^(n>>>16),0x7feb352d);
   n=Math.imul(n^(n>>>15),0x846ca68b);
   return (n^(n>>>16))>>>0;
 }
-export function houseKey(b){return mixSeed((b.osm||b.s)^946);}
-export function housePaint(b){return finishes[houseKey(b)%finishes.length];}
+// One OSM perimeter sometimes has several adjoining houses. Count from
+// the left when facing the doors. Only vary the finish and the joinery;
+// keep the edge, window axes, landings and building identity intact.
+export const frontsOn=length=>Math.max(1,Math.round(length/9.6));
+export const firstBay=(unit,count,bays)=>Math.round(unit*bays/count);
+export function houseKey(b,unit=0){
+  const key=mixSeed((b.osm||b.s)^946);
+  if(!unit)return key;
+  const variant=mixSeed(key^Math.imul(unit,0x9e3779b9));
+  const joinery=((key>>>8)+unit*((key&1)?3:1))%4;
+  return ((variant&~0x300)|(joinery<<8))>>>0;
+}
+export function housePaint(b,unit=0){
+  const base=houseKey(b);
+  // Both strides visit all twelve palettes before repeating.
+  return finishes[(base+unit*((base>>>10)&1?7:5))%finishes.length];
+}
 
 // Draw a wedge between two concentric ellipses. Angled faces are in the
 // batch's local frame; the ring has two separate radii and a real intrados.

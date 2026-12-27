@@ -2,7 +2,7 @@ import {districtAt} from '../island/boroughs.js';
 import {addPorch,isRowHome} from '../island/porches.js';
 import {openColumn,oriel} from '../island/oriel.js';
 import {balcony} from '../island/loggia.js';
-import {houseKey,housePaint,muted,mixSeed} from '../island/stonework.js';
+import {houseKey,housePaint,muted,mixSeed,frontsOn,firstBay} from '../island/stonework.js';
 import {address,east,north} from './sites.js';
 import {tradeSign} from '../island/hanging-signs.js';
 import {trades} from './blocks-atlas.js';
@@ -50,8 +50,8 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
   const st=b.st||0,[,fh,jamb,sill,lintel]=WIN[st];
   const n=Math.min(5,Math.floor((top-gf-.32)/fh));
   if(!n)return;
-  const residential=isRowHome(b),federal=residential&&(houseKey(b)>>>8)%4===0;
-  const g=B.g, trim=residential?housePaint(b)[1]:st<3?(b.s%2?0xbda995:0xbebbb2):0x617480;
+  const residential=isRowHome(b),federal=residential&&(houseKey(b,idx)>>>8)%4===0;
+  const g=B.g, trim=residential?housePaint(b,idx)[1]:st<3?(b.s%2?0xbda995:0xbebbb2):0x617480;
   const glass=st>=3;
   const flight=st<2&&idx===0&&(!residential||houseKey(b)%4===1)&&b.s%4!==1&&n>=2&&B.clear(0,.77,1.8,gf,gf+n*fh);
   const seed=mixSeed(houseKey(b)^Math.imul(idx+1,37139));
@@ -62,16 +62,16 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
   for(let i=from;i<to;i++){
     const x=(i+.5)*bay-offset,w=bay*(1.-2*jamb);
     if(glass)g.box(x-bay/2+.035,gf+n*fh*.5,.081,.066,n*fh,.08,trim);
-    const tiers=i===projecting?oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed):0;
+    const tiers=i===projecting?oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,idx):0;
     for(let k=tiers;k<n;k++){
       const lo=gf+(k+sill)*fh,hi=gf+(k+lintel)*fh;
       if(hi>top-.12)break;
-      if(k===0&&i===deck&&balcony(B,x,gf+.148,bay,seed,b,w,hi-(gf+.148)))continue;
+      if(k===0&&i===deck&&balcony(B,x,gf+.148,bay,seed,b,w,hi-(gf+.148),idx))continue;
       g.box(x,lo-.043,.096,w+.14,.115,.096,trim);
       if(glass)continue;
       const arched=dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight&&Math.abs(x)<2.17+w*.5);
       if(residential){
-        const sash=housePaint(b)[4],edge=federal?.036:.06;
+        const sash=housePaint(b,idx)[4],edge=federal?.036:.06;
         if(!arched)g.box(x,hi+.073,.119,w+.22,.155,.118,trim,15);
         g.face(x,lo-.125,.018,w+.126,.077,muted(trim,.38));
         for(const s of [-1,1]){
@@ -231,9 +231,9 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
       if(len<4.25||address(b.s,x,z,p[j],p[j+1]))continue;
       const ux=dx/len,uz=dz/len,nx=-uz,nz=ux;
       const n=Math.max(1,Math.round(len/step)),bay=len/n;
-      const count=Math.max(1,Math.round(len/9.6));
+      const count=frontsOn(len);
       for(let k=0;k<count;k++){
-        const from=Math.round(k*n/count),to=Math.round((k+1)*n/count);
+        const from=firstBay(k,count,n),to=firstBay(k+1,count,n);
         const width=(to-from)*bay,off=(from+to)*bay/2;
         const X=x+ux*off,Z=z+uz*off;
         if(!B.inside(X,Z)||reserved(X,Z))continue;
@@ -249,7 +249,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         const key=(Math.imul(id,7)+i*11+131*b.s+k*19)>>>0;
         const shopType=palette[road.name]?.[key%8]??(key%8);
         B.g.frame(X,Z,ux,uz);
-        if(!addPorch(B,b,width,gf,key,road,cover,city,to-from))
+        if(!addPorch(B,b,width,gf,key,road,cover,city,to-from,k))
           shop(B,width-.012,gf,shopType*4+Math.floor(key/8)%4,cover,key,district,road.gap);
         windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0));
         accepted=true;

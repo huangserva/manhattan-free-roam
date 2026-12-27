@@ -37,10 +37,11 @@ test('fanlights stay above the sash and within the existing window envelope at b
 
 test('an occupied fire stair and a low cornice suppress the transom',()=>{
   let b={st:0,osm:1};
-  while((houseKey(b)>>>12)%10!==9)b.osm++;
+  const unit=1;
+  while((houseKey(b,unit)>>>12)%10!==9)b.osm++;
   function fit(k,top,stairs,residence=true){
     const g=new BlockBatch(),B={g,stats:{units:0}};
-    return !!dressWindow(B,b,1,1,k,0,1.32,3.2,5.1+3*k,7.1+3*k,top,residence,stairs);
+    return !!dressWindow(B,b,unit,1,k,0,1.32,3.2,5.1+3*k,7.1+3*k,top,residence,stairs);
   }
   assert.equal(fit(0,12,false),true);
   assert.equal(fit(0,12,true),false);

@@ -319,12 +319,12 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style){
   return {reveal,first,end};
 }
 
-export function addPorch(B,b,width,gf,key,road,cover,city,openings){
+export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
   if(!isRowHome(b))return false;
   if(width<4.11||cover||gf>4.31)return true;
   const {g}=B;
-  const s=hash(key^b.osm),look=houseKey(b),style=(look>>>8)%4;
-  const [wall,trim,cap,doorTint,sash,iron]=housePaint(b);
+  const s=hash(key^b.osm),look=houseKey(b,unit),style=(look>>>8)%4;
+  const [wall,trim,cap,doorTint,sash,iron]=housePaint(b,unit);
   const paint=s%5===3?[0x652420,0x264039,0x20202b,0x322d22][s%4]:doorTint;
   const w=width-.027,slots=Math.max(2,Math.min(5,openings||Math.round(w/2.716))),bay=w/slots;
   let side=(s>>>7)&1?1:-1;
@@ -357,7 +357,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   const rise=n*.171;
   const start=g.count;
   const band=.243+.075*((look>>>4)%4);
-  const ashlar=look%12===8||style===3;
+  const ashlar=(wall>>16)<1.125*((wall>>8)&255)||style===3;
   const canted=bay>=2.276&&room>=bayDepth+.042&&(s>>>9)%7<4;
   const garden=centre||canted?null:gardenPlan(B,s,slots,bay,side,room,
     (u,w,d,h)=>space(B,city,u,w,d,h));
@@ -392,7 +392,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   let projecting=false;
   if(garden){
     const base=Math.max(.88,Math.min(1.382,rise+.54));
-    buildGardenRoom(B,garden,housePaint(b),base,(x,plinth)=>{
+    buildGardenRoom(B,garden,housePaint(b,unit),base,(x,plinth)=>{
       const i=Math.round((x+w*.5)/bay-.5);
       const grow=garden.bloom&&(garden.span===1||garden.seed&2||i===garden.seed%2);
       windowBay(B,x,base,Math.min(1.525,bay-.961),hash(s+29*i),trim,sash,iron,grow,style,plinth);
