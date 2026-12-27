@@ -1,3 +1,4 @@
+import {median} from '../valley/alignment.js';
 import {plots} from '../midtown/addresses.js';
 import {doorway,entrance,walkOut} from '../midtown/entrances.js';
 
@@ -132,7 +133,7 @@ export function lampSites(city,toKerb,residents=[],fronts=[],water=null){
     if(y>8.3)return {x,z};
     for(const d of along){
       const X=x-nz*d,Z=z+nx*d;
-      if(busy(X,Z)||water?.(X,Z))continue;
+      if((city.island&&median(X,Z,.68))||busy(X,Z)||water?.(X,Z))continue;
       if(d&&(toKerb(X,Z,y<6?y-4:y-8,true)<.463||city.island?.grid.reserved(X,Z,.51)))continue;
       reserve(X,Z,1.26);
       return {x:X,z:Z};

@@ -1,3 +1,4 @@
+import {railFront,bridgeLens,special} from '../valley/shutter.js';
 import {riderPrint} from './keepsake.js';
 import {readers,byReader} from './readers.js';
 import {expose} from './occlusion.js';
@@ -8,6 +9,8 @@ const riderKey='manhattan/photographers/v1/';
 const sketchKey='manhattan/linocuts/v1/';
 const lastKey='manhattan/last-ride/v1';
 const coverKey='manhattan/front-page/v1';
+const railKey='manhattan/125-street/v1';
+const passKey='manhattan/125-crossing/v1';
 const readerKey='manhattan/stoop-portrait/v1';
 const isImage=s=>typeof s==='string'&&s.length<228000&&/^data:image\/(webp|jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(s);
 export function portraitFrame(width,height,x,y,h){
@@ -23,6 +26,7 @@ export function portraitFrame(width,height,x,y,h){
 }
 
 export function placeLens(lens,s,player,source,peds){
+  lens.near=.065;
   const from=Math.atan2(player.pos.x-s.x,player.pos.z-s.z)-s.normal;
   const yawLimit=s.poseWidth?.124:.58;
   const angle=s.normal+Math.max(-yawLimit,Math.min(yawLimit,Math.atan2(Math.sin(from),Math.cos(from))));
@@ -103,7 +107,7 @@ export function portraits(entries,storage,show){
   const photographers=new Set(entries.filter(e=>e.kind==='lens').map(e=>e.id));
   const painters=new Set(entries.filter(e=>e.kind==='wash').map(e=>e.id));
   const reverseKey=id=>photographers.has(id)?riderKey:painters.has(id)?sketchKey:null;
-  let work=null,pending=null,cover=null,negative=null;
+  let work=null,pending=null,cover=null,negative=null,train=null;
   const lens=new PerspectiveCamera(45,16/11,.065,7200);
   const saved=(id,rider=false)=>{
     const prefix=rider?reverseKey(id):key;
@@ -133,6 +137,17 @@ export function portraits(entries,storage,show){
       if(headline==='front-stoop')cover={site,data:r.data};
     }
   }catch{/* A broken clipping must not hide the rest of the album. */}
+  try{
+    const r=JSON.parse(storage?.getItem(railKey)||'null');
+    if(isImage(r?.data)){
+      train={site:railFront(r.count),data:r.data};
+      if(headline===special)cover=train;
+    }
+    if(train?.site.count!==2){
+      const pass=storage?.getItem(passKey);
+      if(isImage(pass))train={site:railFront(2),data:pass};
+    }
+  }catch{/* A partial railway print must not affect a street portrait. */}
   const old=entries.find(e=>e.id===headline&&taken.has(e.id))||entries.find(e=>taken.has(e.id));
   if(!cover&&old)cover={site:old,data:saved(old.id)};
   function latest(id){
@@ -148,6 +163,24 @@ export function portraits(entries,storage,show){
   }
   function save(site,data,ride){
     if(!isImage(data))return;
+    if(site.kind==='rail'&&site.id===special){
+      // Preserve a successful meet when the next bell catches a single
+      // train. Avoid storing the same print twice in limited local storage.
+      const best=train?.site.count===2&&site.count<2;
+      cover={site,data,session:true};
+      if(!best)train=cover;
+      try{
+        if(storage){
+          if(best)storage.setItem(passKey,train.data);
+          storage.setItem(railKey,JSON.stringify({count:site.count,data}));
+          storage.setItem(coverKey,special);
+          cover.session=false;
+          if(!best)storage.removeItem?.(passKey);
+        }
+      }catch{/* A private window can still display and download this print. */}
+      show?.(site,data,!cover.session,taken.size);
+      return;
+    }
     if(site.kind==='reader'&&site.id==='front-stoop'){
       const byline=byReader(site);
       if(byline.no)clippings.set(byline.no,data);
@@ -176,7 +209,7 @@ export function portraits(entries,storage,show){
       }else ride=undefined;
     }
     taken.add(site.id);
-    if(durable&&(taken.size>1||headline||cover?.site.kind==='reader')){
+    if(durable&&(taken.size>1||headline||cover?.site.kind==='reader'||cover?.site.kind==='rail')){
       try{storage.setItem(coverKey,site.id);}catch{/* The print itself is still saved. */}
     }
     cover={site,data,session:!durable};
@@ -257,14 +290,15 @@ export function portraits(entries,storage,show){
     // Use the same instant and pose, with a second lens at the kerb.
     // A short, fast pass can end before the gesture. In that case keep
     // the best real frame seen so far instead of making up a later one.
-    const delay=s.poseWidth?(pose?.shot?0:limit-.21):s.kind==='diabolo'?.806:s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
+    const delay=s.kind==='rail'?0:s.poseWidth?(pose?.shot?0:limit-.21):s.kind==='diabolo'?.806:s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
     if(capture&&ctx&&t>=delay&&!pending.tried){
       pending.tried=true;
       pending.reverse?.drain();
       const root=ctx.cycle.rig?.root,wasVisible=root?.visible;
       try{
         if(root)root.visible=false;
-        placeLens(lens,s,ctx.player,camera,ctx.peds);
+        if(s.kind==='rail')bridgeLens(lens,camera);
+        else placeLens(lens,s,ctx.player,camera,ctx.peds);
         const shot=pending;
         const read=expose(lens,ctx,()=>capture(lens,work));
         if(read?.ready){
@@ -294,5 +328,5 @@ export function portraits(entries,storage,show){
       pending.best=score;
     }
   }
-  return {taken,saved,record,recordReader,clippings,frame,finish,get negative(){return negative;},get cover(){return cover;},get active(){return !!pending;}};
+  return {taken,saved,record,recordReader,clippings,frame,finish,get negative(){return negative;},get cover(){return cover;},get train(){return train;},get active(){return !!pending;}};
 }

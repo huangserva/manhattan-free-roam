@@ -16,6 +16,7 @@ import {hidesFront} from './island/party-walls.js';
 import {detailLayer} from './island/afternoon.js';
 import {newsBoxes,fitsNewsBoxes} from './island/paper-boxes.js';
 import {notices,inkNotice,kerbNotice,mountNotice,bracket,hangNotice} from './island/kerb-signs.js';
+import { median, along as broadway } from './valley/alignment.js';
 import { roadEdge, festoonRun } from './island/kerbs.js';
 import { courtStyle } from './island/arcades.js';
 import { isRowHome } from './island/porches.js';
@@ -407,6 +408,14 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   const bounds={},racks=[],kiosks=[];
   const stand = (item) => {
     if(city.island?.grid.reserved(item.x,item.z,1.2))return;
+    if(city.island&&median(item.x,item.z,.8))return;
+    if(city.island&&item.garland){
+      // Keep the railway clear of spans anchored on opposite curbs and
+      // preserve the view up from the two approaches to 125th Street.
+      const a=broadway(item),b=broadway({x:item.x+item.ux*item.d,z:item.z+item.uz*item.d});
+      const u=(a.x+b.x)*.5,v=(a.z+b.z)*.5;
+      if(Math.abs(u)<321&&a.z*b.z<0||Math.abs(u)<56&&Math.abs(v)<67)return;
+    }
     if(item.piece==='newsboxes'&&!fitsNewsBoxes(colliders.contacts,item.x,item.z,item.ux,item.uz))return;
     square(item.x, item.z).items.push(item);
     const {piece,x,z,ux,uz}=item, field=colliders.contacts;
@@ -463,7 +472,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         // along the street, to the nearest place clear of it (and of trees) on the far pavement
         const clearEnd = (tx, tz, d) => {
           const X=x+tx*d,Z=z+tz*d;
-          return (lamps.poleFree?.(X,Z)??lampSpace(X,Z,.53)) &&
+          return (!city.island||!median(X,Z,.8)) && (lamps.poleFree?.(X,Z)??lampSpace(X,Z,.53)) &&
             free(X,Z,.56) && onPavement(X,Z,.49);
         };
         if (far > 7 && !clearEnd(ux, uz, far)) {

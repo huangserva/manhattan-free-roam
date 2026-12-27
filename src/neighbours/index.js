@@ -209,6 +209,7 @@ export function neighbourhood(ctx,storage,show){
   }
   function ring(visitor){
     if(playing){crowd.hear();stoops.hear();}
+    railPrint=false;
     if(playing&&visitor){
       focus=null;reader=visitor.home;
       album.recordReader(visitor,time);
@@ -225,8 +226,17 @@ export function neighbourhood(ctx,storage,show){
     album.record(focus.site,time);
     return true;
   }
+  let railPrint=false;
+  function shutter(site){
+    reader=null;focus=null;railPrint=true;
+    album.record(site,time);
+  }
   function afterFrame(canvas,camera,capture){
-    if(!album.active){reader=null;return;}
+    if(!album.active){reader=null;railPrint=false;return;}
+    if(railPrint){
+      album.frame(time,canvas,camera,playing,capture,ctx);
+      return;
+    }
     if(reader){
       album.frame(time,canvas,camera,playing&&!!reader.parent&&reader.visible,capture,ctx);
       return;
@@ -235,7 +245,7 @@ export function neighbourhood(ctx,storage,show){
     // response, even if a fast rider has already turned past the kerb.
     album.frame(time,canvas,camera,playing&&!!focus?.group.visible,capture,ctx,focus?.pose);
   }
-  return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,stands,lantern,
+  return {list,live,update,ring,shutter,album,afterFrame,extras,crowd,stoops,stands,lantern,
     get subject(){return close?.site;},
     get performance(){return close?.pose?.stage;},
     get study(){return close?.site.kind==='chess'?close.pose:null;},

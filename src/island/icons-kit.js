@@ -21,8 +21,13 @@ export function iconMaterial(surfaces='',uniforms={},projection=''){
       varying vec2 traits;
       void main() {
         vp = position;
-        wp = (modelMatrix*vec4(position,1.)).xyz;
-        wn = mat3(modelMatrix)*normal;
+        #ifdef USE_INSTANCING
+          mat4 frame=modelMatrix*instanceMatrix;
+        #else
+          mat4 frame=modelMatrix;
+        #endif
+        wp = (frame*vec4(position,1.)).xyz;
+        wn = mat3(frame)*normal;
         albedo=shade;
         traits=fx;
         gl_Position = projectionMatrix * viewMatrix * vec4(wp,1.);

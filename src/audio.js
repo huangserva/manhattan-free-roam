@@ -428,7 +428,30 @@ export class GameAudio {
   streetSound(kind,level) {
     if (!this.#canPlay()||!(level>.009)) return;
     const t=this.#context.currentTime+.005,a=Math.min(1,level);
-    if(kind==='skip'){
+    if(kind==='shutter'){
+      this.#noiseHit(t,'bandpass',2480,1359,.181*a,.002,.049);
+      this.#noiseHit(t+.087,'bandpass',1430,716,.267*a,.001,.072);
+      this.#noiseHit(t+.192,'bandpass',788,1293,.061*a,.118,.418);
+    }else if(kind==='joint'){
+      this.#noiseHit(t,'bandpass',810,229,.15*a,.003,.114);
+      this.#noiseHit(t+.015,'bandpass',1893,877,.041*a,.001,.054);
+      this.#tone(t,'sine',227,142,.078,.026*a,.003,.189);
+    }else if(kind==='rumble'){
+      this.#noiseHit(t,'lowpass',382,281,.204*a,.114,.538);
+      this.#noiseHit(t,'bandpass',569,546,.043*a,.129,.683);
+    }else if(kind==='airBrake'){
+      this.#noiseHit(t,'highpass',4205,902,.048*a,.143,.854);
+      this.#tone(t,'sine',1388,1036,.643,.009*a,.113,.726);
+    }else if(kind==='slideDoor'){
+      this.#noiseHit(t,'bandpass',1814,973,.057*a,.127,.691);
+      this.#noiseHit(t+.704,'bandpass',446,244,.182*a,.002,.145);
+    }else if(kind==='trainReply'){
+      // A short, detuned compressed-air blast. Fall through to silence
+      // for muted sessions, as for all street transients.
+      this.#noiseHit(t,'bandpass',1154,648,.052*a,.043,.538);
+      this.#tone(t,'sawtooth',307,314,.072,.047*a,.071,.563,873);
+      this.#tone(t+.015,'sawtooth',378,382,.059,.023*a,.094,.573,1071);
+    }else if(kind==='skip'){
       this.#noiseHit(t,'highpass',5270,2570,.076*a,.003,.047);
       this.#noiseHit(t+.018,'bandpass',1050,907,.112*a,.001,.021);
     }else if(kind==='piece'){

@@ -1127,7 +1127,8 @@ async function boot() {
   if(rideStart&&city.island){
     if(document.body.dataset.ride!=='park'||!island.park()){
       const params=new URLSearchParams(location.search);
-      const cinema=params.get('show')==='wall'&&island.cinema();
+      const cinema=params.get('show')==='wall'&&island.cinema()||
+        params.get('show')==='train'&&island.express();
       const news=!cinema&&params.get('news')==='1'&&island.kiosk();
       if(!cinema&&!news&&(params.get('post')!=='1'||!island.post())){
         island.perry();

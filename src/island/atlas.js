@@ -155,22 +155,30 @@ export function createAtlas(ctx,api){
     element('em',b,'','›');
     b.site=o;
   }
-  function readPaper(direct=false){
-    if(album.cover)openPaper(dlg,locals,album,api.meet,api.guide,close,direct,api.route.active?null:api.post);
+  function readPaper(direct=false,edition=album.cover){
+    if(edition)openPaper(dlg,locals,album,api.meet,api.guide,close,direct,api.route.active?null:api.post,edition);
   }
   function batch(reset=true){
     if(reset){
       results.replaceChildren();results.scrollTop=0;limit=0;
-      if(tab==='events'&&gallery.value==='people'&&api.news?.available&&!search.value&&
+      if(tab==='events'&&gallery.value==='people'&&!search.value&&
         !book.task&&!api.route.active&&!api.trial&&!api.hunt){
-        button(results,'mh-read mh-question',L('到报亭问路 · 东 36 街','Ask the news seller · East 36th'),()=>{
+        if(api.news?.available)button(results,'mh-read mh-question',L('到报亭问路 · 东 36 街','Ask the news seller · East 36th'),()=>{
           if(api.kiosk())close();
         });
+        if(api.railway)button(results,'mh-read mh-train',L('拍高架列车 · 西 125 街','Photograph the El · West 125th'),()=>{
+          if(api.express())close();
+        });
       }
-      if(tab==='events'&&peopleView(gallery.value)&&album.cover&&!search.value){
-        const read=button(results,'mh-read',null,()=>readPaper());
-        const photo=element('img',read);photo.alt='';photo.src=album.cover.data;
-        element('span',read,'',L('读早报','Read the paper'));
+      if(tab==='events'&&peopleView(gallery.value)&&!search.value){
+        const edition=(item,text)=>{
+          const read=button(results,item===album.train?'mh-read mh-special':'mh-read',null,()=>readPaper(false,item));
+          const photo=element('img',read);photo.alt='';photo.src=item.data;
+          element('span',read,'',text);
+        };
+        if(album.cover)edition(album.cover,L('读早报','Read the paper'));
+        if(album.train&&album.train!==album.cover)
+          edition(album.train,L('高架桥特刊','125 Street special'));
       }
     }
     results.querySelector('.mh-more')?.remove();

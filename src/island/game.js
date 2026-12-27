@@ -7,6 +7,8 @@ import {paperRun} from '../cycle/delivery-run.js';
 import {morning} from '../cycle/morning.js';
 import {streetCarrier} from '../cycle/paper-rider.js';
 import {subscribers} from '../neighbours/subscriber.js';
+import {viaduct} from '../valley/index.js';
+import {trainView} from '../valley/alignment.js';
 import {neighbourhood,sight} from '../neighbours/index.js';
 import {streetNews} from './gazette.js';
 import {atPaperBox} from './paper-boxes.js';
@@ -31,6 +33,7 @@ export {perry};
 export function islandGame(ctx){
   const {player,city,study,rooms,nav,cycle,leaveCar,toast,pause,start,nightNow,xmas,winter,useTouch}=ctx;
   const shops=city.island?.shops||[];
+  const railway=city.island&&viaduct(ctx);
   const west=()=>study.avenue.mesh?.userData.sites||[];
   let storage;
   try{storage=localStorage;}catch{/* Some private sessions block storage entirely. */}
@@ -59,7 +62,7 @@ export function islandGame(ctx){
     (guest??=buildCycle(ctx.scene,{rider:ctx.people.buddy},null,true)):null;
   const partner=parkRider(ctx,borrow);
   const locals=neighbourhood(ctx,storage,(...args)=>{
-    lab?.select(args[0]);
+    if(args[0].kind!=='rail')lab?.select(args[0]);
     panel.portrait(...args);
   });
   const subscriber=subscribers(ctx,locals.stoops.press);
@@ -89,7 +92,8 @@ export function islandGame(ctx){
     !locals.subject&&!paperView.stage&&!locals.album.active;
   const byRack=()=>asking()&&!!locals.album.cover&&atPaperBox(player,cycle,locals.stands.near,sight);
   const bySeller=()=>asking()&&!!locals.list.length&&!lantern?.visible&&news.at();
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news);
+  const trainCount=()=>railway&&asking()?railway.count():-1;
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -313,7 +317,8 @@ export function islandGame(ctx){
   }
   function command(code){
     if(code==='KeyI'&&atlas){
-      atlas.open(route.issued||news.read()||paperView.issued(locals.album.cover)?'morning':undefined);
+      const rail=railway?.fresh&&locals.album.cover?.site.kind==='rail';
+      atlas.open(rail||route.issued||news.read()||paperView.issued(locals.album.cover)?'morning':undefined);
       return true;
     }
     if(code==='KeyB'&&player.mode==='walk'){
@@ -331,6 +336,7 @@ export function islandGame(ctx){
       if(kiosk&&news.ask(kiosk))return true;
       if(player.ringBell()){
         if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
+        if(railway&&asking()&&railway.ring(locals))return true;
         const wave=subscriber.ring();
         const visit=wave&&paperView.stage==='hello'&&!trial&&!hunt&&!book.task;
         if(visit)paperView.greeting(locals.album.cover);
@@ -358,6 +364,9 @@ export function islandGame(ctx){
     nav.riding=player.cycling;
     const p=player.vehicle||player.pos;
     const valid=active()&&!hidden;
+    // Aerial viewers can see the train too, even though street
+    // encounters deliberately pause when the rider takes flight.
+    railway?.update(player.active&&!hidden?dt:0);
     stories.update(dt,!valid);
     locals.update(dt,valid);
     news.update(valid,dt);
@@ -398,7 +407,14 @@ export function islandGame(ctx){
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
     },
-    route,cinema,news,
+    route,cinema,news,railway,
+    express(){
+      if(!railway||book.task||route.active||trial||hunt||!go(trainView(),true))return false;
+      cycle.pitch=-.034;cycle.lookAge=0;
+      nightNow(0);weather(false,true);
+      railway.update(0);
+      return true;
+    },
     kiosk(){
       if(!city.island||!news.available||book.task||route.active||trial||hunt)return false;
       if(!news.visit())return false;

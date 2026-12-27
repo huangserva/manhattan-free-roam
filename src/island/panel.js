@@ -16,7 +16,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -53,6 +53,18 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     passing.classList.add('ink');
   }
   function portrait(site,data,durable,total,ride){
+    if(site.kind==='rail'){
+      instant.hidden=false;instant.src=data;instant.alt=title(site);
+      b.hidden=true;badgeInk.hidden=true;
+      put(work,title(site));
+      put(story,durable?(useTouch?L('点「全岛」读高架桥特刊','Guide · Read the special edition'):
+        L('按 I 读高架桥特刊','I  Read the special edition')):L('这张照片只在本次游戏中保留。','Photo available during this visit.'));
+      until=3.97;
+      passing.classList.remove('ink');
+      void passing.offsetWidth;
+      passing.classList.add('ink');
+      return;
+    }
     instant.hidden=!ride;
     const painting=site.kind==='wash';
     if(ride){
@@ -277,6 +289,21 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     }
     if(locals?.lantern?.visible&&!site&&!trial&&!hunt&&!artist&&!rack&&!morning){
       ({badge,label,hint}=locals.lantern.hud(L));
+    }
+    const trains=ride&&!artist&&!rack&&!kiosk?trainCount?.():-1;
+    if(trains>=0){
+      badge='1';
+      label=trains===2?L('双车同框','Two trains in view'):trains?L('列车过桥','Train on the bridge'):L('西 125 街高架站','125 Street Station');
+      const ringing=useTouch?L('点「响铃」拍照','Tap Bell for a photo'):L('按 L 拍照','L Take a photo');
+      const paper=railway.fresh&&locals.album.cover?.site;
+      if(paper?.kind==='rail'&&(paper.count===2||trains!==2)){
+        label=title(paper);badge='✉';
+        hint=useTouch?L('点「全岛」读特刊　响铃重拍','Guide to read · Bell to retake'):
+          L('按 I 读特刊　按 L 重拍','I Read it    L Retake');
+      }else if(trains===2)hint=ringing+L('，就是现在！',' now!');
+      else if(railway.approaching)hint=L('两车即将交会，','Trains approaching · ')+ringing;
+      else hint=ringing+L('，试试让两列车同框',' · Try for two trains');
+      bar.hidden=true;
     }
     if(route?.active&&ride){
       ({badge,label,hint}=route.hud());

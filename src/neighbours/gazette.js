@@ -25,12 +25,12 @@ function typeset(sheet,site,photo,count,group){
   bar(37,3);
   type('S U N D A Y',48,73,'bold 20px '+body,155,seal);
   type('MANHATTAN  /  NEW YORK',432,73,'bold 19px '+body,396,ink,'center');
-  type(group?'SPECIAL':site.no?'NO.  '+site.no:'NO.  01',816,73,'bold 20px '+body,155,seal,'right');
+  type(group||site.kind==='rail'?'SPECIAL':site.no?'NO.  '+site.no:'NO.  01',816,73,'bold 20px '+body,155,seal,'right');
   bar(89);
   type('The Manhattan Post',432,181,'bold 94px '+serif,768,ink,'center');
   bar(205,5);bar(215);
   type(site.street||'Manhattan',48,257,'italic 32px '+serif,543);
-  type(group?'WEST  VILLAGE':'STREET  EDITION',816,256,'bold 21px '+body,219,seal,'right');
+  type(group?'WEST  VILLAGE':site.kind==='rail'?'BROADWAY  EDITION':'STREET  EDITION',816,256,'bold 21px '+body,219,seal,'right');
   if(group){
     // Match the three front steps like a strip of contact prints. Centre
     // each developing plate on its own portrait without stretching it.
@@ -54,11 +54,12 @@ function typeset(sheet,site,photo,count,group){
   }
   bar(961,2);
   type('S T R E E T S   &   P E O P L E',48,997,'bold 19px '+body,422,seal);
-  type((site.no?L('佩里街早班','Paper route'):L('街坊相册','Street portraits'))+'    '+count,816,997,'bold 22px '+body,318,ink,'right');
+  const caption=site.kind==='rail'?L('高架桥特刊','The El'):(site.no?L('佩里街早班','Paper route'):L('街坊相册','Street portraits'))+'    '+count;
+  type(caption,816,997,'bold 22px '+body,318,ink,'right');
 }
 
-export function openPaper(host,list,album,meet,guide,leave,direct,post){
-  const {site,data,session}=album.cover;
+export function openPaper(host,list,album,meet,guide,leave,direct,post,edition=album.cover){
+  const {site,data,session}=edition;
   const onDuty=post===null;
   const next=!onDuty&&nextPortrait(list,album,site);
   const add=(tag,parent,cls,caption)=>{

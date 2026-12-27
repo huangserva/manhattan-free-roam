@@ -3,6 +3,7 @@ import {prepareTerraces} from './terraces.js';
 import {prepareTradeCenter} from './trade-plans.js';
 import {prepareParkDrives} from './park-drives.js';
 import {preparePorches} from './porches.js';
+import {clearValley} from '../valley/alignment.js';
 import {roadEdge} from './kerbs.js';
 import {readPrints} from './journal.js';
 import {PlaceGrid,districtAt,shopKinds} from './boroughs.js';
@@ -107,7 +108,7 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   // Remove precisely the obstructing trees. Preserve the original Midtown
   // tree indices (also used by Christmas lights and screenshot controls).
   for(let i=0;i<trees.length;i+=3)if(grid.reserved(trees[i],trees[i+1],.48)||edge(trees[i],trees[i+1],0,true)<.29)trees[i+2]=0;
-  city.trees=clearIconApproaches(trees);
+  city.trees=clearValley(clearIconApproaches(trees));
   city.areas=city.areas.filter(a=>{
     if(a.k!=='water')return true;
     let x=Infinity,X=-Infinity,z=Infinity,Z=-Infinity;

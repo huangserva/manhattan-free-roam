@@ -10,6 +10,12 @@
 | :---: | :---: | :---: |
 | ![骑手拿着头版印有上一站故事的卷报](docs/island/perry-delivery.webp) | ![住户从门厅出来，沿着台阶走下来](docs/island/perry-reader.webp) | ![收到早报的住户举手向你致意](docs/island/perry-door.webp) |
 
+### [在哈莱姆拍下两列交会的地铁](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=train)
+
+停在西 125 街，听车轮压过钢轨。等红色快车和银色慢车同时驶上钢拱桥，按 `L` 或点车铃。按 `I` 或点「全岛」读这一刻的特刊。沿着报纸上的线索，还能去街角跟双绳跳的街坊打招呼。
+
+[Photograph the trains on Broadway](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=train) · Ring the bell when both trains are on the arch. Open the guide to save your front page.
+
 ### [去华尔街看露天电影](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=wall)
 
 停在放映师旁边，按 `L` 或点车铃。钟面慢慢爬上联邦大厅的石柱，渡轮穿过窗口，最后一个骑车的人从桥上经过。试试在渡轮开过来的时候再响铃，看看屋顶上有什么。

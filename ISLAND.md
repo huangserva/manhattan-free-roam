@@ -6,6 +6,16 @@
 
 ![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
 
+## 哈莱姆的两列车
+
+[骑到西 125 街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=train) · [Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=train)
+
+保持第一人称，面向桥拱。见到「双车同框」就按 `L` 或点车铃。镜头会向上抬一点，拍下此时正在过桥的车厢，街道上的车和行人也会入镜。按 `I` 或点「全岛」保存报纸。之后即使重拍单车或给街坊拍照，最新的双车特刊也会留在「全岛 → 街坊」，浏览器允许本地存储时可以跨次打开。
+
+按报纸上的「直接去街口」见到西 125 街的双绳跳搭档。响一次铃打招呼，在对方回应时再响一声，跳绳的人会在空中转身。桥上的列车有自己的时刻表，不占 45 位街坊的相册名额。
+
+桥梁参照[纽约市地标保护委员会的高架桥报告](https://s-media.nyc.gov/agencies/lpc/lp/1094.pdf#page=3)，用代码分别制作三道钢拱、横梁、桥墩、轨道、站台与车厢。游戏地图在这一带没有真实河谷的高差，因此两端用有顶盖的引道收尾。两座侧式站台分别向桥的两端错开，让街上看得见会车。红色快车、站台位置和行车间隔为游戏设定。列车供观察和拍照，暂不提供载客功能。
+
 ## 佩里街早班
 
 [开始送报](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)　·　[Play the paper route in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&post=1)
@@ -176,6 +186,7 @@ npm test
 TRAFFIC_SEEDS=1080 node --test tools/island/right-of-way.test.mjs
 node tools/island/icons-check.mjs
 node tools/island/porches-check.mjs
+node tools/island/valley-check.mjs
 node tools/island/labs-check.mjs
 node tools/island/kerbside-check.mjs
 npm run build
@@ -190,6 +201,8 @@ python3 tools/island/paper-run-check.py --url 'http://localhost:4173/'
 python3 tools/island/paper-run-check.py --url 'http://localhost:4173/' --touch
 python3 tools/island/kiosk-check.py --url 'http://localhost:4173/'
 python3 tools/island/kiosk-check.py --url 'http://localhost:4173/' --touch
+python3 tools/island/viaduct-check.py --url 'http://localhost:4173/'
+python3 tools/island/viaduct-check.py --url 'http://localhost:4173/' --touch
 ```
 
 启动 `npm run preview` 后，在另一个终端运行 `python3 tools/island/routes-check.py --url 'http://localhost:4173/?start=ride'`，端口以实际预览地址为准。这个测试让自行车在游戏内按每秒 30 次的步长通过八条路线，检查转向、轮胎高度、固定物和停放车辆。行人和行驶中的车辆仍需正常试玩检查。
