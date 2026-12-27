@@ -4,6 +4,19 @@ import {doorway,entrance,walkOut} from '../midtown/entrances.js';
 // One shared, metre-based index for light sources, furniture and awnings.
 // A tag on a footpath may follow the centre of a driveway. Pick the
 // pavement by the rendered widths (and vertical separation) at the point.
+// String lights end on a narrow strip just inside the opposite kerb.
+// Use half-metre lengths throughout: the rendered wire and the sweep of
+// the solid pole must stop in exactly the same place, including on bends.
+export function festoonRun(kerb,x,z,ux,uz){
+  let crossed=false;
+  for(let d=1.5;d<=36;d+=.5){
+    const gap=kerb(x+ux*d,z+uz*d);
+    if(gap<-.5)crossed=true;
+    if(crossed&&gap>=.52)return gap<=1.02?d:0;
+  }
+  return 0;
+}
+
 const cell=48;
 const bin=(x,z)=>x*4096+z;
 const cache=new WeakMap();
@@ -83,7 +96,7 @@ export function lampsAlong(r,toKerb,place){
 // Place the light source and its pole together. A lamp's wreath extends
 // beyond its post. Offset the pair along the same kerb when a tree pit
 // or performer occupies that point. Do not displace the tree or the lane.
-export function lampSites(city,toKerb,residents=[],fronts=[]){
+export function lampSites(city,toKerb,residents=[],fronts=[],water=null){
   const cells=new Map(),size=4;
   const id=(i,j)=>i*16384+j;
   function reserve(x,z,r){
@@ -114,15 +127,19 @@ export function lampSites(city,toKerb,residents=[],fronts=[]){
     return false;
   }
   const along=[0,1.426,-1.426,2.852,-2.852,4.278,-4.278];
-  return (x,y,z,nx,nz)=>{
+  const place=(x,y,z,nx,nz)=>{
     if(city.island?.grid.reserved(x,z,.46))return;
     if(y>8.3)return {x,z};
     for(const d of along){
       const X=x-nz*d,Z=z+nx*d;
-      if(busy(X,Z))continue;
+      if(busy(X,Z)||water?.(X,Z))continue;
       if(d&&(toKerb(X,Z,y<6?y-4:y-8,true)<.463||city.island?.grid.reserved(X,Z,.51)))continue;
       reserve(X,Z,1.26);
       return {x:X,z:Z};
     }
   };
+  // The far pole of a festoon must respect the same door approaches
+  // as the lamp. This query is read-only: a rejected turn reserves nothing.
+  place.poleFree=(x,z)=>!busy(x,z)&&!city.island?.grid.reserved(x,z,.53)&&!water?.(x,z);
+  return place;
 }

@@ -46,6 +46,10 @@ function visitor(ctx,entry,lateral,press,roll){
   scene.add(home);
   const walk=stepsFor(entry,lateral,body.hipHeight);
   const angle=home.rotation.y;
+  const sound=[[-.028,'unlatch',1],...walk.steps.map((a,i)=>
+    [a.end,'sole',i<4?.28:i%2?.68:.55]),[3.298,'shut',.9],[walk.unfold-.233,'newsprint',1]];
+  sound.sort((a,b)=>a[0]-b[0]);
+  let cue=0;
   function block(d,h,length){
     return field.box('newspaper subscriber',x+s*d,.171,z+c*d,.922,h,length,angle,home);
   }
@@ -70,6 +74,11 @@ function visitor(ctx,entry,lateral,press,roll){
       age+=dt;
       const X=player.pos.x-x,Z=player.pos.z-z;
       gaze=MathUtils.damp(gaze,clamp(Math.atan2(X*c-Z*s,X*s+Z*c-run),-.98,.98),7,dt);
+      while(cue<sound.length&&sound[cue][0]<=t){
+        const [,kind,volume]=sound[cue++];
+        const level=volume*(1-Math.hypot(X,Z)/31);
+        if(level>0)ctx.audio?.streetSound?.(kind,level);
+      }
       const a=walk.sample(t,gaze,age);
       this.pose=a;
       if(!closed){

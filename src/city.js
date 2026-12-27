@@ -386,7 +386,7 @@ const GROUND_COLOUR = [150, 149, 145];
 
 // ---------------------------------------------------------------- everything
 // skip: landmark numbers that have their own model, whose plain extruded pieces should be left out.
-export async function buildCity(city, scene, onProgress = () => {}, skip = new Set()) {
+export async function buildCity(city, scene, onProgress = () => {}, skip = new Set(), shoreline = null) {
   const stats = { triangles: 0, buildings: city.mapped ?? city.buildings.length, roads: city.roads.length, trees: city.trees.length / 3 };
 
   // ground
@@ -521,7 +521,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
 
   // Lay out streetlights after collecting the true West 50th door axes.
   // The light, pole, collision and hanging wire share this one placement.
-  const lampSite=lampSites(city,toKerb,city.island?callSheet():[],avenueFaces);
+  const lampSite=lampSites(city,toKerb,city.island?callSheet():[],avenueFaces,shoreline);
   const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
   for (const r of city.roads) {
     lampsAlong(r,toKerb,(x,y,z,nx,nz)=>{
@@ -540,5 +540,5 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   stats.lamps = lamps.length / 3;
   await tick();
 
-  return { stats, parkEdges, lights, shopFronts, avenueFaces, lamps: { position: lamps, aim: lampAim } };
+  return { stats, parkEdges, lights, shopFronts, avenueFaces, lamps: { position: lamps, aim: lampAim, poleFree: lampSite.poleFree } };
 }

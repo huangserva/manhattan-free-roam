@@ -431,6 +431,27 @@ export class GameAudio {
     if(kind==='reply'){
       this.#noiseHit(t,'bandpass',2140,1700,.078*a,.002,.03);
       for(const f of [1685,1691,4525])this.#tone(t+.007,'sine',f,f,.018,.043*a,.002,.685);
+    }else if(kind==='bundle'){
+      // A wrapped paper slaps the first step then rolls on the stone.
+      this.#noiseHit(t,'bandpass',1678,483,.23*a,.003,.087);
+      this.#noiseHit(t+.024,'lowpass',581,113,.354*a,.002,.107);
+      this.#noiseHit(t+.122,'bandpass',1513,471,.117*a,.003,.084);
+    }else if(kind==='unlatch'||kind==='shut'){
+      const close=kind==='shut';
+      this.#noiseHit(t,'highpass',2874,4916,.043*a,.001,.053);
+      this.#tone(t+.004,'sine',905,673,.038,.027*a,.002,.056);
+      this.#noiseHit(t+.054,'bandpass',1392,433,.157*a,.002,.075);
+      if(close){
+        this.#tone(t+.025,'sine',124,71,.067,.128*a,.005,.157);
+        this.#noiseHit(t+.017,'lowpass',784,138,.329*a,.005,.154);
+      }
+    }else if(kind==='sole'){
+      this.#noiseHit(t,'bandpass',762,317,.18*a,.004,.123);
+      this.#noiseHit(t+.037,'highpass',4192,2442,.023*a,.014,.107);
+    }else if(kind==='newsprint'){
+      this.#noiseHit(t,'bandpass',1855,5238,.116*a,.062,.187);
+      this.#noiseHit(t+.14,'bandpass',3896,1291,.177*a,.096,.24);
+      this.#noiseHit(t+.29,'bandpass',1583,2622,.093*a,.012,.176);
     }else if(kind==='ball'){
       this.#tone(t,'sine',154,66,.085,.198*a,.005,.151);
       this.#noiseHit(t,'bandpass',810,248,.113*a,.002,.088);

@@ -35,6 +35,10 @@ export function sidewalk(B,roads,trees,edge){
         const X=x+d*ux-t*uz,Z=z+d*uz+t*ux;
         if(!B.inside(X,Z)||reserved(X,Z)||!B.clear(d,t,.38,0,1.45))continue;
         if(B.street(X,Z)?.gap<.33||B.colliders.venues?.reserved(X,Z,.34))continue;
+        // A steel post at the kerb already protects this patch of
+        // pavement. Leave a usable gap by its base and through to a stoop.
+        const post=B.colliders.contacts?.query?.(X,Z,.15,1.25,1.31);
+        if(post?.round&&!post.owner&&post.y1>2.8)continue;
         bollard(B,d,t);
       }
     }

@@ -900,7 +900,8 @@ async function boot() {
   const landmarks = placeLandmarks(scene, city, await loadLandmarkModels(undefined, (done, total) => {
     overlayText.textContent = L(`安放地标 ${done} / ${total}`, `Placing landmarks ${done} / ${total}`);
   }));
-  world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks);
+  const shoreline=city.island?waterfront(city):null;
+  world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks, shoreline);
   const stage = stageWindows(world.shopFronts);
   {
     // what lights the streets at night: every street lamp, and the screens of Times Square
@@ -937,7 +938,7 @@ async function boot() {
     icons=addIslandIcons({scene,contacts});
     parkDetail=parkRails(scene,contacts,world.parkEdges,city.roads);
     colliders.venues=city.island.grid;
-    colliders.water=waterfront(city);
+    colliders.water=shoreline;
   }
   for(let i=0;i<trees.count;i++){
     const h=trees.heights[i];
@@ -1000,6 +1001,7 @@ async function boot() {
   peds.setObstacles(originalObstacles); // people on foot walk round the Christmas pieces
   // (?street=0 leaves the pavements bare, as they were: for before-and-after pictures)
   if (new URLSearchParams(location.search).get('street') !== '0') street = createStreet({ scene, city, colliders, lamps: world.lamps, obstacles: originalObstacles });
+  delete world.lamps.poleFree; // release the construction-time reservations
   carry = createCarry(scene,xmas.props);
 
   const p = new Player(camera, colliders, city.meta.spawn, city.meta.bounds);

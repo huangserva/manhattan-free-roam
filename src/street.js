@@ -7,7 +7,7 @@
 // The whole of Midtown would be millions of triangles, so only the ground near the camera exists: the
 // map is cut into squares of CHUNK metres, each square's pieces are listed once (cheap), and its meshes
 // are made when the camera comes within NEAR and thrown away beyond FAR.
-import { roadEdge } from './island/kerbs.js';
+import { roadEdge, festoonRun } from './island/kerbs.js';
 import { isRowHome } from './island/porches.js';
 import { here as atFifth } from './midtown/crossing.js';
 import { address, east, north } from './midtown/sites.js';
@@ -134,12 +134,33 @@ class Bin {
 const IRON = [52, 56, 58], STEEL = [112, 116, 118], CONCRETE = [158, 156, 150];
 const WARM = [1.0, 0.8, 0.52];
 
+// A ribbed cast foot, a thin bronze collar and a flared shoe. Make the
+// transitions from a single profile: no overlapping discs, base corners
+// outside the .165 m contact circle, or change in the axis of the lamp.
+function streetFoot() {
+  const part=new Parts(), patina=[57,66,64], lip=[93,94,81], bronze=[167,132,75];
+  const rings=[
+    [0,.164,IRON],[.083,.164,patina],[.118,.145,lip],[.152,.143,IRON],
+    [.551,.128,patina],[.568,.146,lip],[.607,.146,IRON],
+    [.646,.114,patina],[.678,.113,bronze],[.699,.105,IRON]
+  ];
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
+    const p=(angle,j)=>[Math.cos(angle)*rings[j][1],rings[j][0],Math.sin(angle)*rings[j][1]];
+    const out=[Math.cos((a+b)*.5),0,Math.sin((a+b)*.5)];
+    for(let j=1;j<rings.length;j++)part.quad(p(a,j-1),p(b,j-1),p(b,j),p(a,j),rings[j][2],out);
+    const at=(t,y,r)=>[Math.cos(t)*r,y,Math.sin(t)*r];
+    const u=a+.219,v=b-.219;
+    part.quad(at(u,.176,.143),at(v,.176,.143),at(v,.529,.129),at(u,.529,.129),lip,out);
+  }
+  return part;
+}
+
 function makePieces() {
   const P = {};
   // a street lamp: its own +x points over the road
-  P.lamp = new Parts()
-    .box(0, 0, 0, 0.42, 0.55, 0.42, IRON)
-    .tube(0, 0, 0.55, 7.7, 0.105, 0.07, STEEL)
+  P.lamp = streetFoot()
+    .tube(0, 0, .699, 7.7, .105, .07, [65,74,74], 10)
     .box(0.45, 7.62, 0, 0.9, 0.09, 0.09, STEEL)
     .box(1.25, 7.74, 0, 0.8, 0.08, 0.08, STEEL)
     .box(1.95, 7.72, 0, 0.78, 0.13, 0.3, IRON, 0, true)
@@ -211,7 +232,7 @@ function makePieces() {
   P.post.box(0, 2.55, 0.09, 0.32, 0.15, 0.12, BOW, 0, true).box(-0.1, 2.3, 0.09, 0.09, 0.26, 0.11, BOW, 0, true).box(0.1, 2.3, 0.09, 0.09, 0.26, 0.11, BOW, 0, true)
     .box(0, 2.55, -0.09, 0.32, 0.15, 0.12, BOW, 0, true).tube(0, 0, 2.62, 2.9, 0.12, 0.1, FIR, 6);
   // a signal's pole, and one signal head (its own +z faces the drivers it is for)
-  P.pole = new Parts().box(0, 0, 0, 0.4, 0.5, 0.4, IRON).tube(0, 0, 0.5, 6.1, 0.1, 0.075, STEEL);
+  P.pole = streetFoot().tube(0, 0, .699, 6.1, .105, .075, STEEL, 10);
   const YELLOW = [196, 150, 24], BACK = [28, 30, 30];
   P.head = new Parts().box(0, -0.52, 0, 0.36, 1.04, 0.26, YELLOW, 0, true).box(0, -0.6, -0.15, 0.52, 1.2, 0.03, BACK, 0, true);
   [[0.33, [1, 0.1, 0.06], 0], [0, [1, 0.62, 0.05], 1], [-0.33, [0.1, 1, 0.5], 2]].forEach(([y, c, kind]) => {
@@ -453,9 +474,15 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     if(city.island?.grid.reserved(item.x,item.z,1.2))return;
     square(item.x, item.z).items.push(item);
     const {piece,x,z,ux,uz}=item, field=colliders.contacts;
+    if(item.garland){
+      const X=x+ux*item.d,Z=z+uz*item.d;
+      take(X,Z,.58);
+      field?.post('festoon pole',X,0,Z,.092,7.4);
+      return;
+    }
     if(!field || (!piece&&!item.signal))return;
     if(item.signal || piece==='lamp' || piece==='post'){
-      field.post(piece||'signal',x,0,z,.165,piece==='post'?3.1:6);
+      field.post(piece||'signal',x,0,z,.165,piece==='post'?4.06:item.signal?6.1:7.7);
       return;
     }
     if(!bounds[piece]){
@@ -489,31 +516,27 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         const ux = aim[2 * i], uz = aim[2 * i + 1];
         stand({ piece: 'lamp', x, y: 0, z, ux, uz });
         // a string of lights from this lamp over the road to the far pavement
-        const across = (ux, uz) => {
-          let on = false, far = 0;
-          for (let d = 1.5; d <= 36 && !far; d += 0.5) {
-            const k = toKerb(x + ux * d, z + uz * d);
-            if (k < -0.5) on = true;
-            else if (on && k > 1.1) far = d;
-          }
-          return far;
-        };
+        const across = (tx, tz) => festoonRun(toKerb, x, z, tx, tz);
         let wx = ux, wz = uz, far = across(ux, uz);
         // its far pole would stand in front of a lettered Christmas piece: the wire is swung a few degrees
         // along the street, to the nearest place clear of it (and of trees) on the far pavement
-        const clearEnd = (tx, tz, d) => lampSpace(x + tx * d, z + tz * d, .35);
-        if (far > 7 && (!clearEnd(ux, uz, far) || sightBlocked(x + ux * far, z + uz * far, 0.3))) {
+        const clearEnd = (tx, tz, d) => {
+          const X=x+tx*d,Z=z+tz*d;
+          return (lamps.poleFree?.(X,Z)??lampSpace(X,Z,.53)) &&
+            free(X,Z,.56) && onPavement(X,Z,.49);
+        };
+        if (far > 7 && !clearEnd(ux, uz, far)) {
           far = 0;
           for (let deg = 2; deg <= 20 && !far; deg += 2)
             for (const turn of [deg, -deg]) {
               const a = (turn * Math.PI) / 180, tx = ux * Math.cos(a) - uz * Math.sin(a), tz = ux * Math.sin(a) + uz * Math.cos(a), d = across(tx, tz);
-              if (d > 7 && clearEnd(tx, tz, d) && free(x + tx * d, z + tz * d, 0.3) && onPavement(x + tx * d, z + tz * d, 0.3)) {
+              if (d > 7 && clearEnd(tx, tz, d)) {
                 [wx, wz, far] = [tx, tz, d];
                 break;
               }
             }
         }
-        if (far > 7 && onPavement(x + wx * far, z + wz * far, 0.3)) stand({ garland: true, x, z, ux: wx, uz: wz, d: Math.round(far * 2) / 2, style: Math.floor(hash(i, 7, 3) * 3) });
+        if (far > 7) stand({ garland: true, x, z, ux: wx, uz: wz, d: far, style: Math.floor(hash(i, 7, 3) * 3) });
       }
     }
   }
@@ -749,7 +772,10 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       const part = new Parts(), d = it.d, TOP = 7.25, sag = Math.min(1.5, 0.5 + d * 0.045), big = d > 15;
       const y = (s) => TOP - sag * (1 - (2 * s / d - 1) ** 2);
       const GOLD = [1, 0.8, 0.42], WHITE = [1, 0.93, 0.78], ICE = [0.7, 0.88, 1], RED = [1, 0.22, 0.16], WIRE = [34, 36, 40], POLE = [58, 62, 66];
-      part.tube(d, 0, 0, TOP + 0.15, 0.085, 0.06, POLE, 6);
+      part.tube(d,0,0,.104,.091,.091,POLE,8)
+        .tube(d,0,.104,.644,.084,.081,IRON,8)
+        .tube(d,0,.644,.678,.09,.09,[153,127,83],8)
+        .tube(d,0,.678,TOP+.15,.072,.053,POLE,8);
       const n = Math.max(6, Math.round(d / 0.5));
       for (let i = 0; i < n; i++) {
         const s0 = (i / n) * d, s1 = ((i + 1) / n) * d, a = [s0, y(s0), 0], b = [s1, y(s1), 0];

@@ -3,10 +3,44 @@ import assert from 'node:assert/strict';
 import {OrthographicCamera,Vector3} from 'three';
 import {balcony,planter,gardenDoor} from '../../src/island/loggia.js';
 import {tend} from '../../src/neighbours/garden.js';
-import {lampSites} from '../../src/island/kerbs.js';
+import {lampSites,roadEdge,festoonRun} from '../../src/island/kerbs.js';
 import {lightCentre} from '../../src/island/afternoon.js';
 import {parlour,bayDepth,frontGarden} from '../../src/island/parlour.js';
 import {BlockBatch} from '../../src/midtown/blocks-geometry.js';
+
+test('festoon uprights line the kerb rather than the foot of a stoop',()=>{
+  const kerb=roadEdge([{k:0,p:[-44,0,44,0],w:9}]);
+  for(const sign of [1,-1])for(const a of [-.34,-.11,0,.11,.34]){
+    const ux=Math.sin(a),uz=Math.cos(a)*sign;
+    const z=-5.91*sign,run=festoonRun(kerb,0,z,ux,uz);
+    assert.ok(run>9&&Number.isInteger(run*2));
+    const gap=kerb(run*ux,z+run*uz);
+    assert.ok(gap>=.52&&gap<=1.02);
+  }
+  assert.equal(festoonRun(kerb,0,-5.91,1,0),0);
+  assert.equal(festoonRun(kerb,0,-5.91,0,-1),0);
+});
+
+test('neither end of a string of lights can land in water below a riverside road',()=>{
+  const keep=lampSites({trees:[]},()=>1,[],[],(x,z)=>z>2||x<0);
+  assert.equal(keep.poleFree(-5,1),false);
+  assert.equal(keep.poleFree(10,5),false);
+  assert.ok(keep(-1,8,1,0,1).x>0);
+  assert.equal(keep(-10,8,0,0,1),undefined);
+  assert.deepEqual(keep(-10,12,0,0,1),{x:-10,z:0}); // raised deck
+});
+
+test('an overhead light can swing to a free kerb without taking rejected sites',()=>{
+  const city={trees:[-.25,0,7],island:{grid:{reserved:(x,z,r)=>z-r<-.4}}};
+  const fit=lampSites(city,()=>1,[{tx:4,tz:0}]);
+  assert.equal(fit.poleFree(-.3,0),false);
+  assert.equal(fit.poleFree(4,.18),false);
+  assert.equal(fit.poleFree(10,.12),false);
+  for(let n=0;n<4;n++)assert.equal(fit.poleFree(10,.16),true);
+  assert.deepEqual(fit(10,8,.16,1,0),{x:10,z:.16});
+  assert.equal(fit.poleFree(10,1.4),false);
+  assert.equal(fit.poleFree(10,1.43),true);
+});
 
 test('poles and lights stay together clear of trees, shop doors, performers and other lamps',()=>{
   const city={trees:[-.3,0,12],island:{grid:{reserved:(x,z)=>z<-.3}}};

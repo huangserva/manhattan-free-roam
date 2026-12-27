@@ -55,7 +55,12 @@ export function deliveryKit(model,press,ctx){
     if(arc){
       if(!arc.step.owner.visible){roll.visible=false;return;}
       if(t>=arc.settle)return;
-      t+=dt;
+      const before=t;t+=dt;
+      if(before<arc.duration&&t>=arc.duration){
+        const p=ctx.player.pos,f=arc.step;
+        const level=1-Math.hypot(p.x-f.x,p.z-f.z)/36;
+        if(level>0)ctx.audio?.streetSound?.('bundle',level);
+      }
       const q=arc.sample(t);
       roll.position.set(q.x,q.y,q.z);
       roll.rotation.set(q.spin,q.angle,0,'YXZ');
