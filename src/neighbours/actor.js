@@ -118,15 +118,19 @@ export function performer(source,height,kit='',shade=0){
     // A seated reader's weight rests on the third step. Each shoe
     // stays on the first tread while the upper body can lean or turn.
     const shoe=vec(sign*.166,.171+ankle.p.y,sign>0?.486:.455);
-    const foot=vec();
+    const foot=vec(),planted=vec(),footQ=quat(),axisX=vec(1,0,0);
     feet.push(foot);
     const palm=get('HandMiddle1').p.clone().sub(wrist.p),len=palm.length()*.74;
     palm.normalize();
     const palmQ=quat(),goal=vec(),dir=vec(),start=vec(),contact=vec();
     hands.push(contact);
-    sideFns.push((hand,index)=>{
+    sideFns.push((hand,index,strike)=>{
       start.copy(leg.p).add(shift);
-      foot.copy(trouser(start,identity,seated?shoe:ankle.p,identity));
+      if(strike){
+        planted.set(strike[0],strike[1]+ankle.p.y,strike[2]);
+        footQ.setFromAxisAngle(axisX,strike[3]||0);
+        foot.copy(trouser(start,identity,planted,footQ));
+      }else foot.copy(trouser(start,identity,seated?shoe:ankle.p,identity));
       start.copy(arm.p).sub(pivot).applyQuaternion(torso).add(pivot).add(shift);
       dir.set(hand[3]??0,hand[4]??-.8,hand[5]??.32).normalize();
       palmQ.setFromUnitVectors(palm,dir);
@@ -143,10 +147,11 @@ export function performer(source,height,kit='',shade=0){
     mesh.frustumCulled=false;
   }
   const face=vec();
-  const pose=(t,{right,left,turn=0,tilt=0,lean=0,nod=0,gaze=0,bend=0,sit=false})=>{
+  const pose=(t,{right,left,turn=0,tilt=0,lean=0,nod=0,gaze=0,bend=0,sit=false,walk=null})=>{
     const step=.5+.5*Math.sin(2.17*t);
     seated=sit;
-    if(sit)shift.set(.003*Math.sin(t*1.86),.611-.003*step,0).sub(pelvis);
+    if(walk)shift.fromArray(walk.pelvis).sub(pelvis);
+    else if(sit)shift.set(.003*Math.sin(t*1.86),.611-.003*step,0).sub(pelvis);
     else shift.set(.014*Math.sin(t*1.86),-.006*step-bend,0);
     rig.position.copy(shift);
     torso.setFromEuler(rot.set(tilt+.012*step,turn+.018*Math.sin(1.4*t),lean+.012*Math.cos(t*2.06),'YXZ'));
@@ -155,8 +160,8 @@ export function performer(source,height,kit='',shade=0){
     head.turn(look,torso);
     face.copy(head.p).sub(pivot).applyQuaternion(torso).add(pivot).add(shift);
     basis.set(0,.01,.075).applyQuaternion(look);face.add(basis);
-    sideFns[0](right||[-.316,hip.y-.189,.1],0);
-    sideFns[1](left||[.312,hip.y-.189,.096],1);
+    sideFns[0](right||[-.316,hip.y-.189,.1],0,walk?.feet[0]);
+    sideFns[1](left||[.312,hip.y-.189,.096],1,walk?.feet[1]);
   };
   // Curl just the first two knuckles. This turn uses local axes measured
   // in the hand's own bind frame, preserving the thumb's original spread.
@@ -167,7 +172,8 @@ export function performer(source,height,kit='',shade=0){
       if(b)b.rotateOnAxis(yAxis,(label==='Right'?-1:1)*.18);
     }
   }
-  return {rig,pose,face,hands,feet,height,release(){
+  return {rig,pose,face,hands,feet,height,hipHeight:pelvis.y,
+    ankles:[bones.RightFoot.p.y,bones.LeftFoot.p.y],release(){
     for(const m of skins)m.skeleton.dispose();
   }};
 }

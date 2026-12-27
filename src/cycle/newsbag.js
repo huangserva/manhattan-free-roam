@@ -59,7 +59,10 @@ export function deliveryKit(model,press,ctx){
       const q=arc.sample(t);
       roll.position.set(q.x,q.y,q.z);
       roll.rotation.set(q.spin,q.angle,0,'YXZ');
-      if(t>=arc.settle)arc.landing.delivered=true;
+      if(t>=arc.settle){
+        arc.landing.delivered=true;
+        if(ctx.subscribers?.accept(arc,roll)){arc.collected=true;roll.visible=false;}
+      }
       return;
     }
     knuckle.getWorldPosition(hand);
@@ -78,7 +81,7 @@ export function deliveryKit(model,press,ctx){
     hide(){
       // The rider can cycle out of range while the stoop remains in
       // view. Its tile owns this print until the block streams out.
-      if(arc?.landing.delivered&&arc.step.owner.visible){
+      if(arc?.landing.delivered&&!arc.collected&&arc.step.owner.visible){
         for(const slot of ctx.blocks.tiles.values()){
           if(slot.owner===arc.step.owner&&slot.mesh){
             slot.mesh.attach(roll.clone(false));break;

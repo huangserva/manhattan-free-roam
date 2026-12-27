@@ -3,12 +3,12 @@ import {address} from '../midtown/sites.js';
 import {behindWall} from '../midtown/view.js';
 
 // Walls from the very same footprints and vertical extents as addBuilding.
-export function closedWalls(eye,city,colliders){
+export function closedWalls(eye,city,colliders,open){
   const out=[];
   for(const i of colliders.nearbyBuildings(eye.x,eye.z,42)){
     const b=city.buildings[i];
     // Reject cutaways, landmarks with substitute meshes, plazas and arcades.
-    if(!b||colliders.items[i]?.p!==b.p||b.lm!=null||b.m>0||b.h===20||
+    if(!b||b===open||colliders.items[i]?.p!==b.p||b.lm!=null||b.m>0||b.h===20||
        b.o?.length||colliders.doors.some(door=>door.seed===b.s))continue;
     const height=b.h-(b.r||0)-.06;
     if(height<=eye.y)continue;
@@ -46,12 +46,13 @@ export function streetWindow(scene,city,colliders){
     const box=g.boundingBox.clone().applyMatrix4(node.matrixWorld).expandByScalar(.12);
     items.push({node,box,cover:null});
   }
-  let x=Infinity,y=Infinity,z=Infinity,count=-1,walls=[];
+  let x=Infinity,y=Infinity,z=Infinity,count=-1,walls=[],opened;
   function near(eye){
     const dx=x-eye.x,dz=z-eye.z;
-    if(count===colliders.doors.length&&dx*dx+dz*dz<16&&Math.abs(y-eye.y)<2)return;
+    if(opened===scene.userData.hallOpen&&count===colliders.doors.length&&dx*dx+dz*dz<16&&Math.abs(y-eye.y)<2)return;
     x=eye.x;y=eye.y;z=eye.z;count=colliders.doors.length;
-    walls=closedWalls(eye,city,colliders);
+    opened=scene.userData.hallOpen;
+    walls=closedWalls(eye,city,colliders,opened);
     for(const w of walls){
       const X=x-w.x,Z=z-w.z;
       // Give the broadest nearby walls first refusal. A wall is only a

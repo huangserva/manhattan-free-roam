@@ -20,7 +20,7 @@ export function expose(lens,ctx,draw){
   if(!ctx.scene||!ctx.player.colliders?.nearbyBuildings)return draw();
   const frame=new Frustum().setFromProjectionMatrix(
     new Matrix4().multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse));
-  const walls=closedWalls(lens.position,ctx.city,ctx.player.colliders),hidden=[];
+  const walls=closedWalls(lens.position,ctx.city,ctx.player.colliders,ctx.scene.userData?.hallOpen),hidden=[];
   try{
     for(const node of ctx.scene.children){
       if(!node.visible)continue;

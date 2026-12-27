@@ -280,6 +280,7 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style){
   const arch=style===2&&y<1.26;
   const plain=style===0;
   const h=2.218,top=y+h+.415,wide=w+.395;
+  const reveal=g.count;
   g.face(x,y+(arch?1.11:1.294),.061,wide+.097,arch?2.22:2.6,0x241e1d);
   g.face(x,y+1.11,.088,w,h,paint,19);
   if(arch){
@@ -308,10 +309,13 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style){
   if(!plain)g.box(x,top+.149,.384,wide+.38,.096,.339,trim,15);
   g.face(x,y+h+.175,.138,.373,.228,((21+s%77)<<16),13);
   }
+  const first=g.count;
   doorFurniture(g,x,y,w,s);
+  const end=g.count;
   // Wall-mounted lantern. Its bracket touches the jamb.
   const side=s&1?-1:1,X=x+side*(w*.5+.11),Y=y+1.912;
   hallLight(g,X,Y,iron,soot,s);
+  return {reveal,first,end};
 }
 
 export function addPorch(B,b,width,gf,key,road,cover,city,openings){
@@ -375,8 +379,13 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   climber(g,s,w,bay,h,gf,garden&&!((s>>>4)&1)?-side:side);
   B.solid('brownstone plinth',0,0,.079,w,gf,.158);
   if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s);
-  if(n>=3&&stairW>1.672)B.frontSteps?.(door,run,n,stairW,s,road.name);
-  frontDoor(g,door,s,rise,doorW,trim,paint,iron,style);
+  const spot=n>=3&&stairW>1.672&&B.frontSteps?.(door,run,n,stairW,s,road.name);
+  const leaf=frontDoor(g,door,s,rise,doorW,trim,paint,iron,style);
+  if(spot?.step&&n>=4&&doorW>=1.248){
+    // Keep scene objects off the serializable target sent to the throw solver.
+    Object.defineProperty(spot.step,'entry',{value:{...leaf,start,slot:spot.slot,building:b,
+      x:g.x+g.a*door,z:g.z+g.b*door,c:g.a,s:-g.b,n,w:doorW,run,street:road.name,seed:s,paint}});
+  }
   entranceRoof(B,door,rise,doorW,run,s,iron,trim,style===2&&rise<1.26);
   const pick=door<0?slots-1:door>0?0:(s%2?0:slots-1);
   let projecting=false;

@@ -15,7 +15,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals){
+export function streetPanel(ctx,book,stories,journal,locals,paperView){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -100,7 +100,7 @@ export function streetPanel(ctx,book,stories,journal,locals){
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
     passing.hidden=!active||until<=0||!!encounters.journal;
     path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
-    bar.hidden=!active||useTouch||!ride||entry<=0||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
+    bar.hidden=!active||useTouch||!ride||entry<=0||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     if(!active)return;
     if(!clock.hidden)put(clock,trial.coach?L('轻松跟骑','Guided ride'):trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
@@ -165,6 +165,18 @@ export function streetPanel(ctx,book,stories,journal,locals){
       hint=useTouch?L('点车铃，和街坊打招呼留影','Tap the bell for a portrait'):
         L('L 响铃，和街坊打招呼留影','L Ring to greet & photograph');
       badge=locals.album.taken.has(artist.id)?'✓':'◇';
+    }
+    const morning=!trial&&!hunt&&!site&&!book.task&&ride&&paperView?.stage;
+    if(morning){
+      badge='✉';
+      label=L('佩里街的早报','The morning paper');
+      hint=morning==='offer'?
+        (useTouch?L('点车铃看送报，前进就能出发','Bell for delivery · pedal to go'):
+          L('L 响铃看送报　W 出发','L Watch the delivery    W Ride')):
+        morning==='hello'?(useTouch?L('再点车铃，和邻居打招呼','Ring again to say hello'):
+          L('再按 L 和邻居打招呼','L Ring again to say hello')):
+          (useTouch?L('随时可以滑动视角或出发','Look around or ride anytime'):
+            L('移动鼠标看四周　W 出发','Mouse to look    W Ride'));
     }
     if(waiting>1.08&&!artist){
       if(cycle.reason==='pedestrian'||cycle.reason==='car'){

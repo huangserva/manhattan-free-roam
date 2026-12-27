@@ -80,8 +80,10 @@ function context(g,colliders,slot,x0,z0,roads){
       // choose the front steps reserved for a resident or their belongings.
       else if(n>=3&&w>1.66){
         const d=run-.134;
-        (slot.landings??=[]).push({x:g.x+g.a*door-g.b*d,z:g.z+g.b*door+g.a*d,
-          y:.171,angle:-Math.atan2(g.b,g.a),owner:slot.owner});
+        const step={x:g.x+g.a*door-g.b*d,z:g.z+g.b*door+g.a*d,
+          y:.171,angle:-Math.atan2(g.b,g.a),owner:slot.owner};
+        (slot.landings??=[]).push(step);
+        return {slot,step};
       }
     },
     inside:(x,z)=>x>=x0&&x<x0+span&&z>=z0&&z<z0+span,
