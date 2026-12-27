@@ -1,0 +1,35 @@
+.mh-atlas .mh-boxoffice[open]{
+  height:auto;gap:0;float:none;margin:auto;padding:0;
+  width:min(940px,94vw);grid-template-columns:minmax(0,1.85fr) minmax(238px,1fr);
+  background:#142d36;color:#fff2ce;overflow:auto;border:1px solid #d5a36666;
+}
+.mh-atlas .mh-boxoffice .mh-news-back{
+  position:absolute;top:7px;right:7px;grid-area:auto;width:36px;height:36px;
+  background:#10252b;border-radius:50%;border:1px solid #ffefca42
+}
+.mh-marquee{
+  display:grid;align-items:center;min-width:0;
+  background:repeating-linear-gradient(128deg,#10252b,#10252b 12px,#14282d 12px,#14282d 14px);
+  padding:clamp(16px,3vw,37px)
+}
+.mh-pair{width:100%;height:auto;transform:rotate(-4deg);filter:drop-shadow(-5px 9px 4px #0006)}
+.mh-balcony{padding:44px 22px 26px;text-align:left}
+.mh-balcony small{font:700 11px/1.6 system-ui,sans-serif;letter-spacing:.13em;color:#ffc878}
+.mh-balcony h2{font:700 clamp(21px,2.6vw,28px)/1.24 Georgia,serif;color:#ffedbb;margin:10px 0 19px}
+.mh-balcony p{font:400 16px/1.79 Georgia,serif;margin:0;color:#f8f1d9}
+.mh-balcony b{display:block;text-align:right;font:italic 16px/1.5 Georgia,serif;margin:5px 0 22px}
+.mh-balcony a.mh-stubs,.mh-balcony button.mh-home{
+  display:block;width:100%;box-sizing:border-box;cursor:pointer;text-align:center;font:700 15px/21px system-ui;
+  padding:11px 6px;color:#fff0c5;text-decoration:none;border:1px solid #f5b87377;border-radius:3px
+}
+.mh-balcony button.mh-home{color:#152e37;background:#ffd58e;margin-top:11px}
+.mh-balcony a:hover,.mh-balcony button:hover{filter:brightness(1.14)}
+@media(max-width:640px){
+  .mh-atlas .mh-boxoffice[open]{grid-template-columns:1fr}
+  .mh-marquee{padding:28px 21px 14px}
+  .mh-pair{max-width:380px;justify-self:center}
+  .mh-balcony{padding:14px 20px 18px}
+  .mh-balcony p{font-size:15px}
+  .mh-balcony h2{margin:4px 0 9px}
+  .mh-balcony b{margin:4px 0 12px}
+}

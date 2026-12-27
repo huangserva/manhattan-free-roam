@@ -1,4 +1,5 @@
 import {L} from '../lang.js';
+import {matinee} from '../matinee/run.js';
 import {theatreRow} from '../matinee/theatres.js';
 import {createTrades} from '../trades/index.js';
 import {parkRider} from '../cycle/company.js';
@@ -79,7 +80,8 @@ export function islandGame(ctx){
     return true;
   });
   const news=streetNews(ctx,locals,sight,go,lookAtResident);
-  cycle.paperCoach=(pos,yaw)=>route.coach(pos,yaw)||news.coach(pos,yaw);
+  const coffee=city.island&&matinee(ctx,storage,stages,go);
+  cycle.paperCoach=(pos,yaw)=>route.coach(pos,yaw)||news.coach(pos,yaw)||coffee?.coach(pos,yaw);
   const buskerView=streetView(ctx);
   const {lantern}=locals;
   function cinema(){
@@ -90,12 +92,12 @@ export function islandGame(ctx){
   }
   // Never take the bell from a passing rider or an encounter. The
   // printed headline doubles as a reading shortcut when stopped.
-  const asking=()=>!!atlas&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
+  const asking=()=>!!atlas&&!coffee?.active&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
     !locals.subject&&!paperView.stage&&!locals.album.active;
   const byRack=()=>asking()&&!!locals.album.cover&&atPaperBox(player,cycle,locals.stands.near,sight);
   const bySeller=()=>asking()&&!!locals.list.length&&!lantern?.visible&&news.at();
   const trainCount=()=>railway&&asking()?railway.count():-1;
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway);
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -140,13 +142,13 @@ export function islandGame(ctx){
   // Travelling, making a detour or trying a course never forfeits a stamp.
   // A paid-off leg remains active until the player leaves or switches jobs.
   function resetRoute(){
-    partner.stop();route.cancel();news.clear();
+    partner.stop();route.cancel();news.clear();coffee?.clear();
     trial=null;hunt=null;nav.setDestination(null);
   }
   function cancel(){resetRoute();}
   function abandon(){book.start(null);resetRoute();}
   function guide(dest){
-    if(trial||hunt||route.active)resetRoute();
+    if(trial||hunt||route.active||coffee?.active)resetRoute();
     nav.setDestination(getPoint(dest));return true;
   }
   function weather(v,fall=false){
@@ -319,16 +321,17 @@ export function islandGame(ctx){
   }
   function command(code){
     if(code==='KeyI'&&atlas){
+      if(coffee?.fresh){atlas.open('ticket');return true;}
       const rail=railway?.fresh&&locals.album.cover?.site.kind==='rail';
       atlas.open(rail||route.issued||news.read()||paperView.issued(locals.album.cover)?'morning':undefined);
       return true;
     }
     if(code==='KeyB'&&player.mode==='walk'){
-      if(player.cycling){player.stopCycle();stopTime();}else ride(true);
+      if(player.cycling){coffee?.clear();player.stopCycle();stopTime();}else ride(true);
       return true;
     }
     if(player.cycling&&code==='KeyL'){
-      if(route.ring())return true;
+      if(route.ring()||coffee?.ring())return true;
       if(byRack()){
         ctx.audio?.streetSound?.('newsprint',.85);
         atlas.open('morning');
@@ -387,9 +390,10 @@ export function islandGame(ctx){
       book.tick(dt,cycle.distance);
     }
     timed(dt);
-    if(trial||route.active)messenger.stop();
+    coffee?.update(dt,valid,asking()&&!lantern?.visible);
+    if(trial||route.active||coffee?.active)messenger.stop();
     partner.update(dt,trial,valid);
-    if(!trial&&!route.active)messenger.update(dt,valid);
+    if(!trial&&!route.active&&!coffee?.active)messenger.update(dt,valid);
     subscriber.update(valid?dt:0);
     const delivering=route.active;
     route.update(dt,valid);
@@ -410,7 +414,12 @@ export function islandGame(ctx){
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
     },
-    route,cinema,news,railway,stages,
+    route,cinema,news,railway,stages,coffee,
+    matinee(){
+      if(!coffee||book.task||route.active||trial||hunt||!coffee.start())return false;
+      nightNow(0);weather(false,true);
+      return true;
+    },
     express(){
       if(!railway||book.task||route.active||trial||hunt||!go(trainView(),true))return false;
       cycle.pitch=-.034;cycle.lookAge=0;

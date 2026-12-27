@@ -73,6 +73,7 @@ export class Cycle {
   stop(why='') {
     if(!this.mounted)return false;
     this.mounted=false;
+    this.cupGrip=null;
     this.rig?.hide();
     const p=this.player;
     p.thirdPerson=this.previousThird;

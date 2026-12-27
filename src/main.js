@@ -108,6 +108,10 @@ if (useTouch) {
   document.body.classList.add('touch');
   if (document.body.dataset.ride === 'cinema') document.querySelector('.quarter-script').textContent =
     L('点「响铃」请放映师开场。再点一次，给石柱上的夜空添一朵烟花。','Tap Bell to light up Federal Hall. Tap again to paint the sky with fireworks.');
+  if (document.body.dataset.ride === 'train') document.querySelector('.quarter-script').textContent =
+    L('等红色和银色列车一起经过，点「响铃」拍照。点「全岛」看特刊。','Tap Bell as the red and silver trains pass together. Tap Guide to read the special edition.');
+  if (document.body.dataset.ride === 'coffee') document.querySelector('.quarter-script').textContent =
+    L('向前推住左摇杆。停在条纹伞旁时点「响铃」接过咖啡。继续向前骑，到了剧院再响铃。','Hold the left stick forward. Tap Bell at the cart, then again at the theatre.');
   if (document.body.dataset.ride === 'news') document.querySelector('.quarter-script').textContent =
     L('点「响铃」问路。向上推住左边摇杆，单车会在气球旁停下。再点「响铃」拍张照片。','Tap Bell to ask the seller. Hold the left stick forward to stop by the balloons. Tap Bell again to take a photo.');
   if (document.body.dataset.ride === 'post') {
@@ -1128,7 +1132,8 @@ async function boot() {
     if(document.body.dataset.ride!=='park'||!island.park()){
       const params=new URLSearchParams(location.search);
       const cinema=params.get('show')==='wall'&&island.cinema()||
-        params.get('show')==='train'&&island.express();
+        params.get('show')==='train'&&island.express()||
+        params.get('show')==='coffee'&&island.matinee();
       const news=!cinema&&params.get('news')==='1'&&island.kiosk();
       if(!cinema&&!news&&(params.get('post')!=='1'||!island.post())){
         island.perry();

@@ -16,7 +16,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -112,10 +112,10 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     tag.hidden=!active;
     if(!ride)stack.length=0;
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
-    passing.hidden=!active||until<=0||!!encounters.journal;
+    passing.hidden=!active||until<=0||!!encounters.journal||!!coffee?.active;
     const firstTip=nav.dest?.placeType==='gazette'&&nav.dest.stop;
     path.hidden=!active||!!site||!nav.dest||firstTip||!nav.route?.legs?.length;
-    bar.hidden=!active||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
+    bar.hidden=!active||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||coffee?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     chessDiagram(active&&ride&&!trial&&!hunt&&!site&&!book.task&&Math.abs(cycle.speed)<.18&&
       !encounters.journal&&path.hidden?locals?.study:null);
@@ -305,12 +305,15 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
       else hint=ringing+L('，试试让两列车同框',' · Try for two trains');
       bar.hidden=true;
     }
+    const visit=ride&&coffee?.hud();
+    if(visit)({badge,label,hint}=visit);
     if(route?.active&&ride){
       ({badge,label,hint}=route.hud());
     }
     if(waiting>1.08&&!artist&&!rack&&!kiosk){
       if(cycle.reason==='pedestrian'||cycle.reason==='car'){
         hint=cycle.reason==='pedestrian'?L('等行人走过，就能继续骑','Give pedestrians a moment to cross'):
+          coffee?.active?L('等车通过后，按住前进就能继续骑','Let traffic clear, then pedal ahead'):
           L('等车通过，或松开前进键转向','Let traffic clear or release forward to turn');
       }else if(cycle.reason==='door'){
         hint=useTouch?L('请下车后步行进店','Dismount to enter'):L('B 下车，步行进店','B Dismount to enter');

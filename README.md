@@ -10,6 +10,20 @@
 | :---: | :---: | :---: |
 | ![骑手拿着头版印有上一站故事的卷报](docs/island/perry-delivery.webp) | ![住户从门厅出来，沿着台阶走下来](docs/island/perry-reader.webp) | ![收到早报的住户举手向你致意](docs/island/perry-door.webp) |
 
+### [最后一杯 · 从咖啡车骑到榆树剧院](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=coffee)
+
+西 42 街的条纹伞下，咖啡摊主想请你帮个忙。剧院就要开场了，检票员丹尼还没来得及喝口热咖啡。
+
+| 停到伞边 | 把咖啡递给丹尼 | 抬头看剧院 |
+| :---: | :---: | :---: |
+| ![咖啡摊主举着纸杯向骑手招手](docs/island/elm-0wait.webp) | ![检票员接过热咖啡，递过两张楼座票](docs/island/elm-1give5.webp) | ![榆树剧院的灯亮起，当晚的剧目是《最后一杯》](docs/island/elm-1exit.webp) |
+
+按住 `W` 骑到伞边，停稳后松手，按 `L` 接过咖啡。再骑约 303 米，到剧院停稳后按 `L` 递出杯子。等灯亮起，按 `I` 看戏票。手机上推住左摇杆骑行，点「响铃」交接，点「全岛」看戏票。想看图里的夜景，电脑上可以按 `T`。下次打开同一浏览器，也可以在全岛地图的「街坊」里找到戏票。
+
+[Ride The Last Cup in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=coffee) · Hold **W**, release at each stop and ring with **L**. Look up at the lights, then press **I** for two balcony seats.
+
+咖啡车、剧目和这段绿色自行车道是为游戏设计的。骑行过程中可以自己转向，按 `B` 可以下车结束这趟投递。
+
 ### [在哈莱姆拍下两列交会的地铁](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=train)
 
 停在西 125 街，听车轮压过钢轨。等红色快车和银色慢车同时驶上钢拱桥，按 `L` 或点车铃。按 `I` 或点「全岛」读这一刻的特刊。沿着报纸上的线索，还能去街角跟双绳跳的街坊打招呼。

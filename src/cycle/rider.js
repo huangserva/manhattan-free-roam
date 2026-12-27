@@ -222,7 +222,16 @@ export function fitRider(model,bank,finish,guest=false) {
       const pitch=!guest&&state.toss?.side===side?state.toss:null;
       const hello=guest?(side<0?state.greet||0:0)
         :state.waveSide===side&&!state.brake&&!state.wait&&Math.abs(state.speed)<.97?state.wave||0:0;
-      if(pitch){
+      const cup=!guest&&side===1?state.cupGrip:null;
+      if(cup){
+        // The left brake remains covered. Reach across the lid from the
+        // right, keeping the wrist outside the corrugated paper sleeve.
+        raised.copy(cup.point);
+        raised.x+=.044;raised.y+=.008;raised.z+=.179;
+        wrist.lerp(raised,cup.amount);
+        lifted.setFromAxisAngle(Z,-1.18).multiply(straight);
+        palm.slerp(lifted,cup.amount);
+      }else if(pitch){
         // The parked rider keeps the other hand on the brake. Draw the
         // elbow back and extend through release, then recover the grip.
         const {age:t}=pitch,smooth=T.MathUtils.smoothstep;
@@ -247,7 +256,11 @@ export function fitRider(model,bank,finish,guest=false) {
         const bendsForHand=digit===0?brakeFinger[state.brake?1:0]:bends;
         for(let i=0;i<3;i++){
           joints[i+1].copy(bendsForHand[i]).premultiply(turn);
-          if(pitch){
+          if(cup){
+            const fold=cup.close*(i+1)*.446;
+            turnFinger.setFromAxisAngle(Y,fold).multiply(lifted);
+            joints[i+1].slerp(turnFinger,cup.amount);
+          }else if(pitch){
             const smooth=T.MathUtils.smoothstep;
             const lift=smooth(pitch.age,0,.353)*(1-smooth(pitch.age,.715,1.14));
             // Open in sequence as the bundle leaves the fingertips.

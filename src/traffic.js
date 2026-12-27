@@ -140,6 +140,36 @@ function crossesBike(p,car,x,y,z,h){
   return false;
 }
 
+const cross={x:0,z:0,h:0},after={x:0,z:0,h:0};
+// Fit a turn in lane space. A 21 m avenue can have its outside lane
+// almost 7 m from the graph node. Easing between two signed lane offsets
+// at that node would swing a van across the perpendicular cycle lane.
+function corner(graph,c){
+  const into=c.de,out=c.next;
+  if(!out)return null;
+  graph.pose(into,into.edge.len,c.lat,cross);
+  const lane=Math.min(c.lane,graph.laneCount(out.edge)-1);
+  graph.pose(out,0,graph.laneOffset(out.edge,lane),after);
+  const sin=Math.sin(cross.h),cos=Math.cos(cross.h),u=Math.sin(after.h),v=Math.cos(after.h);
+  const det=cos*u-sin*v;
+  if(Math.abs(det)<.57)return null;
+  const x=after.x-cross.x,z=after.z-cross.z;
+  const a=-(x*v+z*u)/det,b=-(x*cos+z*sin)/det;
+  const R=Math.max(4.8+c.half*.57,Math.max(Math.abs(a),Math.abs(b))+1.91);
+  const start=Math.min(into.edge.len*.46,R-a),end=Math.min(out.edge.len*.46,R+b);
+  if(Math.min(start,end,start+a,end-b)<.51)return null;
+  return {start,end,heading:cross.h,sign:Math.sign(det),x:cross.x-start*sin,z:cross.z+start*cos,
+    u:after.x+end*u,v:after.z-end*v,
+    mx:cross.x+a*sin,mz:cross.z-a*cos};
+}
+function bend(turn,d,out){
+  const {start,end,x,z,mx,mz,u,v}=turn;
+  if(d<=-start||d>=end)return;
+  const t=(d+start)/(start+end),s=1-t;
+  const ax=s*x+t*mx,az=s*z+t*mz,bx=s*mx+t*u,bz=s*mz+t*v;
+  out.x=s*ax+t*bx;out.z=s*az+t*bz;out.h=Math.atan2(bx-ax,az-bz);
+}
+
 export class Traffic {
   constructor(graph, available = []) {
     this.graph = graph;
@@ -252,14 +282,19 @@ export class Traffic {
     this.graph.pose(c.de, c.de.edge.len, 0, tmp);
     const heading = tmp.h;
     let total = 0;
+    const outer=this.graph.laneCount(c.de.edge)-1;
     const weights = options.map((d) => {
       this.graph.pose(d, 0, 0, tmp);
-      const w = Math.abs(wrap(tmp.h - heading)) < 0.6 ? 6 : 1.4;
+      const delta=wrap(tmp.h-heading);
+      if(outer&&((delta>.6&&c.lane!==outer)||(delta<-.6&&c.lane!==0)))return 0;
+      const w = Math.abs(delta) < 0.6 ? 6 : 1.4;
       total += w;
       return w;
     });
+    // At a forced turn there may be no straight road ahead.
+    if(!total)return options[Math.floor(Math.random()*options.length)];
     let t = Math.random() * total;
-    for (let i = 0; i < options.length; i++) if ((t -= weights[i]) < 0) return options[i];
+    for (let i = 0; i < options.length; i++) if ((t -= weights[i]) < 0)return options[i];
     return options[0];
   }
 
@@ -298,7 +333,10 @@ export class Traffic {
 
     // junction ahead: choose where to go, wait for our turn, and don't enter a blocked exit
     if (remain < (c.de.light?26:12) + c.v * 2) {
-      if (!c.next) c.next = this._next(c);
+      if (!c.next) {
+        c.next=this._next(c);
+        c.arc=corner(g,c);
+      }
       const node = c.de.to;
       if (!c.next) {
         if (remain < 2) c.done = true; // road leaves the map
@@ -345,6 +383,24 @@ export class Traffic {
       }
     }
 
+    // Never turn across the bicycle lane with a rider alongside the
+    // vehicle, or closing before its tail will clear the bend.
+    let stopBefore=Infinity;
+    if(rider&&c.arc&&Math.abs(rider.pos.y-1.7-c.y)<1.5){
+      const a=c.arc,space=remain-a.start;
+      if(space>=-.001&&space<16){
+        const dx=rider.pos.x-a.x,dz=rider.pos.z-a.z;
+        const cos=Math.cos(a.heading),sin=Math.sin(a.heading);
+        const forward=dx*sin-dz*cos,side=(dx*cos+dz*sin)*a.sign;
+        const limit=Math.min(25,c.half+1.4+Math.max(0,(rider.speed||0)-c.v)*1.64+Math.min(6,(rider.speed||0)*.7));
+        if(side>1.18&&side<4.7&&forward>-limit-space&&forward<a.end+c.half+2&&
+           Math.cos(rider.yaw-a.heading)>.85){
+          c.yieldBike=true;
+          stopBefore=Math.max(0,space-.61);
+          free=Math.min(free,stopBefore);
+        }
+      }
+    }
     const top = SPEED[e.cls] * c.pace;
     const target = free === Infinity ? top : Math.max(0, Math.min(top, free * 0.9));
     c.v += Math.max(-10 * dt, Math.min(3.2 * dt, target - c.v));
@@ -352,6 +408,7 @@ export class Traffic {
     // The light can turn amber just before the front bumper reaches
     // the line, with less than a single timestep remaining.
     if (c.v * dt > redLine) c.v = redLine / dt;
+    if(c.v*dt>stopBefore)c.v=stopBefore/dt;
     c.stuck = c.v < 0.2 ? c.stuck + dt : 0;
     if (c.stuck > 40) c.done = true; // hopelessly jammed: quietly remove
 
@@ -363,8 +420,24 @@ export class Traffic {
     const de=advance||c.de;
     if(advance)distance-=e.len;
     const lane=advance?Math.min(c.lane,g.laneCount(de.edge)-1):c.lane;
-    const lat=c.lat+(g.laneOffset(de.edge,lane)-c.lat)*Math.min(1,dt*2);
+    // A lateral offset only makes sense in its own street frame. Carrying
+    // the outer lane of an avenue round a right-angle turn put vehicles
+    // on the far pavement. On a through movement keep the old line until
+    // the tail has cleared the crossing, if the exit width allows it.
+    // Only the path target changes. The body still eases and sweeps below.
+    const goal=g.laneOffset(de.edge,lane);
+    let lat=c.lat+(goal-c.lat)*Math.min(1,dt*2);
+    if(advance||c.enteredFrom&&distance<7+c.half){
+      if(advance&&!c.arc)g.pose(de,0,0,tmp);
+      const strip=de.edge.cls===0?0:PARK;
+      const fits=Math.abs(c.lat)+CAR_TYPES[c.type].w*.5+.06<=de.edge.w*.5-strip;
+      if(advance&&(c.arc||Math.abs(wrap(tmp.h-c.h))>.55))lat=goal;
+      else if(fits&&Math.abs(c.lat-goal)<2.5)lat=c.lat;
+    }
     g.pose(de,distance,lat,tmp);
+    if(c.arc&&!advance)bend(c.arc,distance-e.len,tmp);
+    if(c.tailArc&&!advance)bend(c.tailArc,distance,tmp);
+    if(c.arc&&advance)bend(c.arc,distance,tmp);
     const k=1-Math.exp(-dt*7);
     const x=c.x+(tmp.x-c.x)*k,z=c.z+(tmp.z-c.z)*k,y=c.y+(tmp.y-c.y)*k;
     let h=c.h+wrap(tmp.h-c.h)*(1-Math.exp(-dt*5));
@@ -380,6 +453,7 @@ export class Traffic {
     }
     if(advance){
       this._leave(c);
+      c.tailArc=c.arc;c.arc=null;
       c.enteredFrom=c.de;
       c.de=de;c.next=null;
       de.cars.push(c);

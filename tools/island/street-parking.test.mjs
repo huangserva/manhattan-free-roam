@@ -5,6 +5,7 @@ import {CAR_TYPES,parkCars} from '../../src/cars.js';
 import {crossingTest} from '../../src/island/crosswalks.js';
 import {clearViews,finishesFor,residentialRow} from '../../src/island/parking-rows.js';
 import {callSheet} from '../../src/neighbours/places.js';
+import {loadingBays,stopAt} from '../../src/matinee/path.js';
 import {stops} from '../../src/cycle/delivery-stops.js';
 
 const road={k:0,c:2,p:[14,720,14,987],w:8.5,l:1,o:1};
@@ -33,7 +34,11 @@ test('editing one row leaves all later variations on unrelated streets unchanged
 
 test('instant photos and paper throws have a clear line across the parking strip',()=>{
   const clips=crossingTest([],clearViews()),site=callSheet();
-  assert.equal(clearViews().length,site.length+stops.length);
+  assert.equal(clearViews().length,site.length+stops.length+loadingBays().length);
+  for(const i of [0,1]){
+    const p=stopAt(i);
+    assert.ok(clips({...p,h:p.yaw},CAR_TYPES.taxi));
+  }
   for(const row of site){
     for(const t of [0,.12,.28,.5,.67,.95,1]){
       const pos={x:row.lead.x*(1-t)+row.tx*t,z:row.lead.z*(1-t)+row.tz*t,h:row.lead.yaw};

@@ -1,3 +1,4 @@
+import {openTicket} from '../matinee/ticket.js';
 import {L,EN} from '../lang.js';
 import {doorLink} from './shop-link.js';
 import {districtAt,districtHere,shopKinds,distance,metres} from './boroughs.js';
@@ -166,11 +167,17 @@ export function createAtlas(ctx,api){
         if(api.news?.available)button(results,'mh-read mh-question',L('到报亭问路 · 东 36 街','Ask the news seller · East 36th'),()=>{
           if(api.kiosk())close();
         });
+        if(api.coffee)button(results,'mh-read mh-coffee',L('送咖啡 · 西 42 街','The Last Cup · West 42nd'),()=>{
+          if(api.matinee())close();
+        });
         if(api.railway)button(results,'mh-read mh-train',L('拍高架列车 · 西 125 街','Photograph the El · West 125th'),()=>{
           if(api.express())close();
         });
       }
       if(tab==='events'&&peopleView(gallery.value)&&!search.value){
+        if(api.coffee?.shows)button(results,'mh-read mh-seats',L('榆树剧院的戏票','Elm Theatre tickets'),()=>{
+          openTicket(dlg,api.coffee,close,false);
+        });
         const edition=(item,text)=>{
           const read=button(results,item===album.train?'mh-read mh-special':'mh-read',null,()=>readPaper(false,item));
           const photo=element('img',read);photo.alt='';photo.src=item.data;
@@ -397,8 +404,10 @@ export function createAtlas(ctx,api){
     // The street shortcut exits straight back to the rider. Keep one pause /
     // focus owner, without building the concealed map or decoding the album.
     const paper=key==='morning'&&!!album.cover;
-    dlg.classList.toggle('mh-reading',paper);
+    const ticket=key==='ticket'&&!!api.coffee?.shows;
+    dlg.classList.toggle('mh-reading',!!(paper||ticket));
     dlg.showModal();
+    if(ticket){openTicket(dlg,api.coffee,close,true);return;}
     if(paper){readPaper(true);return;}
     galleryChoices();refreshDistricts();
     progress.replaceChildren();

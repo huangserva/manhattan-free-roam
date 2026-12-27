@@ -1,6 +1,7 @@
 // Follow short runs of parked cars with a break left for loading.
 // Crossing strips, cycle lanes and the last few metres of a house call
 // still take priority. A block's variations live outside the fleet RNG.
+import {loadingBays} from '../matinee/path.js';
 import {stops} from '../cycle/delivery-stops.js';
 import {perry} from './courses.js';
 import {callSheet} from '../neighbours/places.js';
@@ -16,7 +17,7 @@ export function clearViews(){
     const x=perry.x+a*u,z=perry.z+b*u;
     lanes.push({p:[x-lead*a,z-lead*b,x-side*6*b,z+side*6*a],radius:1.18});
   }
-  return lanes;
+  return lanes.concat(loadingBays());
 }
 
 function hash(q){

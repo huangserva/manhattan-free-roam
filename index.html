@@ -153,6 +153,18 @@
         setCopy('#overlay-title','华尔街露天影院','Wall Street Cinema');
         setCopy('.quarter-script','放映师在等你的车铃。按 L 开场，看看联邦大厅的八根石柱。再响一次铃，给夜空添一朵烟花。','The projectionist is waiting for your bell. Press L to light up the columns of Federal Hall. Ring again for fireworks.');
         setCopy('.quarter-help','L 响铃　W 骑行　B 下车　鼠标 转头','L Bell　W Ride　B Dismount　Mouse Look');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='train') {
+        document.body.dataset.ride = 'train';
+        document.getElementById('district-name').textContent = 'BROADWAY   /   WEST 125TH ST';
+        setCopy('#overlay-title','高架桥下的相遇','Under the El');
+        setCopy('.quarter-script','听见车轮声，抬头看看高架桥。等红色和银色列车一起经过，按 L 拍下它们，再按 I 看街坊特刊。','Look up as the tracks begin to rumble. Press L when the red and silver trains pass together. Open the special edition with I.');
+        setCopy('.quarter-help','L 拍照　I 特刊　W 骑行　B 下车','L Photo　I Special edition　W Pedal　B Dismount');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='coffee') {
+        document.body.dataset.ride = 'coffee';
+        document.getElementById('district-name').textContent = 'ELM THEATRE   /   WEST 42ND ST';
+        setCopy('#overlay-title','最后一杯','The Last Cup');
+        setCopy('.quarter-script','西 42 街还有一杯热咖啡。按住 W 骑到条纹伞旁，按 L 接过咖啡。继续往前骑，到了剧院再响一次铃。','One more coffee on West 42nd. Hold W to pull up at the striped umbrella. Press L to take it. Ride on and ring again at the theatre.');
+        setCopy('.quarter-help','W 骑行　L 响铃　T 昼夜　B 下车　I 全岛地图','W Pedal　L Bell　T Day or night　B Dismount　I Guide');
       } else if (rideEntry && entry === 'ride' && params.get('news')==='1') {
         document.body.dataset.ride = 'news';
         document.getElementById('district-name').textContent = 'MURRAY HILL   /   EAST 36TH ST';
@@ -195,6 +207,8 @@
       if(atShop && entry==='shop' && params.has('door'))translated.set('door',params.get('door'));
       if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');
+      if(document.body.dataset.ride==='train')translated.set('show','train');
+      if(document.body.dataset.ride==='coffee')translated.set('show','coffee');
       if(document.body.dataset.ride==='cinema')translated.set('show','wall');
       for (const key of ['island', 'touch']) {
         if (params.get(key) === '0' || params.get(key) === '1') translated.set(key, params.get(key));

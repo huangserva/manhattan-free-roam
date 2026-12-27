@@ -505,6 +505,18 @@ export class GameAudio {
     }else if(kind==='sole'){
       this.#noiseHit(t,'bandpass',762,317,.18*a,.004,.123);
       this.#noiseHit(t+.037,'highpass',4192,2442,.023*a,.014,.107);
+    }else if(kind==='boiler'){
+      this.#noiseHit(t,'highpass',3445,900,.037*a,.143,.55);
+      this.#noiseHit(t+.053,'bandpass',1265,640,.051*a,.078,.816);
+    }else if(kind==='cupCatch'||kind==='lid'){
+      this.#noiseHit(t,'bandpass',721,291,.148*a,.002,.103);
+      this.#noiseHit(t+.023,'bandpass',1560,1280,.053*a,.01,.134);
+      if(kind==='cupCatch')this.#tone(t+.03,'sine',1982,1713,.02,.019*a,.001,.066);
+    }else if(kind==='stageDoor'){
+      this.#noiseHit(t,'bandpass',1193,508,.09*a,.003,.106);
+      // Brief, inharmonic decay of the brass foyer bell.
+      for(const [hz,vol] of [[1103,.052],[2179,.014],[3238,.018],[5181,.008]])
+        this.#tone(t+.044,'sine',hz,hz*.996,.07,vol*a,.004,.714);
     }else if(kind==='newsprint'){
       this.#noiseHit(t,'bandpass',1855,5238,.116*a,.062,.187);
       this.#noiseHit(t+.14,'bandpass',3896,1291,.177*a,.096,.24);
