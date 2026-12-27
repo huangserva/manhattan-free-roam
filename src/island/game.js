@@ -5,7 +5,8 @@ import {buildCycle} from '../cycle/bicycle.js';
 import {morning} from '../cycle/morning.js';
 import {streetCarrier} from '../cycle/paper-rider.js';
 import {subscribers} from '../neighbours/subscriber.js';
-import {neighbourhood} from '../neighbours/index.js';
+import {neighbourhood,sight} from '../neighbours/index.js';
+import {atPaperBox} from './paper-boxes.js';
 import {nearestLab,streetLab,windowView} from '../neighbours/lab.js';
 import {streetStories} from '../passing/index.js';
 import {albumPlaces} from '../midtown/album-places.js';
@@ -63,7 +64,12 @@ export function islandGame(ctx){
   const lab=rooms&&locals.list.length?streetLab(locals,storage):null;
   if(lab)rooms.setLab(lab);
   const paperView=morning(ctx,messenger,subscriber);
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView);
+  // Never take the bell from a passing rider or an encounter. The
+  // printed headline doubles as a reading shortcut when stopped.
+  const byRack=()=>!!atlas&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
+    !locals.subject&&!paperView.stage&&!!locals.album.cover&&!locals.album.active&&
+    atPaperBox(player,cycle,locals.stands.near,sight);
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -295,6 +301,11 @@ export function islandGame(ctx){
       return true;
     }
     if(player.cycling&&code==='KeyL'){
+      if(byRack()){
+        ctx.audio?.streetSound?.('newsprint',.85);
+        atlas.open('morning');
+        return true;
+      }
       if(player.ringBell()){
         const wave=subscriber.ring();
         const visit=wave&&paperView.stage==='hello'&&!trial&&!hunt&&!book.task;

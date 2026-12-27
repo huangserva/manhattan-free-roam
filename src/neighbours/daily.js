@@ -58,13 +58,17 @@ export function printingPress(){
     img.src=edition.data;
   }
   let material;
-  function print(parent,folded=false){
+  function paper(){
     if(!front){
       front=document.createElement('canvas');front.width=768;front.height=512;
       ink=new T.CanvasTexture(front);ink.colorSpace=T.SRGBColorSpace;ink.anisotropy=4;
       material=new T.MeshBasicMaterial({map:ink,side:T.DoubleSide});
       typeset();
     }
+    return ink;
+  }
+  function print(parent,folded=false){
+    paper();
     if(folded){
       // A single folded page on the rack. Share the live newsprint
       // texture with the full spread in the stoop readers' hands.
@@ -87,5 +91,5 @@ export function printingPress(){
     parent.add(page);
     return page;
   }
-  return {print,update,get edition(){return edition?.site.key;}};
+  return {print,update,paper,get edition(){return edition?.site.key;}};
 }

@@ -7,6 +7,9 @@
 // The whole of Midtown would be millions of triangles, so only the ground near the camera exists: the
 // map is cut into squares of CHUNK metres, each square's pieces are listed once (cheap), and its meshes
 // are made when the camera comes within NEAR and thrown away beyond FAR.
+import {detailLayer} from './island/afternoon.js';
+import {newsBoxes,fitsNewsBoxes} from './island/paper-boxes.js';
+import {notices,inkNotice,kerbNotice,mountNotice,bracket,hangNotice} from './island/kerb-signs.js';
 import { roadEdge, festoonRun } from './island/kerbs.js';
 import { isRowHome } from './island/porches.js';
 import { here as atFifth } from './midtown/crossing.js';
@@ -122,7 +125,8 @@ class Bin {
       for (const i of [0, 1, 2, 0, 2, 3]) {
         into.pos.push(c[i][0], c[i][1], c[i][2]);
         into.nor.push(sx, 0, sz);
-        into.uv.push(c[i][3], c[i][4]);
+        const uv=c[cell[4]?(i+3)%4:i]; // portrait notices were printed sideways
+        into.uv.push(uv[3], uv[4]);
       }
     };
     face(fx, fz, false);
@@ -275,11 +279,7 @@ function makePieces() {
     .box(0, 0.86, 0.26, 0.4, 0.14, 0.03, [22, 44, 92]);
   for (const [x, z] of [[0.22, 0.19], [-0.22, 0.19], [0.22, -0.19], [-0.22, -0.19]]) P.mailbox.box(x, 0, z, 0.06, 0.16, 0.06, BLUE);
   // a row of newspaper boxes
-  P.newsboxes = new Parts();
-  [[178, 40, 34], [34, 74, 150], [206, 160, 30], [40, 110, 70]].forEach((c, i) => {
-    const x = (i - 1.5) * 0.52;
-    P.newsboxes.box(x, 0, 0, 0.1, 0.42, 0.1, IRON).box(x, 0.42, 0, 0.46, 0.62, 0.4, c).box(x, 0.62, 0.21, 0.34, 0.3, 0.02, [20, 22, 24]);
-  });
+  P.newsboxes = newsBoxes(new Parts());
   // The body and trunk persist at distance. Leaf sprays and the metal
   // surround stream with the nearest block, inside the very same bounds.
   P.planter = new Parts().box(0,0,0,1.026,.074,1.026,[66,62,56])
@@ -334,8 +334,14 @@ function atlas(labels, { w, h, cols, paint }) {
     const cx = (i % cols) * w, cy = Math.floor(i / cols) * h;
     ctx.save();
     ctx.translate(cx, cy);
-    paint(ctx, label, w, h, i);
+    const inset = paint(ctx, label, w, h, i);
     ctx.restore();
+    if (inset) {
+      const [x,y,width,height]=inset;
+      cells.set(label,[(cx+x)/canvas.width,1-(cy+y+height)/canvas.height,
+                       (cx+x+width)/canvas.width,1-(cy+y)/canvas.height,true]);
+      return;
+    }
     // (texture v runs upwards, a canvas downwards)
     cells.set(Array.isArray(label) ? label[0] : label, [cx / canvas.width + 0.001, 1 - (cy + h) / canvas.height + 0.001, (cx + w) / canvas.width - 0.001, 1 - cy / canvas.height - 0.001]);
   });
@@ -469,15 +475,20 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     if (!sq) squares.set(k, (sq = { x: (Math.floor(x / CHUNK) + 0.5) * CHUNK, z: (Math.floor(z / CHUNK) + 0.5) * CHUNK, items: [], buildings: [], meshes: null }));
     return sq;
   };
-  const bounds={};
+  const bounds={},racks=[];
   const stand = (item) => {
     if(city.island?.grid.reserved(item.x,item.z,1.2))return;
+    if(item.piece==='newsboxes'&&!fitsNewsBoxes(colliders.contacts,item.x,item.z,item.ux,item.uz))return;
     square(item.x, item.z).items.push(item);
     const {piece,x,z,ux,uz}=item, field=colliders.contacts;
+    if(piece==='newsboxes')racks.push(item);
     if(item.garland){
       const X=x+ux*item.d,Z=z+uz*item.d;
       take(X,Z,.58);
       field?.post('festoon pole',X,0,Z,.092,7.4);
+      const key=Math.imul(NODE_KEY(X,Z),0x9e3779b1)>>>0;
+      item.notice=kerbNotice(x,z,ux,uz,item.d,key);
+      mountNotice(field,item.notice);
       return;
     }
     if(!field || (!piece&&!item.signal))return;
@@ -666,9 +677,10 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
 
   // ---- lettering
   const names = [...streetNames].sort();
-  const nameAtlas = atlas(names, {
+  const nameAtlas = atlas([...names,...notices], {
     w: 256, h: 60, cols: 8,
     paint(ctx, label, w, h) {
+      if(typeof label==='symbol')return inkNotice(ctx,label,w,h);
       ctx.fillStyle = '#0c6a3c';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#f4f6f2';
@@ -765,7 +777,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
 
   // Lights over the road: a wire from the lamp post to a plain pole on the far pavement, a bulb every half
   // metre, and in the middle a star or a snowflake (the wide avenues get the larger ones).
-  const GARLAND = new Map();
+  const GARLAND = new Map(),plate=bracket(new Parts());
   function garland(bin, it) {
     const key = it.d * 8 + it.style;
     if (!GARLAND.has(key)) {
@@ -814,6 +826,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       GARLAND.set(key, part);
     }
     bin.put(GARLAND.get(key), it.x, 0, it.z, it.ux, it.uz);
+    hangNotice(bin,plate,nameAtlas,it.notice);
   }
 
   const KERB = new Map();
@@ -867,6 +880,9 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         }
       }
       solid.geometry.setAttribute('aStone', new THREE.BufferAttribute(stones, 1));
+      // The existing close-up shadow pass also covers the bases of
+      // bollards, papers, bins and the fine outlines of lamp fittings.
+      solid.layers.enable(detailLayer);
       sq.meshes.push(solid);
     }
     if (bin.lpos.length) sq.meshes.push(mesh(bin.lpos, [['aColor', bin.lcol, 3, Float32Array], ['aLens', bin.lens, 2, Float32Array]], lens));
@@ -892,7 +908,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   const last = new THREE.Vector3(1e9, 0, 1e9);
   return {
     group,
-    stats,
+    stats,racks,
     // The layer within r metres of (x, z) for the offline renderer (tools/still.mjs --export, tools/blender_xmas.py):
     // triangles as flat lists (game axes, metres), colours 0..255; what gives light with the colour it has when lit
     // (the avenues' signals at green, the cross streets' at red); the lettered panels with their two pictures.

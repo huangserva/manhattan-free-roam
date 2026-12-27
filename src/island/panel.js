@@ -15,7 +15,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -182,7 +182,14 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView){
           (useTouch?L('随时可以滑动视角或出发','Look around or ride anytime'):
             L('移动鼠标看四周　W 出发','Mouse to look    W Ride'));
     }
-    if(waiting>1.08&&!artist){
+    const rack=ride&&byRack?.();
+    if(rack){
+      badge='✉';
+      label=L('街角报箱 · 你的头版','News box · Your front page');
+      hint=useTouch?L('点车铃取一份早报','Tap the bell to grab a paper'):
+        L('L 取一份早报　I 地图','L Take a paper    I Map');
+    }
+    if(waiting>1.08&&!artist&&!rack){
       if(cycle.reason==='pedestrian'||cycle.reason==='car'){
         hint=cycle.reason==='pedestrian'?L('等行人走过，就能继续骑','Give pedestrians a moment to cross'):
           L('等车通过，或松开前进键转向','Let traffic clear or release forward to turn');

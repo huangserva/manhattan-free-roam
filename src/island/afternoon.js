@@ -53,6 +53,9 @@ export class Afternoon{
           gl_FragColor=vec4(1.);
         }`
     });
+    // Plain street meshes share this pass. They are opaque and use
+    // no cut-out tile. Avoid copying an all-zero attribute citywide.
+    this.material.defaultAttributeValues.tile=[0,0,0];
     this.env.uTrimMap.value=depth;
   }
   update(renderer,scene,focus,sun,epoch){

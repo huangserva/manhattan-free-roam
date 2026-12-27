@@ -1,6 +1,7 @@
 // One atlas for the whole map. Each trade has a back wall and a closer,
 // transparent display. Their independent parallax is evaluated on the glass.
 import {CanvasTexture} from 'three';
+import {stockRoom} from './window-stock.js';
 import {listeningRoom,caseLighting} from './display-case.js';
 
 export const trades=[
@@ -33,13 +34,16 @@ const panels=[
 ];
 const css=n=>'#'+n.toString(16).padStart(6,'0');
 const paper=['#f2d391','#893526','#e0a36c','#587261','#cf633f','#264649','#e9d2b4','#546179'];
+export const displayRows=11;
 export function displayAtlas(){
   const canvas=document.createElement('canvas');
   // Four rows of room layers, a bank of 128 shallow signs and four
-  // additional hi-fi bays. Match the layout in blocks-material.js.
-  canvas.width=1024; canvas.height=2304;
+  // additional hi-fi bays. Two more rows give returning panes a different wall.
+  canvas.width=1024; canvas.height=256*displayRows;
   const c=canvas.getContext('2d');
-  let seed=9837;
+  // Keep the two original record shop layouts reproducible independently
+  // of how many objects another trade draws in its cell.
+  let seed=3967231702;
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h);}
   function oval(x,y,w,h,col,rot=0){
@@ -49,10 +53,6 @@ export function displayAtlas(){
     const g=c.createRadialGradient(x,y,0,x,y,r);
     g.addColorStop(0,col);g.addColorStop(1,'rgba(240,150,55,0)');
     rect(x-r,y-r,r*2,r*2,g);
-  }
-  function book(x,y,w,h,col){
-    rect(x,y-h,w,h,col);rect(x+1,y-h+3,w-2,1,'#eed299');
-    rect(x+1,y-5,w-2,1,'#bda574');rect(x+w-1,y-h,1,h,'#170f0a');
   }
   function plant(x,y,k){
     c.save();c.translate(x,y);c.scale(k,k);
@@ -72,50 +72,19 @@ export function displayAtlas(){
   for(let k=0;k<8;k++){
     c.save(); c.translate((k%4)*256,Math.floor(k/4)*256);
     c.beginPath();c.rect(0,0,256,256);c.clip();
+    if(k!==6){
+      stockRoom(objects,k);
+      caseLighting(c);
+      c.restore();
+      continue;
+    }
+    // The record shop has a longer continuous sequence of six bays.
     const wall=c.createLinearGradient(0,0,0,256);
-    wall.addColorStop(0,'#261d1d');wall.addColorStop(.38,['#754a31','#946242','#725435','#d8b78b','#ba8f72','#b97338','#623039','#806a57'][k]);wall.addColorStop(1,'#211718');
+    wall.addColorStop(0,'#261d1d');wall.addColorStop(.38,'#623039');wall.addColorStop(1,'#211718');
     rect(0,0,256,256,wall);
     for(let x=0;x<256;x+=32)rect(x,0,1,256,'#43241133');
     for(let i=0;i<3;i++)soft(42+86*i,78,84,'#ffc46b99');
-    if(k===6){
-      listeningRoom(objects);
-    }else if(k===0||k===5||k===2){
-      for(let y=90;y<235;y+=40){
-        rect(0,y,256,5,'#422311');rect(0,y,256,1.6,'#e5ac61');
-        if(k===0){
-          for(let x=0;x<253;){const w=4+random()*7;book(x,y,w,21+random()*13,paper[Math.floor(random()*8)]);x+=w;}
-        }else if(k===5){
-          for(let x=15;x<256;x+=28){
-            oval(x,y-8,13,8,'#d88b42');for(let i=-1;i<2;i++)oval(x+i*6,y-11,1.6,4,'#ffce87',.4);
-          }
-        }else{
-          for(let x=18;x<255;x+=33)plant(x,y,.34+.19*random());
-        }
-      }
-      for(let x=0;x<=256;x+=85)rect(x,41,4,190,'#472618');
-    } else if(k===1){
-      rect(22,49,121,86,'#351f17');rect(25,52,115,80,'#283738');
-      c.fillStyle='#ffe7ba';c.font='bold 11px Georgia';c.fillText('C O F F E E',45,71);
-      for(let j=0;j<6;j++){rect(34,80+j*8,31+random()*39,1.8,'#d4b492');rect(116,80+j*8,15,1.8,'#bda583');}
-      for(let y=76;y<164;y+=26){
-        rect(152,y,105,4,'#482724');
-        for(let x=160;x<251;x+=14){rect(x,y-13,10,13,'#d9b881');rect(x,y-16,10,3,'#543225');}
-      }
-    } else if(k===4){
-      rect(0,67,256,3,'#513722');
-      for(let x=14;x<255;x+=21){
-        rect(x,67,1,10,'#502e11');const col=paper[Math.floor(random()*8)];
-        oval(x,85,17,10,col);rect(x-12,85,25,52+random()*32,col);rect(x-12,91,4,43,'#2b140f42');
-      }
-    } else {
-      for(let i=0;i<3;i++){
-        const x=10+i*83;
-        rect(x,60,67,98,'#412723');rect(x+3,63,61,92,'#e2cca0');
-        rect(x+9,69,49,80,paper[(i+k)%8]);
-        oval(x+35,94,15,15,'#ffd480');rect(x+9,114,49,35,'#3b5954');
-        oval(x+39,130,19,11,'#6f4433');
-      }
-    }
+    listeningRoom(objects);
     rect(0,229,256,27,'#261712');
     for(let i=0;i<2;i++)lamp(56+139*i,28+random()*14);
     caseLighting(c);
@@ -127,36 +96,24 @@ export function displayAtlas(){
     rect(0,y,256,82,k===3?'#b09169':'#603824');
     for(let x=0;x<256;x+=7)rect(x,y,2,82,'#39261b69');
     rect(0,y,256,4,'#e8ab63');rect(0,y+4,256,7,'#281714');
-    if(k===6){
-      listeningRoom(objects,y);
-    }else if(k===0){
-      for(let i=0;i<4;i++){
-        const x=i*59+18,h=46+random()*13;
-        rect(x,y-h,42,h,paper[i+1]);rect(x+6,y-h+7,30,2,'#f1cc90');
-        oval(x+21,y-23,13,13,'#d09a55');oval(x+21,y-23,5,5,'#d9583b');
-      }
-    }else if(k===1){
-      rect(112,y-48,91,45,'#cec1a3');rect(112,y-29,91,21,'#442e25');rect(111,y-3,94,3,'#2b1c19');
-      for(let x=117;x<191;x+=18){rect(x,y-58,12,10,'#e7d6b8');oval(x+6,y-36,3,3,'#46322b');}
-      plant(35,y,.93);
-    }else if(k===2){
-      for(let x=22;x<256;x+=43)plant(x,y,1.2+random()*.68);
-    }else if(k===4||k===7){
-      for(let i=0;i<3;i++){
-        const x=51+78*i, h=(i===1?64:47)*(k===4?1.59:1);
-        rect(x-23,y-12,46,12,'#342628');rect(x-2,y-h,4,h,'#a27941');
-        oval(x,y-h,25,15,'#e8cbaf');rect(x-8,y-h-24,16,15,'#cfac90');
-        oval(x,y-h+17,18,20,k===4?paper[i*2+3]:'#c1a287');
-        oval(x,y-h+3,12,13,'#f1c352');oval(x,y-h-1,11.5,14,'#e6cdb8');
-      }
-    }else if(k===5){
-      rect(0,y-66,256,66,'#ffd88033');
-      for(let j=0;j<2;j++){
-        for(let i=0;i<5;i++)oval(27+i*49,y-13-j*33,20,12,'#f9b54d');
-        rect(0,y-33-j*33,256,4,'#6a4737');
-      }
-      rect(130,y-66,4,66,'#e0a264');
-    }else{plant(55,y,1.31);rect(165,y-59,49,59,'#221718');rect(169,y-55,41,50,'#e0bc89');}
+    listeningRoom(objects,y);
+    c.restore();
+  }
+  // Front windows occupy slots 8–15. Alternate walls use 36–43.
+  for(const k of [0,1,2,3,4,5,7]){
+    const x=(k%4)*256,row=Math.floor(k/4)*256;
+    const y=179+(k*17)%13;
+    c.save();c.translate(x,512+row);
+    c.beginPath();c.rect(0,0,256,256);c.clip();
+    rect(0,y,256,82,k===3?'#b09169':'#603824');
+    for(let u=0;u<256;u+=7)rect(u,y,2,82,'#39261b69');
+    stockRoom(objects,k,0,y);
+    rect(0,y,256,4,'#e8ab63');rect(0,y+4,256,7,'#281714');
+    c.restore();
+    c.save();c.translate(x,9*256+row);
+    c.beginPath();c.rect(0,0,256,256);c.clip();
+    stockRoom(objects,k,1);
+    caseLighting(c);
     c.restore();
   }
   for(let i=0;i<128;i++){
@@ -178,6 +135,7 @@ export function displayAtlas(){
     if(style===0)for(const x of [14,242]){oval(x,16,3,3,col);oval(x,16,1,1,bg);}
     c.restore();
   }
+  seed=1509610098;
   for(let i=0;i<4;i++){
     c.save();c.translate(i*256,2048);
     c.beginPath();c.rect(0,0,256,256);c.clip();

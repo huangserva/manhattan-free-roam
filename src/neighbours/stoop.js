@@ -99,7 +99,7 @@ function reader(ctx,press,site){
   };
 }
 
-export function frontSteps(ctx,album){
+export function frontSteps(ctx){
   const {player,blocks,env,people}=ctx;
   const press=printingPress(),live=new Map(),choices=[];
   let lastX=Infinity,lastZ=0,lastCount=-1,day=false;
@@ -146,7 +146,6 @@ export function frontSteps(ctx,album){
         }
       }
     }
-    press.update(album.cover,env.uNight.value);
     for(const [site,r] of live){
       if(!site.owner.visible){r.drop();live.delete(site);continue;}
       r.update(dt,p);

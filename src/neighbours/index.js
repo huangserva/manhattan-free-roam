@@ -1,4 +1,5 @@
 import {Group,MathUtils,Vector3} from 'three';
+import {pressStands} from './press-stand.js';
 import {frontSteps} from './stoop.js';
 import {glances,riderGlance} from './glance.js';
 import {performer} from './actor.js';
@@ -122,7 +123,8 @@ export function neighbourhood(ctx,storage,show){
   const list=city?.island&&people?.locals?.size?callSheet():[];
   const live=new Map(),extras=[];
   const album=portraits(list,storage,show),crowd=glances(peds,player);
-  const stoops=frontSteps(ctx,album);
+  const stoops=frontSteps(ctx);
+  const stands=pressStands(ctx,stoops.press);
   let time=0,x=Infinity,z=0,close=null,high=false,playing=false,focus=null,reader=null;
   function sync(p){
     x=p.x;z=p.z;
@@ -150,6 +152,8 @@ export function neighbourhood(ctx,storage,show){
     }
   }
   function update(dt,active){
+    if(stands.near.length||list.length)stoops.press.update(album.cover,ctx.env.uNight.value);
+    stands.update(ctx.env.uNight.value);
     if(!list.length)return;
     time+=dt;
     const p=player.vehicle||player.pos,h=(p.y||0)>14;
@@ -192,7 +196,7 @@ export function neighbourhood(ctx,storage,show){
     // response, even if a fast rider has already turned past the kerb.
     album.frame(time,canvas,camera,playing&&!!focus?.group.visible,capture,ctx,focus?.pose);
   }
-  return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,
+  return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,stands,
     get subject(){return close?.site;},
-    dispose(){high=true;sync(player.pos);stoops.clear();list.length=0;close=null;}};
+    dispose(){high=true;sync(player.pos);stands.dispose();stoops.clear();list.length=0;close=null;}};
 }

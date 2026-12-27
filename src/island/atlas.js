@@ -369,6 +369,7 @@ export function createAtlas(ctx,api){
   function close(){
     if(!dlg.open)return;
     dlg.close();
+    dlg.classList.remove('mh-reading');
     if(wasOpen)start();
   }
   function open(key){
@@ -376,8 +377,14 @@ export function createAtlas(ctx,api){
     wasOpen=player.active;pause();
     const p=player.vehicle||player.pos;
     origin={x:p.x,z:p.z};
+    album.finish();
+    // The street shortcut exits straight back to the rider. Keep one pause /
+    // focus owner, without building the concealed map or decoding the album.
+    const paper=key==='morning'&&!!album.cover;
+    dlg.classList.toggle('mh-reading',paper);
     dlg.showModal();
-    album.finish();galleryChoices();refreshDistricts();
+    if(paper){readPaper(true);return;}
+    galleryChoices();refreshDistricts();
     progress.replaceChildren();
     for(const [text,total] of [
       [L('街区','Districts'),book.stops.size+'/'+book.districts.length],
@@ -407,7 +414,6 @@ export function createAtlas(ctx,api){
       map.focus(p,.26);
     }
     closeButton.focus({preventScroll:true});
-    if(key==='morning')readPaper(true);
   }
   dlg.addEventListener('cancel',e=>{e.preventDefault();close();});
   dlg.addEventListener('keydown',e=>{
@@ -417,6 +423,6 @@ export function createAtlas(ctx,api){
   area.onchange=search.oninput=types.onchange=()=>{refresh();if(matches.length)select(tab,matches[0]);else{quick.replaceChildren();detail.replaceChildren();plan=job=point=null;}};
   gallery.onchange=()=>{search.value='';search.oninput();};
   search.onkeydown=e=>{if(e.key==='Enter'&&matches.length){select(tab,matches[0]);search.blur();}};
-  window.addEventListener('resize',()=>{if(dlg.open){map.resize();map.queue();}});
+  window.addEventListener('resize',()=>{if(dlg.open&&!dlg.classList.contains('mh-reading')){map.resize();map.queue();}});
   return {open,close,get active(){return dlg.open;},get current(){return selected;}};
 }

@@ -4,6 +4,11 @@
 }
 .mh-read img{object-fit:cover;width:39px;height:27px;transform:rotate(-4deg);box-shadow:0 1px 4px #3b332955}
 .mh-read::after{content:'›';font:bold 22px Georgia,serif;margin-left:auto}
+.mh-atlas[open].mh-reading{
+  width:0;height:0;padding:0;box-shadow:none;border:0;background:transparent
+}
+.mh-atlas.mh-reading::backdrop{background:transparent;backdrop-filter:none}
+.mh-atlas[open].mh-reading>:not(.mh-news){display:none}
 .mh-news{
   position:fixed;inset:0;margin:auto;padding:0;border:0;box-sizing:border-box;
   width:min(calc(71vh + 280px),92vw,980px);max-width:100vw;max-height:94vh;max-height:94dvh;

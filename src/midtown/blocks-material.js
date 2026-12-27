@@ -1,3 +1,4 @@
+import {displayRows} from './blocks-atlas.js';
 import {filigree} from '../island/filigree.js';
 import {porchAtlas,porchSurface} from '../island/porches-material.js';
 import {ShaderMaterial} from 'three';
@@ -41,7 +42,7 @@ export function blockMaterial(map){
     }
     vec4 display(vec2 q,float id){
       vec2 cell=vec2(mod(id,4.),floor(id/4.));
-      return texture2D(uDisplays,(cell+clamp(q,.014,.986))*vec2(.25,1./9.));
+      return texture2D(uDisplays,(cell+clamp(q,.014,.986))*vec2(.25,1./${displayRows}.));
     }
     void main(){
       vec3 e=cameraPosition-wp;
@@ -108,7 +109,7 @@ export function blockMaterial(map){
       }else if((id>=20.&&id<60.)||id>=112.){
         float k=id>=112.?id-80.:id-20.;
         vec2 at=vec2(mod(k,4.),floor(k*.25));
-        vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.25,1./72.)+vec2(0.,4./9.)).rgb;
+        vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.25,1./${displayRows*8}.)+vec2(0.,4./${displayRows}.)).rgb;
         col=sign*(.58+.5*light+.42*uNight);
       }else if(id==18.){
         // A darker, set-back passage beyond the glazed doors.
@@ -137,20 +138,22 @@ export function blockMaterial(map){
         // Recesses, side shelves and full-height panes break up the repetition.
         float slot=mod(variant,3.)-1.;
         float hero=1.-abs(slot);
-        vec2 shift=vec2(slot*.188,.046*step(3.,variant));
-        vec2 wall=p*vec2(.52+.31*hero,.78)+.50+parallax*.079+shift;
+        vec2 wall=p*vec2(.66+.142*hero,.835)+.50+parallax*.093+vec2(slot*.095,.019);
         bool hifi=kind==6.;
-        float shelf=kind;
+        // Reading room / ladder end, floral worktable / hanging plants,
+        // counter / workroom. Separate stock keeps adjoining panes distinct.
+        float shelf=kind+(variant==0.||variant==2.||variant==4.?36.:0.);
         if(hifi){
           // Three shelf bays, the main stereo, headphones and framed prints.
-          if(variant!=3.)shelf=variant==5.?3.:32.+variant-step(3.5,variant);
+          shelf=variant==3.?kind:(variant==5.?3.:32.+variant-step(3.5,variant));
           wall=p*vec2(.89,.86)+.50+parallax*.054;
         }
         vec3 room=display(wall,shelf).rgb;
-        vec2 pane=vec2(.64+.24*hero,.93)*p+.50+parallax*.026-shift*.91;
+        vec2 pane=vec2(.90,.93)*p+.50+parallax*.026;
+        if(variant==5.)pane.x=.69+.51*p.x+parallax.x*.025;
         if(hifi)pane=p*.96+.50+parallax*.021;
         vec4 objects=display(pane,kind+8.);
-        float onShow=hifi?(variant==3.?1.:0.):step(2.5,variant);
+        float onShow=variant==3.||(!hifi&&variant==5.)?1.:0.;
         objects.a*=onShow;
         float reveal=.55+.45*smoothstep(0.,.132,min(min(q.y,1.-q.y),min(q.x,1.-q.x)));
         float recess=.62+.38*clamp(facing+.14,0.,1.);

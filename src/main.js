@@ -1088,7 +1088,7 @@ async function boot() {
     if(street)parks=parkTrail({scene,city,player,env});
     cycle.door=rooms.atDoor;cycle.water=colliders.water;
   }
-  island=islandGame({player,people,city,scene,study,blocks,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
+  island=islandGame({player,people,city,scene,study,blocks,street,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
     cycle,env,leaveCar,audio,toast,releaseControls,pause:()=>pause(false),start,nightNow,useTouch});
   if (useTouch) {
     const {touchInput} = await touchModule;
