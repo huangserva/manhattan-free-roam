@@ -42,6 +42,14 @@
 
 全岛有 40 处街头偶遇。停稳后用第一人称向街坊响铃，视角会靠近几秒。转动视角或开始骑车，就能随时结束近看。骑行途中、第三人称或系统启用了「减少动态效果」时，镜头由你控制。有些招牌只作街景。想去店里玩，可以在全岛地图的「进店」列表选店。
 
+### 世贸广场，当石墙从里面亮起来
+
+[在格林尼治街遇见摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc)，按 `L` 留影。等镜头回到车把，往右看教堂街邮局的两翼和石柱，往左看富尔顿街的剧院。按 `T` 入夜，透光石材上能看到一对一对展开的纹理。
+
+| [教堂街邮局的日景](ISLAND.md#沿街看建筑) | [表演艺术中心的夜景](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) |
+| --- | --- |
+| [![邮局浅色石墙、竖窗和向后退让的楼层](docs/island/wtc-post.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) | [![从树和路口之间看入夜后的透光石墙](docs/island/wtc-marbleNight.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) |
+
 ### 换条路线
 
 

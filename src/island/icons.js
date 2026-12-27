@@ -1,5 +1,8 @@
 // Outside the original Midtown catalogue. The host excludes the 12
 // corresponding generic OSM blocks from drawing and from Colliders.
+import { streetUniforms } from '../cycle/street-probe.js';
+import { tradeGlass } from './trade-glass.js';
+import { tradeBuilding } from './trade-building.js';
 import { iconSites } from './icons-sites.js';
 import { iconMaterial, signAtlas, Kit } from './icons-kit.js';
 import { oneWorld, oculus, exchange, arch, jefferson, clinton } from './icons-south.js';
@@ -9,11 +12,13 @@ export { iconSites, filterIconBuilding, skipIconSolid, clearIconApproaches } fro
 
 const build={oneWorld, oculus, exchange, arch, jefferson, clinton, low, spiral, apollo, grant, beacon, cloisters};
 
-export function addIslandIcons({scene,contacts}){
+export function addIslandIcons({scene,contacts,quarter=[]}){
   const material=iconMaterial(), atlas=signAtlas();
-  const entries=iconSites.map(site=>{
-    const kit=new Kit(site,contacts,material,atlas);
-    build[site.id](kit);
+  const downtown=quarter.length?iconMaterial(tradeGlass,streetUniforms):null;
+  const entries=iconSites.concat(quarter).map(site=>{
+    const kit=new Kit(site,contacts,site.levels?downtown:material,atlas);
+    if(site.levels)tradeBuilding(kit);
+    else build[site.id](kit);
     const entry=kit.build();
     scene.add(entry.root);
     return entry;
@@ -34,6 +39,7 @@ export function addIslandIcons({scene,contacts}){
       for(const shape of shapes)contacts.remove(shape);
     }
     material.dispose();
+    downtown?.dispose();
     atlas?.dispose();
   }
   return {entries,update,dispose};

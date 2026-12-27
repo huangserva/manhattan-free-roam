@@ -960,7 +960,7 @@ async function boot() {
   const colliders = new Colliders(city.buildings);
   const contacts=colliders.contacts=new SolidField();
   if(city.island){
-    icons=addIslandIcons({scene,contacts});
+    icons=addIslandIcons({scene,contacts,quarter:city.island.trade});
     parkDetail=parkRails(scene,contacts,world.parkEdges,city.roads);
     colliders.venues=city.island.grid;
     colliders.water=shoreline;

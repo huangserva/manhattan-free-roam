@@ -389,7 +389,7 @@ export function bakeStreetLight(renderer, bounds, lights) {
 }
 
 // ---------- the sky, as a function: the dome draws it and glass mirrors it ----------
-const SKY = /* glsl */ `
+export const SKY = /* glsl */ `
 uniform vec3 uZenith;
 uniform sampler2D uClouds; // the cloud layer, drawn once (bakeClouds)
 // The sky in direction d: the gradient, the glow round the sun or moon, and a drifting layer of

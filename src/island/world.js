@@ -1,4 +1,5 @@
 import {filterIconBuilding,clearIconApproaches} from './icons-sites.js';
+import {prepareTradeCenter} from './trade-plans.js';
 import {prepareParkDrives} from './park-drives.js';
 import {preparePorches} from './porches.js';
 import {roadEdge} from './kerbs.js';
@@ -107,7 +108,8 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   city.places=city.places.concat(extra.places);
   city.meta.name='Manhattan';
   city.meta.bounds=extra.bounds;
-  city.island={grid,shops,banks,shore:extra.shore,prints:readPrints(printRows)};
+  const trade=prepareTradeCenter(city.buildings);
+  city.island={grid,shops,banks,trade,shore:extra.shore,prints:readPrints(printRows)};
   preparePorches(city,edge);
   return city;
 }

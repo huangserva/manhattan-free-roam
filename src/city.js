@@ -102,9 +102,10 @@ function addBuilding(b, o, street=true) {
         }
         o.idx.push(id,id+2,id+1,id,id+3,id+2);
       }
+      if (b.wtc && !b.gameShop?.matches(x0,z0,x1,z1)) continue;
       if(b.gameShop && ring===outer && b.gameShop.matches(x0,z0,x1,z1)){
         const a=.5-3.577/len,bound=.5+3.577/len;
-        quad(0,a,base,top);quad(bound,1,base,top);quad(a,bound,4.16,top);
+        if(!b.wtc){quad(0,a,base,top);quad(bound,1,base,top);quad(a,bound,4.16,top);}
         o.bays.push({venue:b.gameShop,start:o.idx.length,vertex:o.pos.length/3});
         quad(a,bound,base,4.16);
       }else if(row&&ring===outer&&frontsOn(len)>1){
@@ -120,6 +121,7 @@ function addBuilding(b, o, street=true) {
     }
   };
   wall(outer);
+  if (b.wtc) return;
   for (const h of holes) wall(h);
 
   // caps: roof (or the base of a pyramid) and, for raised parts, the underside
@@ -509,6 +511,9 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   const chunks = new Map();
   for (const b of city.buildings) {
     if (b.lm != null && skip.has(b.lm)) continue;
+    // The trade quarter owns its stepped roofs and full street shell.
+    // Leave only the two reversible shop covers in the regular city batch.
+    if (b.wtc && !b.gameShop) continue;
     const k = Math.floor(b.p[0] / CHUNK) * 4096 + Math.floor(b.p[1] / CHUNK);
     let list = chunks.get(k);
     if (!list) chunks.set(k, (list = []));
