@@ -286,10 +286,14 @@ export function createAtlas(ctx,api){
       const photo=album.saved(o.id);
       line=photo?voice(o):directions(o,ctx.useTouch);
       if(photo){
-        const view=()=>openPrint(dlg,locals,album,o);
+        const hang=api.lab?page=>api.exhibit(page,true):null;
+        const view=()=>openPrint(dlg,locals,album,o,false,hang,close);
         const thumb=button(detail,'mh-print',null,view,L('放大照片','Enlarge photo'));
         const image=element('img',thumb);image.alt=title;image.src=photo;
         button(quick,'mh-primary',L('查看照片','View photo'),view);
+        if(o.kind==='lens'&&album.saved(o.id,true)){
+          button(quick,'mh-rider-print',L('看骑行照','My ride'),()=>openPrint(dlg,locals,album,o,true,hang,close));
+        }
         if(api.lab)act(L('去照相馆看展','Show in photo lab'),()=>api.exhibit(o));
       }
       act(L('骑去看看','Ride there'),()=>api.meet(o),!photo);

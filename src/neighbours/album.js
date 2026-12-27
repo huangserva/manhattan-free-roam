@@ -1,7 +1,9 @@
+import {riderPrint} from './keepsake.js';
 import {expose} from './occlusion.js';
 import {PerspectiveCamera,Vector3} from 'three';
 
 const key='manhattan/street-portraits/v1/';
+const riderKey='manhattan/photographers/v1/';
 const isImage=s=>typeof s==='string'&&s.length<228000&&/^data:image\/(webp|jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(s);
 export function portraitFrame(width,height,x,y,h){
   // The browser's GL canvas contains the street only, without menus.
@@ -75,51 +77,65 @@ function encodePrint(canvas,current,complete,fallback){
   encode('image/webp',.842);
 }
 
+function syncImage(canvas){
+  let image=canvas.toDataURL('image/webp',.842);
+  if(image.startsWith('data:image/png'))image=canvas.toDataURL('image/jpeg',.78);
+  if(image.length>107000)image=canvas.toDataURL('image/jpeg',.68);
+  return image;
+}
+
 // Ringing within sight records a small, local frame of the performance.
-// Only a single candidate canvas is reused. No calls to a device camera,
+// Only the six photographers take a second shot. No use of a device camera,
 // server, animation recorder, or browser screenshot API are involved.
 export function portraits(entries,storage,show){
   const known=new Set(entries.map(e=>e.id)),taken=new Set(),memory=new Map();
+  const photographers=new Set(entries.filter(e=>e.kind==='lens').map(e=>e.id));
   let work=null,pending=null,cover=null;
   const lens=new PerspectiveCamera(45,16/11,.065,7200);
-  const saved=id=>{
-    if(!known.has(id))return;
-    if(memory.has(id))return memory.get(id);
+  const saved=(id,rider=false)=>{
+    if(!(rider?photographers:known).has(id))return;
+    const ref=(rider?riderKey:key)+id;
+    if(memory.has(ref))return memory.get(ref);
     try{
-      const jpg=storage?.getItem(key+id);
+      const jpg=storage?.getItem(ref);
       if(isImage(jpg))return jpg;
     }catch{/* Storage may not be available in an embedded tab. */}
   };
   for(const e of entries)if(saved(e.id))taken.add(e.id);
-  function save(site,data){
+  function store(ref,data){
+    if(storage)try{storage.setItem(ref,data);memory.delete(ref);return true;}catch{/* Session only. */}
+    memory.set(ref,data);
+    return false;
+  }
+  function save(site,data,ride){
     if(!known.has(site.id)||!isImage(data))return;
-    let durable=false;
-    if(storage)try{storage.setItem(key+site.id,data);durable=true;}catch{/* This session can still keep the picture. */}
-    if(durable)memory.delete(site.id);
-    else memory.set(site.id,data);
+    let durable=store(key+site.id,data);
+    if(ride)durable=store(riderKey+site.id,ride)&&durable;
     taken.add(site.id);
     cover={site,data};
-    show?.(site,data,durable,taken.size);
+    show?.(site,data,durable,taken.size,ride);
   }
   function commit(image){
-    const {site}=pending;
+    const {site,reverse}=pending;
+    let ride;
+    if(reverse){
+      try{const print=reverse.print(syncImage);if(isImage(print))ride=print;}catch{/* One-way exposure. */}
+    }
     pending=null;
-    save(site,image);
+    save(site,image,ride);
   }
   // Map, change of district and pagehide can interrupt the async encoder.
   // Only in this case, or on unsupported browsers, finish synchronously.
   function finish(){
     if(!pending)return;
+    pending.reverse?.drain();
     if(pending.read){
       try{pending.read.now();pending.best=2;}catch{/* Keep the view from the bike. */}
       pending.read=null;
     }
     if(pending.best>-1&&work){
       try{
-        let image=work.toDataURL('image/webp',.842);
-        if(image.startsWith('data:image/png'))image=work.toDataURL('image/jpeg',.78);
-        if(image.length>107000)image=work.toDataURL('image/jpeg',.68);
-        commit(image);return;
+        commit(syncImage(work));return;
       }catch{/* Keep the ride playable on a blocked canvas. */}
     }
     pending=null;
@@ -145,6 +161,16 @@ export function portraits(entries,storage,show){
     if(!canvas||!camera||t>1.74||!visible||t<0){
       finish();return;
     }
+    if(s.kind==='lens'&&t>=.505&&capture&&ctx&&pose?.shutter&&!pending.tried&&!pending.reverse){
+      if(t>=(pending.aim||0)){
+        const shot=pending;
+        shot.aim=t+.077;
+        try{shot.reverse=riderPrint(ctx,pose,camera,capture,encodePrint,()=>pending===shot);}
+        catch{shot.aim=Infinity;}
+        if(shot.reverse)return;
+      }
+      if(t<1.12)return;
+    }
     if(t<pending.next)return;
     pending.next=t+.104;
     if(!work){
@@ -157,6 +183,7 @@ export function portraits(entries,storage,show){
     const delay=s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
     if(capture&&ctx&&t>=delay&&!pending.tried){
       pending.tried=true;
+      pending.reverse?.drain();
       const root=ctx.cycle.rig?.root,wasVisible=root?.visible;
       try{
         if(root)root.visible=false;

@@ -4,12 +4,13 @@ import {edition} from './editions.js';
 // One sheet shared by all the loaded photo labs. A change of the featured
 // portrait stores only its identifier. Image pixels stay in the local album.
 const key='manhattan/darkroom/v1';
-export function hangingOrder(site,album){
+export function hangingOrder(site,album,riding=false){
   const run=edition(site,album);
   if(!run||!album.taken.has(site.id))return [];
   return [site.key,...run.keys.filter(k=>k!==site.key)].map(k=>{
     const id='local-'+k;
-    return {id,no:run.keys.indexOf(k)+1,photo:album.saved(id)};
+    const other=riding&&site.kind==='lens'&&k===site.key&&album.saved(id,true);
+    return {id,no:run.keys.indexOf(k)+1,photo:other||album.saved(id)};
   });
 }
 export function nearestLab(shops,from){
@@ -88,12 +89,15 @@ export function streetLab({list,album},storage){
   let chosen;
   try{chosen=storage?.getItem(key);}catch{/* A session-only roll is fine. */}
   const owns=s=>s&&album.taken.has(s.id);
-  let lead=list.find(s=>s.id===chosen&&owns(s))||list.find(owns);
+  const featured=chosen?.startsWith('ride:')?chosen.slice(5):chosen;
+  let lead=list.find(s=>s.id===featured&&owns(s))||list.find(owns);
+  const available=s=>s?.kind==='lens'&&!!album.saved(s.id,true);
+  let riding=!!(lead&&chosen==='ride:'+lead.id&&available(lead));
   let texture=null,generation=0,clients=0;
   function paint(){
     if(!texture)return;
     const job=++generation;
-    const run=lead&&edition(lead,album),roll=lead?hangingOrder(lead,album):[];
+    const run=lead&&edition(lead,album),roll=lead?hangingOrder(lead,album,riding):[];
     const c=texture.image.getContext('2d'),ink=run?.ink||'#173a39';
     c.fillStyle='#142325';c.fillRect(0,0,1024,512);
     lettering(c,lead?'Nº '+run.no+'   /   '+lead.street:'OPEN   /   PHOTO LAB');
@@ -113,13 +117,13 @@ export function streetLab({list,album},storage){
       texture.needsUpdate=true;
     });
   }
-  function select(site){
+  function select(site,reverse=false){
     // The lens targets a copy at the actor's feet. Gallery entries use
     // the navigation position. They share an ID, not an object reference.
     const entry=list.find(s=>s.id===site?.id&&s.key===site.key);
-    if(!owns(entry))return false;
-    lead=entry;
-    try{storage?.setItem(key,entry.id);}catch{/* Photos still work until the tab closes. */}
+    if(!owns(entry)||(reverse&&!available(entry)))return false;
+    lead=entry;riding=!!reverse;
+    try{storage?.setItem(key,riding?'ride:'+entry.id:entry.id);}catch{/* Photos still work until the tab closes. */}
     paint();
     return true;
   }
@@ -136,5 +140,5 @@ export function streetLab({list,album},storage){
     if(!clients||--clients)return;
     generation++;texture.dispose();texture=null;
   }
-  return {select,acquire,release,get clients(){return clients;},get featured(){return lead?.key||null;}};
+  return {select,acquire,release,get clients(){return clients;},get featured(){return lead?.key||null;},get riding(){return riding;}};
 }

@@ -4,7 +4,7 @@ import {souvenir} from './souvenir.js';
 
 const activities={
   court:['看篮球从地面弹起来，停在指尖上。','Watch the dribble turn into a finger spin.'],
-  lens:['留意相机吐出的照片。','Watch the little print slide out.'],
+  lens:['骑到相机前，摄影师也会给你拍一张。','Ride in front of the camera for your own print.'],
   foam:['试着骑过前面这串肥皂泡。','Try riding through the trail of bubbles.'],
   wash:['留意画布上新添的颜色。','Look for the new brushstrokes on the canvas.'],
   sweep:['看看扫帚边的叶子会飘到哪里。','Follow the leaves at the tip of the broom.'],
@@ -31,7 +31,7 @@ function download(s,url){
 
 // A photo is only taken from the rendered game. The full-size view and
 // the download both use exactly the frame the player kept on this device.
-export function openPrint(host,list,album,site){
+export function openPrint(host,list,album,site,reverse=false,hang,leave){
   const pages=list.filter(s=>album.taken.has(s.id)&&album.saved(s.id));
   let i=pages.indexOf(site);
   if(i<0)return;
@@ -52,21 +52,28 @@ export function openPrint(host,list,album,site){
   const image=node('img');
   const location=node('div',dialog,'mh-printfoot');
   const street=node('small',location),bar=node('div',location);
-  let current,card=null,generation=0;
+  let current,card=null,generation=0,riding=false;
   const photo=L('保存照片','Save photo');
-  function display(shift){
+  function display(shift,back=false){
     generation++;
     card=null;
     save.textContent=photo;
     i=(i+shift+pages.length)%pages.length;
     const page=pages[i];
-    image.src=album.saved(page.id);
+    const ride=page.kind==='lens'&&album.saved(page.id,true);
+    flip.hidden=!ride;
+    riding=!!(ride&&back);
+    flip.textContent=riding?L('看摄影师','Photographer'):L('看骑行照','My ride');
+    image.src=riding?ride:album.saved(page.id);
     index.textContent=`${pad(i+1)} / ${pad(pages.length)}`;
-    caption.textContent=image.alt=title(page);
+    caption.textContent=image.alt=riding?L('摄影师镜头里的你','You on the ride'):title(page);
     street.textContent=page.street+' · '+title(page.district);
     current=edition(page,album);
     book.hidden=!current;
-    if(current){
+    if(riding&&hang){
+      book.disabled=false;
+      book.textContent=book.title=L('展出骑行照','Exhibit my ride');
+    }else if(current){
       book.disabled=!current.complete;
       book.textContent=current.complete?L('查看纪念卡','View print'):L('纪念卡 ','Print ')+current.count+'/5';
       book.title=title(current);
@@ -76,18 +83,25 @@ export function openPrint(host,list,album,site){
     action('‹',()=>display(-1)).setAttribute('aria-label',L('上一张','Previous photo'));
     action('›',()=>display(1)).setAttribute('aria-label',L('下一张','Next photo'));
   }
+  const flip=action('',()=>display(0,!riding),'mh-flip');
   const save=action(photo,()=>{
-    download(card?{index:Number(current.no)-1,key:'neighbours'}:pages[i],image.src);
+    const id=riding?{index:pages[i].index,key:pages[i].key+'-ride'}:pages[i];
+    download(card?{index:Number(current.no)-1,key:'neighbours'}:id,image.src);
   },'mh-save');
   book.onclick=async()=>{
-    if(card){display(0);return;}
+    if(card){display(0,riding);return;}
+    if(riding&&hang){
+      if(hang(pages[i])){dialog.close();leave();}
+      else book.textContent=L('稍后重试','Try again');
+      return;
+    }
     if(!current?.complete)return;
     const id=++generation;
     book.disabled=true;
     try{
       const proof=await souvenir(current,list,album);
       if(id!==generation||!dialog.open)return;
-      card=proof;
+      card=proof;flip.hidden=true;
       image.src=card;
       index.textContent='Nº '+current.no;
       caption.textContent=image.alt=title(current);
@@ -110,5 +124,5 @@ export function openPrint(host,list,album,site){
   });
   dialog.onclose=()=>dialog.remove();
   host.appendChild(dialog);
-  display(0);dialog.showModal();close.focus({preventScroll:true});
+  display(0,reverse);dialog.showModal();close.focus({preventScroll:true});
 }

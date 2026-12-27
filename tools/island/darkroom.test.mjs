@@ -122,3 +122,29 @@ test('several nearby labs share one print and late image loads cannot replace ne
   await flush(work);
   assert.equal(images.length,5);assert.equal(lab.clients,0);
 });
+
+test('a rider can hang their own portrait in place of its photographer and switch back',()=>{
+  const site=list.find(s=>s.kind==='lens'),other=list.find(s=>s.kind!=='lens');
+  const album=roll();
+  const mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)};
+  let developed=true;
+  album.saved=(id,reverse)=>reverse?(developed&&id===site.id?'my ride':null):'front '+id;
+  const create=()=>streetLab({list,album},store);
+  const window=create();
+  assert.equal(window.select(other,true),false);
+  assert.ok(window.select(site,true));
+  assert.equal(create().featured,site.key);
+  assert.equal(create().riding,true);
+  const two=hangingOrder(site,album,true);
+  assert.equal(two[0].photo,'my ride');
+  assert.deepEqual(two.slice(1),hangingOrder(site,album).slice(1));
+  assert.equal(hangingOrder(other,album,true)[0].photo,'front '+other.id);
+  developed=false;
+  assert.equal(create().riding,false);
+  assert.equal(create().featured,site.key);
+  assert.equal(window.select(site,true),false);
+  assert.equal(hangingOrder(site,album,true)[0].photo,'front '+site.id);
+  developed=true;
+  assert.ok(window.select(site));assert.equal(create().riding,false);
+  assert.deepEqual([...mem.values()],[site.id]);
+});

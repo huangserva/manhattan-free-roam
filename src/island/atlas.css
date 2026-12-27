@@ -293,3 +293,9 @@
   .mh-counts b{font-size:13px}
   .mh-legend{left:5px;top:5px;font-size:10px;padding:7px;gap:8px}
 }
+
+.mh-printfoot .mh-flip[hidden]{display:none}
+.mh-printfoot .mh-flip,.mh-quick .mh-rider-print{background:#ffdfa2;color:#473019}
+@media(max-height:460px){
+  .mh-lightbox:has(.mh-flip:not([hidden])) img{max-height:calc(88dvh - 133px)}
+}

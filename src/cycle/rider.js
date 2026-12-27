@@ -239,6 +239,13 @@ export function fitRider(model,bank,finish,guest=false) {
   const base=vec(),tilt=quat(),gaze=quat(),sway=quat(),v=vec();
   return {
     bones,model,lid,
+    // A street camera sees the whole cyclist even while the player is
+    // looking through the handlebars. Do not touch gameplay or the pose.
+    outside(draw){
+      const ownEyes=first.value,visible=lid.visible;
+      try{first.value=false;lid.visible=true;return draw();}
+      finally{first.value=ownEyes;lid.visible=visible;}
+    },
     pose(state,feet,grips) {
       first.value=state.first;
       lid.visible=!state.first;

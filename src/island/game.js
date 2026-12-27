@@ -164,8 +164,8 @@ export function islandGame(ctx){
     if(site.mission){weather(true);nightNow(1);}
     return true;
   }
-  function exhibit(entry){
-    if(!lab||!locals.list.includes(entry)||!locals.album.saved(entry.id))return false;
+  function exhibit(entry,riding=false){
+    if(!lab||!locals.list.includes(entry)||!locals.album.saved(entry.id,riding))return false;
     const site=nearestLab(shops,entry);
     if(!site)return false;
     const c=player.colliders;
@@ -173,7 +173,7 @@ export function islandGame(ctx){
       !c.hit(x,z,.02,1.97,.41)&&!c.contacts?.hit(x,z,.04,1.97,.41)&&
       !player.nearVehicles?.(x,z,0,3.4)?.length);
     if(!go(spot))return false;
-    lab.select(entry);
+    lab.select(entry,riding);
     toast(site.name+L('  ·  照片已挂进橱窗，右边可以进店','  ·  Your photo is on display. Entrance to the right.'),3.8);
     return true;
   }

@@ -8,6 +8,25 @@ const relative=(p,q)=>{
 };
 const clamp=x=>Math.min(.97,Math.max(-.97,x));
 
+// A quick acknowledgement with the head only. Keep the player's view,
+// steering, arms and pedals on their existing tracks.
+export function riderGlance(cycle,player,site,age,dt){
+  if(!cycle)return;
+  let gaze=0,nod=0;
+  if(site&&age>=0&&age<1.49){
+    const dx=site.x-player.pos.x,dz=site.z-player.pos.z;
+    const s=Math.sin(player.yaw),c=Math.cos(player.yaw);
+    const angle=Math.atan2(dx*c+dz*s,dx*s-dz*c);
+    const attention=ease((age-.044)/.29)*ease((1.49-age)/.66)*
+      ease((1.66-Math.abs(angle))/.52)*(1-.41*ease((Math.abs(cycle.speed)-2)/7));
+    gaze=attention*(.78*cycle.steer-.84*clamp(angle));
+    nod=attention*(.095-.173*ease((age-.58)/.18)*ease((1.17-age)/.26));
+  }
+  const mix=1-Math.exp(-dt*12);
+  cycle.glance=(cycle.glance||0)*(1-mix)+gaze*mix;
+  cycle.nod=(cycle.nod||0)*(1-mix)+nod*mix;
+}
+
 export function glances(peds,player){
   const responses=new Map();
   let age=0;

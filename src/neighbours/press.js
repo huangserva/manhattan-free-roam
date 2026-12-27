@@ -20,15 +20,29 @@ export function instant(root,site,body){
   });
   const flash=prop(b=>b.orb(0,0,0,.049,.032,.019,0xfff4db,2.8,.13,12));
   const paper=prop(b=>{
-    b.box(0,0,0,.103,.127,.004,white,.22);
-    b.box(0,.008,.003,.088,.096,.002,0x608ea0,.09);
-    b.box(0,-.023,.004,.088,.034,.002,0x476140,.06);
-    for(let i=0;i<5;i++){
-      const h=[.034,.047,.019,.028,.038][i];
-      b.box(-.032+.016*i,h*.5-.021,.005,.015,h,.002,0x513831);
-    }
-    b.orb(.02,.036,.006,.009,.009,.002,gold,.15,.06,10);
+    b.box(0,0,0,.108,.097,.004,white,.22);
+    b.box(0,.009,.003,.096,.066,.002,0x373934,.09);
   });
+  // The image belongs to this prop, never to the shared street material.
+  // The front of the print faces the player as it leaves the camera.
+  let print;
+  function receive(canvas){
+    if(!print){
+      const ink=new T.CanvasTexture(canvas);
+      ink.colorSpace=T.SRGBColorSpace;
+      ink.anisotropy=4;
+      print=new T.Mesh(new T.PlaneGeometry(.096,.066),new T.MeshBasicMaterial({map:ink}));
+      print.userData.owned=true;print.userData.art=ink;
+      print.position.set(0,.009,.007);
+      paper.add(print);
+    }else{
+      print.userData.art.image=canvas;print.userData.art.needsUpdate=true;
+    }
+    print.visible=true;
+  }
+  // Optical centre is just in front of the actual lens barrel. A new
+  // view is taken only on a bell response, never during the idle loop.
+  function shutter(){return box.localToWorld(v(.013,.002,.123));}
   const bag=prop(b=>{
     b.box(0,.123,0,.33,.227,.201,0x403534,0,.08);
     b.box(0,.205,.03,.351,.087,.199,wood);
@@ -44,8 +58,11 @@ export function instant(root,site,body){
     const raise=Math.max(ambient*.67,pulse(age,.46,1.27,.698));
     const gift=pulse(age-1.59,.56,2.33,.72);
     const feed=pulse(age-.816,.65,3.34,.55);
-    const yaw=gaze*(.24+.754*raise);
-    box.rotation.set(.22*(1-raise),yaw,-.054*Math.sin(t));
+    const aim=age>=0?raise:0;
+    const toward=T.MathUtils.clamp(Math.atan2(visitor.x,visitor.z),-1.32,1.32);
+    const yaw=T.MathUtils.lerp(gaze*(.24+.754*raise),toward,aim);
+    const dip=Math.atan2(body.height*.894-.91,Math.max(1.45,Math.hypot(visitor.x,visitor.z)-.25));
+    box.rotation.set(.22*(1-raise)+dip*aim,yaw,-.054*Math.sin(t),'YXZ');
     box.position.set(Math.sin(yaw)*.268,body.height*(.649+.245*raise),.254+.051*(1-raise));
     const reach=(p,sign)=>p.set(sign*.115,-.005,.002).applyQuaternion(box.quaternion).add(box.position);
     reach(A,-1);reach(B,1);
@@ -53,7 +70,7 @@ export function instant(root,site,body){
     body.pose(t,{gaze:gaze*.42,turn:yaw*.49,nod:.18*(1-raise)-gift*.27,bend:.037*raise,
       right:[A.x,A.y,A.z,.32,.53,1],left:[B.x,B.y,B.z,-.35,.32,1]});
     const k=age-.505;
-    if(age<.42)clicked=false;
+    if(age<.42){clicked=false;if(print)print.visible=false;}
     if(k>=0&&k<.14&&!clicked){clicked=true;sound('click',.89);}
     flash.visible=k>=0&&k<.118;
     flash.position.set(-.052,.061,.092).applyQuaternion(box.quaternion).add(box.position);
@@ -71,7 +88,7 @@ export function instant(root,site,body){
       if(i%2)set(x,y,z,box.position.x+s*.084,box.position.y-.029,box.position.z-.034);
       else set(s*.082,body.height*.81,.032,x,y,z);
     });
-    return {raise,feed,gift};
+    return {raise,feed,gift,shutter,receive};
   };
 }
 

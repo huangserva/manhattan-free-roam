@@ -1,6 +1,6 @@
 import {Group,MathUtils,Vector3} from 'three';
 import {frontSteps} from './stoop.js';
-import {glances} from './glance.js';
+import {glances,riderGlance} from './glance.js';
 import {performer} from './actor.js';
 import {freeProps,smooth} from './props.js';
 import {callSheet} from './places.js';
@@ -155,6 +155,7 @@ export function neighbourhood(ctx,storage,show){
     const p=player.vehicle||player.pos,h=(p.y||0)>14;
     if(high!==h||Math.abs(p.x-x)>3||Math.abs(p.z-z)>3){high=h;sync(p);}
     playing=!!(active&&!rooms?.inside&&player.cycling&&player.pos.y<3.68);
+    riderGlance(ctx.cycle,player,playing&&focus?.site,focus?.state.age,dt);
     crowd.update(dt,playing);
     stoops.update(dt);
     close=null;

@@ -22,6 +22,8 @@ export function streetPanel(ctx,book,stories,journal,locals){
   const where=create(box,'small','mh-address'),main=create(box,'strong'),sub=create(box,'small','mh-action');
   const bar=create(hud,'div','mh-ride-hint');
   const passing=create(hud,'div','mh-found'),badgeInk=create(passing,'canvas'),b=create(passing,'b'),art=create(passing,'div');
+  const instant=create(passing,'img','mh-instant');
+  instant.alt=L('街头摄影师拍下的骑行照','Your ride, seen from the street');instant.hidden=true;
   const stack=[];badgeInk.hidden=true;
   const work=create(art,'strong'),story=create(art,'small');
   const path=create(hud,'div','mh-turn'),sign=create(path,'b'),directions=create(path,'div');
@@ -39,6 +41,7 @@ export function streetPanel(ctx,book,stories,journal,locals){
     if(stack.length<3)stack.push({s,first});
   }
   function showPrint({s,first}){
+    instant.hidden=true;
     inkBadge(badgeInk,s);badgeInk.hidden=false;
     put(b,'');b.hidden=true;
     const note=first?title(s.district)+L('  ·  首张图鉴 ','  ·  First print ')+book.printed.size+'/36':inkCaption(s);
@@ -47,21 +50,25 @@ export function streetPanel(ctx,book,stories,journal,locals){
     void passing.offsetWidth;
     passing.classList.add('ink');
   }
-  function portrait(site,data,durable,total){
-    b.hidden=false;badgeInk.hidden=true;
+  function portrait(site,data,durable,total,ride){
+    instant.hidden=!ride;
+    if(ride)instant.src=ride;
+    b.hidden=!!ride;badgeInk.hidden=true;
     put(b,'◇ '+pad(total)+' / '+locals.list.length);
     put(work,voice(site));
     const location=(useTouch?'':'I  ')+L('街坊相册 → 去照相馆看展','Street album → Show in photo lab');
     const run=edition(site,locals.album);
     const reward=run.complete?title(run)+L('纪念卡已收齐',' print ready'):
       title(run)+L('纪念卡 ',' print ')+run.count+'/5';
-    put(story,durable?reward+'  ·  '+location:L('这张照片仅保留到关闭页面。','Photo available during this visit.'));
+    const note=ride?(useTouch?'':'I  ')+L('街坊相册 · 看骑行照','Street album · My ride'):reward+'  ·  '+location;
+    put(story,durable?note:L('这张照片仅保留到关闭页面。','Photo available during this visit.'));
     until=4.28;
     passing.classList.remove('ink');
     void passing.offsetWidth;
     passing.classList.add('ink');
   }
   function reveal(a){
+    instant.hidden=true;
     b.hidden=false;badgeInk.hidden=true;
     put(b,'✦ '+pad(book.found.size)+' / '+stories.entries.length);
     put(work,title(a));put(story,L(a.detail,a.description));until=4.5;

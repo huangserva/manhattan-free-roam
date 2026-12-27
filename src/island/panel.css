@@ -80,3 +80,19 @@ body.touch.riding #hud #minimap{display:block;width:94px;height:94px;right:12px;
   .mh-found canvas{width:32px;height:32px}
   .mh-found:has(canvas:not([hidden])){gap:6px}
 }
+
+/* Develop beside the ordinary notice. Keep the road and touch pads free. */
+.mh-found .mh-instant[hidden]{display:none}
+.mh-found .mh-instant:not([hidden]){
+  order:-1;display:block;box-sizing:content-box;flex:none;
+  width:clamp(104px,10.8vw,154px);aspect-ratio:16/11;
+  background:#fffaf0;border:5px solid #fffaf0;border-bottom-width:12px;
+  box-shadow:0 3px 13px #0313106e;transform:rotate(-4deg)
+}
+@media(prefers-reduced-motion:no-preference){
+  .mh-found.ink .mh-instant:not([hidden]){animation:mh-develop .88s ease-out}
+  @keyframes mh-develop{0%{filter:brightness(2.2) saturate(.35);transform:translateY(-6px) rotate(0)}}
+}
+@media(max-width:800px),(max-height:550px){
+  .mh-found .mh-instant:not([hidden]){width:clamp(65px,11vw,91px);border-width:3px;border-bottom-width:7px}
+}
