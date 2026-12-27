@@ -22,7 +22,7 @@ const span=58,reach=76;
 const cell=v=>Math.floor(v/span);
 const code=(a,b)=>a*65536+b;
 const gap=(v,j)=>Math.max(j*span-v,0,v-(j+1)*span);
-const stats=()=>({shops:0,balconies:0,porches:0,parlours:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,stands:0,locked:0,canopies:0,covers:0,grates:0,guards:0,units:0,tanks:0,copings:0});
+const stats=()=>({shops:0,signs:0,balconies:0,porches:0,parlours:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,stands:0,locked:0,canopies:0,covers:0,grates:0,guards:0,units:0,tanks:0,copings:0});
 
 function siteGrid(city){
   const cells=new Map();
@@ -176,6 +176,13 @@ export function cityBlocks({scene,city,player,study,street,xmas,peds}){
       const site=sites.get(code(i,j));
       if(!site?.roads.length)return;
       const B=context(g,colliders,slot,x,z,site.roads);
+      // A frontage can cross the tile border. Look in the adjoining
+      // tree cells too, without changing the tree-well ownership.
+      B.streetTrees=[];
+      for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+        const trees=sites.get(code(a,b))?.trees;
+        if(trees)B.streetTrees.push(...trees);
+      }
       const awnings=street?.near(x+span/2,z+span/2,66).filter(o=>o.kind==='awning')||[];
       frontages(B,city,colliders,x,z,span,awnings);
       const edge=city.island?roadEdge(city.roads):null;

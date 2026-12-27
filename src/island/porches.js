@@ -203,7 +203,11 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style){
     if(!simple)g.box(x+side*(.5*w+.124),y,.178,.097,2.15,.14,trim,15);
     else g.box(x+side*(.5*w+.081),y,.153,.027,2.15,.125,dark);
   }
-  g.face(x,y-.033,.121,w,.071,sash);
+  // Rebated meeting rail. A narrow top catches afternoon sun and the
+  // bottom casts a small shadow on the lower pane when seen from a bike.
+  g.box(x,y-.033,.124,w,.071,.044,sash);
+  g.face(x,y-.056,.129,w,.012,muted(sash,.56));
+  g.face(x,y-.018,.131,.089,.022,0xb19051,1);
   const panes=style===0?2:style===1?1:style===2?0:((s>>>8)%2);
   if(panes>0)for(let i=1;i<=panes;i++)g.face(x+((i/(panes+1))-.5)*w,y,.11,.023,2.042,sash);
   if(style===0 || style===3)for(const side of dirs)g.face(x,y+side*.485,.109,w,.022,sash);
@@ -213,6 +217,20 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style){
   if(style===2||style===3)g.box(x,high+.079,.207,.145,.221,.152,trim,15);
   g.box(x,base-.068,.247,head+.03,.138,.213,trim,15);
   g.face(x,base-.17,.06,head-.061,.065,muted(trim,.42),15);
+  if(!simple){
+    // Twin cut-stone ears and a drip edge run under the hood. Keep the
+    // returns shy of the adjacent window on short frontages.
+    for(const side of dirs){
+      const col=x+side*(w/2+.13);
+      g.box(col,high-.036,.208,.126,.184,.085,trim,15);
+      g.box(col,high+.022,.235,.153,.046,.09,trim,15);
+    }
+  }else if(style===2){
+    const groove=muted(trim,.44);
+    for(const side of dirs)for(const ratio of [.21,.364]){
+      g.quad(x+side*head*ratio-.007,high-.023,.188,.014,0,0,side*.045,.153,0,groove);
+    }
+  }
   if(base>1.179&&(s%7!==2)){
     const h=base-.637;
     g.face(x,.236+h*.5,.067,w-.089,h,0x493c33,3);

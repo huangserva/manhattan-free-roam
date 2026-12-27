@@ -414,7 +414,7 @@ vec3 skyAt(vec3 d) {
 // it are rooms with depth, lit at night.
 export function buildingMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...env, ...stoneUniforms, uPlaybills: {value: playbills()} },
+    uniforms: { ...env, ...stoneUniforms, ...streetUniforms, uPlaybills: {value: playbills()} },
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       attribute vec4 aUv;    // x: bays along the wall, y: height above ground (m), z, w: this tier's base and top (m)
@@ -436,6 +436,8 @@ export function buildingMaterial() {
       varying vec2 vB;
 
       ${streetMasonry}
+      ${streetFragment}
+      uniform float uAutumn;
       uniform sampler2D uPlaybills;
       // 1 inside the rectangle lo..hi, with edges softened by aa
       float box(vec2 p, vec2 lo, vec2 hi, vec2 aa) {
@@ -659,6 +661,32 @@ export function buildingMaterial() {
           vec3 blindCol = vec3(0.62, 0.6, 0.55) * (ambient * 0.9 + uSunCol * sunFace * lit0 * 0.6) * (0.9 + 0.1 * step(0.5, fract(inPane.y * 22.0)));
           blindCol = mix(blindCol, blindCol * 0.25 + tone * 0.55 * lit, uNight);
           behind = mix(behind, blindCol, blind * near * (1.0 - glass * 0.6));
+          // Look up from the pavement: nearby sash windows reflect the
+          // opposite row and its trees. Skip the probe on walls, remote
+          // skylines, skyscrapers and the covered ground floor.
+          if (house>.5 && win>.01 && y>=gf && dist<32. && uStreetOrigin.w>.5) {
+            float local=(1.-smoothstep(19.,32.,dist))*near;
+            vec3 bend=gn+vec3(0.,.026*(step(.5,inPane.y)-.5),0.);
+            vec3 ray=reflect(-view,normalize(bend));
+            vec3 street=streetReflection(vWorld,ray,refl,uNight,uSnow,uAutumn);
+            refl=mix(refl,street,local*.87);
+            mirror=mix(mirror,clamp(.208+.14*r3+.583*pow(max(0.,1.-vt.z),2.1),.0,.95),local);
+            // Draw the curtains in room space, slightly behind the sash.
+            // Vary the draw and fabric per apartment, with a lit return.
+            vec2 cloth=inPane-.062*vt.xy/vt.z;
+            float drape=step(.376,r1)*(1.-step(.74,r3));
+            float gather=.058*exp(-52.*(cloth.y-.386)*(cloth.y-.386));
+            float open=.218+.161*r2+gather;
+            float seam=abs(cloth.x-.5)-open;
+            float width=aa.x*2.+.006;
+            float fold=.838+.143*sin(85.*seam)*(1.-smoothstep(.012,.066,width));
+            vec3 weave=mix(vec3(.51,.412,.293),vec3(.796,.76,.733),r1);
+            vec3 linen=weave*(.183+.407*ambient+.326*max(.0,sunFace)*lit0);
+            linen=mix(linen,weave*(.082+tone*.78*lit),uNight);
+            float amount=drape*smoothstep(-width,width,seam)*local;
+            behind=mix(behind,linen*fold,amount*.86);
+            behind*=1.-.34*local*(1.-smoothstep(.0,.108,.5-max(abs(inPane.x-.5),abs(inPane.y-.5))));
+          }
           vec3 tint = mix(vec3(1.0), mix(vec3(0.62, 0.74, 0.8), vColor * 1.25, 0.5), glass);
           vec3 glassCol = mix(behind * tint, refl * mix(vec3(1.0), tint, 0.5), mirror * mix(1.0, 0.75, uNight));
           // spandrel glass on curtain walls: the opaque band at each floor

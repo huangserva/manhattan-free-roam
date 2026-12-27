@@ -48,7 +48,8 @@ export class Canopy {
           v *= aPlace.z;
           vec2 root = aPlace.xy - uLeafInfo.xy;
           v.xz = mat2(rot.x,-rot.y,rot.y,rot.x)*v.xz;
-          vec2 p = root + prune(v).xz;
+          v = prune(v);
+          vec2 p = root + v.xz;
           spray = vec3((vec2(aSurface.x,aTone.w)+vec2(uv.x,1.-uv.y))
             / vec2(${SPRAY_COLUMNS}.0,${TREE_SPECIES.length}.0),aSurface.x);
           gl_Position = vec4((p - uLeafSlope * v.y) * (2. * uLeafInfo.z), 1. - v.y/32., 1.);

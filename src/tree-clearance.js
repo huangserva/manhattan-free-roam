@@ -2,8 +2,13 @@
 // away from the building. Use the existing wall grid, only for trees that
 // enter the local drawing or shadow batches. Keep the planting list fixed.
 export function streetClearance(world, x, z, height) {
-  const radius = Math.min(15, height * .72);
-  let best = radius * radius, bx = 0, bz = 0;
+  const facade = Math.min(15, height * .72);
+  // Allow mature upper branches to reach for light over an open lane.
+  // Include the opposite row and the returns of corner buildings. Even
+  // the widest species fits in .63h; allow for the wind at a twig tip.
+  const spread = height * .65 + .42;
+  const radius = Math.min(19.9, spread + Math.min(3.18, height * .268));
+  let best = facade * facade, bx = 0, bz = 0;
   const near = new Set(), edges = [];
   // The full search width is less than a building cell (40 m).
   for (const u of [x - radius, x + radius])
@@ -21,22 +26,33 @@ export function streetClearance(world, x, z, height) {
         const u = points[j] - x, v = points[j + 1] - z;
         const s = Math.max(0, Math.min(1, -(dx * u + dz * v) / Math.max(.0001, dx * dx + dz * dz)));
         const qx = u + dx * s, qz = v + dz * s, dd = qx * qx + qz * qz;
-        if (dd < radius * radius) edges.push(qx, qz, dx, dz);
+        if (dd < radius * radius) edges.push(u, v, dx, dz, qx, qz);
         if (dd < best) {best = dd; bx = qx; bz = qz;}
       }
     }
   }
-  if (best < .0001 || best >= radius * radius) return null;
+  if (best < .0001 || best >= facade * facade) return null;
   const distance = Math.sqrt(best);
   const nx = bx / distance, nz = bz / distance;
   // A projecting townhouse next door may be closer to the kerb than the
   // nearest facade. Also respect that setback along the row.
-  let depth = distance;
-  for (let i = 0; i < edges.length; i += 4) {
-    const dx = edges[i + 2], dz = edges[i + 3];
-    if ((nx * dx + nz * dz) ** 2 > .04 * (dx * dx + dz * dz)) continue;
-    const offset = nx * edges[i] + nz * edges[i + 1];
-    if (offset > .36) depth = Math.min(depth, offset);
+  let depth = distance, open = radius;
+  for (let i = 0; i < edges.length; i += 6) {
+    const u = edges[i], v = edges[i + 1], dx = edges[i + 2], dz = edges[i + 3];
+    const qx = edges[i + 4], qz = edges[i + 5], delta = nx * dx + nz * dz;
+    const offset = nx * qx + nz * qz;
+    const dist = Math.hypot(qx, qz);
+    if (dist < facade && delta * delta <= .04 * (dx * dx + dz * dz) && offset > .36)
+      depth = Math.min(depth, offset);
+    // Clip each segment to the outward half-plane before taking its
+    // distance. The closest point of a side wall may be behind the trunk.
+    if (offset <= .42) open = Math.min(open, dist);
+    else {
+      const start = u * nx + v * nz;
+      if (Math.min(start, start + delta) > .42) continue;
+      const t = (.42 - start) / delta;
+      open = Math.min(open, Math.hypot(u + dx * t, v + dz * t));
+    }
   }
-  return [nx, nz, Math.max(.35, depth - .34)];
+  return [nx, nz, Math.max(.35, depth - .34), Math.max(0, open - spread)];
 }

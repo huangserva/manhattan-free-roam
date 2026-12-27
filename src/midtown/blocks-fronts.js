@@ -3,6 +3,7 @@ import {addPorch,isRowHome} from '../island/porches.js';
 import {balcony} from '../island/loggia.js';
 import {houseKey,housePaint,muted,mixSeed} from '../island/stonework.js';
 import {address,east,north} from './sites.js';
+import {tradeSign} from '../island/hanging-signs.js';
 import {trades} from './blocks-atlas.js';
 import {dressWindow,shopShade} from '../island/window-dress.js';
 
@@ -185,8 +186,11 @@ function shop(B,w,H,k,cover,variant,district,depth){
     for(let i=1;i<n;i++)g.face((i/n-.5)*(w-.62),5.11,.071,.093,.85,pier);
   }
   const patio=room===1||room===2||room===5;
-  if(!cover&&depth>1.67&&(patio?variant%5!==1:variant%6===1))
-    shopShade(B,w,glassTop+.018,colour,trim,variant);
+  if(!cover){
+    const shade=depth>1.67&&(patio?variant%5!==1:variant%6===1)&&
+      shopShade(B,w,glassTop+.018,colour,trim,variant);
+    if(!shade)tradeSign(B,w,glassTop,room,variant,depth);
+  }
   B.solid('shop front',0,0,.069,w,H,.138);
   if(w>=6.4&&variant%3!==0){
     const side=door>0?-1:1;

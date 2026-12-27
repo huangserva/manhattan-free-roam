@@ -46,7 +46,7 @@ function instanced(source, count, dynamic = false) {
   }
   // Wall clearance belongs to near meshes only. Aerial billboards keep
   // their original instance buffers, including in an island-wide view.
-  if (dynamic) geo.setAttribute('aWall', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+  if (dynamic) geo.setAttribute('aWall', new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4)
     .setUsage(THREE.DynamicDrawUsage));
   geo.instanceCount = dynamic ? 0 : count;
   return geo;
@@ -141,8 +141,8 @@ export class Trees {
         wall = streetClearance(this.buildings, d[a], d[a + 1], this.heights[i]);
         this.wallFor.set(i, wall);
       }
-      if (wall) geo.attributes.aWall.setXYZ(slot, wall[0], wall[1], wall[2]);
-      else geo.attributes.aWall.setXYZ(slot, 0, 0, 0);
+      if (wall) geo.attributes.aWall.setXYZW(slot, wall[0], wall[1], wall[2], wall[3]);
+      else geo.attributes.aWall.setXYZW(slot, 0, 0, 0, 0);
     }
   }
 

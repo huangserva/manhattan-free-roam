@@ -76,6 +76,11 @@ export function blockMaterial(map){
           col*=1.-.39*line(wall-.366,.006,aa);
           col=mix(col,light*vec3(.82,.88,.98),uSnow*.66);
         }
+      }else if(id>=230.&&id<238.){
+        float k=id-230.;
+        vec2 at=vec2(mod(k,4.),2.+floor(k*.25));
+        vec3 enamel=texture2D(uPorch,(at+clamp(q,.016,.984))*.25).rgb;
+        col=enamel*(.46+.7*light+.45*uNight);
       }else if((id>=20.&&id<60.)||id>=112.){
         float k=id>=112.?id-80.:id-20.;
         vec2 at=vec2(mod(k,4.),floor(k*.25));

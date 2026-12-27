@@ -1,14 +1,19 @@
 // The leaf map is snapped to the street grid. Keep the autumn silhouette
 // deterministic and identical between colour and depth, even as we ride.
 export const sprayGrowth = /* glsl */ `
-  attribute vec3 aWall;
+  attribute vec4 aWall;
   vec3 prune(vec3 p) {
     if (aWall.z > 0.) {
       // A continuous outward taper keeps the tips separate. A straight
       // clip would leave a flat, disconnected edge against the windows.
-      float t = max(0., dot(aWall.xy, p.xz) - aWall.z * .42);
+      float side = dot(aWall.xy, p.xz);
+      float t = max(0., side - aWall.z * .42);
       float turn = t * t / (t + aWall.z * .58);
-      p.xz -= aWall.xy * turn;
+      // Shape the high branches without moving the trunk, street signs
+      // or the foliage below a truck's roof. The colour and shadow draws
+      // both use this local deformation, independent of camera position.
+      float reach = smoothstep(3.94, 7.96, p.y) * smoothstep(.11, 4.14, -side);
+      p.xz -= aWall.xy * (turn + aWall.w * reach);
       p.y += .16 * turn;
     }
     return p;

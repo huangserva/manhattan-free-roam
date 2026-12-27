@@ -117,4 +117,5 @@ export function shopShade(B,w,y,ink,metal,seed){
   }
   B.solid('shop canopy',0,y-dh-.186,d/2,w-.742,dh+.192,d);
   B.stats.canopies=(B.stats.canopies||0)+1;
+  return true;
 }

@@ -1,10 +1,11 @@
 import {CanvasTexture} from 'three';
+import {enamel} from './hanging-signs.js';
 
-// Painted details, 512 x 256 for every townhouse on the island combined.
+// One shared 512 px sheet for houses and all eight shop trades.
 // Frames, lintels, knobs, lights, sashes, treads and rails remain real 3D.
 export function porchAtlas(){
   const cv=document.createElement('canvas');
-  cv.width=512;cv.height=256;
+  cv.width=cv.height=512;
   const c=cv.getContext('2d');
   let s=8973;
   function random(){s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;}
@@ -90,6 +91,7 @@ export function porchAtlas(){
     const y=13+i*6,r=8+i*1.35;
     oval(352+side*r,y,r+1.3,4.1,.33*side,i%2?'#dbe5df':'#ffffff');
   }
+  enamel(c);
   const atlas=new CanvasTexture(cv);
   atlas.flipY=false;atlas.anisotropy=2;
   return atlas;
@@ -107,6 +109,7 @@ export const porchSurface=`
         vec2 offset=clamp(vec2(-dot(v.xz,vec2(n.z,-n.x)),v.y)/facing,-2.,2.);
         vec2 uv=.593*p+.5+offset*vec2(.158,.113)+.124*(dye.xy-.5);
         float lit=smoothstep(.34,.55,dye.b);
+        float nearPane=1.-smoothstep(15.,37.,dist);
         float back=floor(min(dye.y*6.,5.99));
         float front=floor(min(dye.r*6.,5.99));
         if(dye.g>.62)uv.x=1.-uv.x;
@@ -115,19 +118,31 @@ export const porchSurface=`
         if(dye.b<.55)board.x=1.-board.x;
         vec4 decor=detailTile(6.+front,board);
         vec3 furn=mix(wall,decor.rgb,decor.a);
-        vec3 day=furn*vec3(.393,.404,.421)*(.61+.47*dye.b);
+        // Soft bounced daylight reaches the furniture under the window,
+        // while the bookshelf on the back wall stays in half shadow.
+        float daylight=.49+.61*dye.b;
+        vec3 day=furn*vec3(.433,.447,.506)*daylight;
+        vec2 pool=board-vec2(.28+.46*dye.x,.611);
+        float lobby=1.-smoothstep(.11,.482,length(pool*vec2(1.,.77)));
+        float reading=step(.697,dye.b)*lobby;
+        day*=.93+.36*decor.a+.15*smoothstep(.24,.81,q.y);
+        day+=vec3(.313,.162,.057)*reading*(.25+furn);
         vec3 evening=furn*vec3(1.08,.889,.673)*lit+vec3(.029,.034,.052);
         vec3 room=mix(day,evening,uNight);
         room+=max(vec3(0.),furn-.731)*vec3(.81,.62,.29)*lit;
         // Linen curtains, slatted blinds and lowered shades move in front
         // of the furniture. Derivatives keep slats from buzzing in motion.
-        float u=abs(p.x+offset.x*.015+(dye.b-.5)*.082);
-        float ripple=.826+.127*sin(u*103.)+.059*sin(u*26.);
-        float edge=.218+dye.g*.216-.283*(q.y-.55)*(q.y-.55);
-        float hem=.036+.261*dye.x;
+        float rail=q.y+.014*offset.y;
+        float tie=1.-smoothstep(.0,.295,abs(rail-.634));
+        float swing=sin(.97*uTime+31.*dye.y)*.007*nearPane*(1.-tie)*step(.61,dye.x);
+        float u=abs(p.x+offset.x*.023+(dye.b-.5)*.082+swing);
+        float ripple=.834+(.158*sin(u*103.)+.074*sin(u*26.))*(1.-smoothstep(.008,.033,aa));
+        float edge=.147+dye.g*.253+.144*tie-.123*(rail-.55)*(rail-.55);
+        float hem=.04+.22*dye.x;
         float folds=max(smoothstep(edge-.015,edge+.013,u),step(.933,dye.r));
         vec3 linen=mix(vec3(.44,.354,.258),vec3(.827,.794,.683),dye.z);
-        linen*=.488+.51*lit*uNight-.31*(1.-lit)*uNight;
+        linen*=mix(vec3(1.),vec3(.58,.786,.87),step(.723,dye.x));
+        linen*=(.49+.47*lit*uNight-.31*(1.-lit)*uNight)*(.845+.173*rail+.21*dye.r);
         if(dye.g<.253){
           float y=q.y+.012*offset.y;
           float blade=sin(y*197.)*(1.-smoothstep(.008,.03,aa));
@@ -136,14 +151,25 @@ export const porchSurface=`
           room=mix(room,linen*(.77+.22*blade)*cord,louver*.94);
         }else{
           room=mix(room,linen*ripple,folds*.84);
-          room=mix(room,linen*.89,smoothstep(-aa,aa,hem-q.y));
+          room=mix(room,linen*.92,smoothstep(-aa,aa,hem-rail));
+          float tape=folds*line(rail-.632,.013,aa);
+          room=mix(room,linen*vec3(.94,.72,.45),tape*nearPane);
         }
-        vec3 mir=reflect(-v,n);
+        // Two independent sashes, slightly bowed. Fix small variations to
+        // the glass, so sliding past the pane never moves the window frame.
+        vec2 bow=vec2(.5-fract(q.x+.053*dye.x),.5-fract(q.y*2.+.027));
+        vec2 bend=nearPane*(.017*bow+.012*(dye.rb-.5)*sign(q.y-.516));
+        vec3 glass=normalize(n+vec3(n.z*bend.x,bend.y,-n.x*bend.x));
+        vec3 mir=reflect(-v,glass);
         vec3 sky=mix(vec3(.52,.66,.82),vec3(.064,.112,.217),uNight);
         vec3 refl=opposite(wp,mir,sky,dist);
-        float reflectivity=mix(.41,.139,uNight)+.528*pow(1.-facing,2.137);
-        col=mix(room,refl,reflectivity);
-        col*=.584+.416*smoothstep(.0,.146,.5-max(abs(p.x),abs(p.y)));
+        float reflectivity=mix(.168+.226*dye.r,.107,uNight)+.57*pow(1.-facing,2.137);
+        float recess=.5-max(abs(p.x+.034*offset.x),abs(p.y+.019*offset.y));
+        room*=.541+.459*smoothstep(-.056,.075,recess);
+        float seal=1.-smoothstep(.011,.032,abs(q.y-.516));
+        col=mix(room,refl*vec3(.965,1.,1.036),reflectivity);
+        col*=.57+.43*smoothstep(.0,.086,.5-max(abs(p.x),abs(p.y)));
+        col*=1.-.23*seal*nearPane;
       }else if(id==12.){
         // Wrought-iron bars, collars and diamond finials. Cut the holes
         // rather than using a transparent surface with a sorting order.
@@ -158,7 +184,7 @@ export const porchSurface=`
         float d=floor(dye.r*255.+.5);
         float digit=q.x<.5?floor(d*.1):mod(d,10.);
         vec2 uv=vec2((digit+fract(q.x*2.))*32.,48.*q.y);
-        col=texture2D(uPorch,uv/vec2(512.,256.)).rgb*(.92+.26*uNight);
+        col=texture2D(uPorch,uv/512.).rgb*(.92+.26*uNight);
         if(max(abs(p.x),abs(p.y))>.466)col=vec3(.782,.549,.285);
       }else if(id==17. || id==14.){
         vec2 uv=vec2(384.,0.)+q*128.;
@@ -167,14 +193,14 @@ export const porchSurface=`
           uv=dye.b>.01?vec2(320.,0.)+vec2(64.,48.)*q:
                 vec2(384.,128.)+64.*(sprite+q);
         }
-        vec4 decal=texture2D(uPorch,uv/vec2(512.,256.));
+        vec4 decal=texture2D(uPorch,uv/512.);
         if(decal.a<.38)discard;
         col=decal.rgb*(.15+light+.22*uNight);
         if(id==14. && dye.b>.01)col*=dye;
       }else if(id==19.){
         float type=mod(floor(dye.g*255.+.5),3.);
         vec2 uv=vec2(128.*type,48.)+clamp(q,.008,.992)*vec2(128.,208.);
-        vec3 lacquer=texture2D(uPorch,uv/vec2(512.,256.)).rgb;
+        vec3 lacquer=texture2D(uPorch,uv/512.).rgb;
         col*=.26+1.13*lacquer;
         col+=vec3(.048,.041,.028)*(1.-facing)*lacquer+.04*uNight*dye;
 
