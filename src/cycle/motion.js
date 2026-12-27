@@ -330,6 +330,7 @@ export class Cycle {
       const d=i?-AXLE:AXLE,a=this.wheels[i];
       a.x=pos.x+Math.sin(p.yaw)*d;a.z=pos.z-Math.cos(p.yaw)*d;
       a.y=this.height+d*Math.tan(this.slope);
+      a.waitingTyre=!!this.wait&&!this.speed;
     }
     this.camera(dt);
     this.rig?.pose(this,p,wet);

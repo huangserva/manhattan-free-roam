@@ -6,7 +6,7 @@ import {RoadGraph,Traffic} from '../../src/traffic.js';
 import {Player} from '../../src/player.js';
 import {CAR_TYPES} from '../../src/cars.js';
 import {Cycle} from '../../src/cycle/motion.js';
-import {queueSpeed,rearGap} from '../../src/cycle/clearance.js';
+import {bikeInExit,queueSpeed,rearGap} from '../../src/cycle/clearance.js';
 import {perry} from '../../src/island/courses.js';
 
 test('a queue slows the bike before contact but does not control an adjacent lane',()=>{
@@ -42,6 +42,25 @@ test('the back of a turning bus clears the junction later than the cab in both d
   }
 });
 
+test('a car yields before turning where the rider is already entering its exit lane',()=>{
+  const graph=new RoadGraph([{k:0,c:1,l:2,w:10,p:[-37,0,0,0]},
+    {k:0,c:1,l:2,w:10,p:[0,0,0,-37]}]);
+  const car={de:graph.edges[0].fwd,next:graph.edges[1].fwd,half:2.3,lat:0,s:29,v:8};
+  const rider={pos:{x:0,y:1.7,z:1},yaw:0};
+  assert(bikeInExit(car,rider,0));
+  assert(!bikeInExit(car,rider,3.4));
+  assert(rearGap(car,rider.pos,rider.yaw)<0);
+  car.yieldBike=true;
+  assert.equal(rearGap(car,rider.pos,rider.yaw),Infinity);
+  rider.pos.y=7;
+  assert(!bikeInExit(car,rider,0));
+  rider.pos.y=1.7;
+  for(const z of [-8,6]){
+    rider.pos.z=z;
+    assert(!bikeInExit(car,rider,0));
+  }
+});
+
 test('a queued approach gets the next turn even if another lane always updates first',()=>{
   const traffic=new Traffic({}),node={phase:1,until:3};
   for(let tick=10;tick<=41;tick++){
@@ -64,13 +83,13 @@ test('a queued approach gets the next turn even if another lane always updates f
   assert.equal(traffic._turn(node,4),true);
 });
 
-function journey(graph,seed,hz){
+function journey(graph,seed,hz,boost=false){
   let rng=seed;
   Math.random=()=>((rng=(Math.imul(1664525,rng)+1013904223)>>>0)/4294967296);
   const dt=1/hz,traffic=new Traffic(graph);
   const p={pos:new Vector3(perry.x,1.7,perry.z),yaw:perry.yaw,vel:new Vector3(),
     active:true,mode:'walk',onGround:true,figure:{},colliders:{hit:()=>false,floor:()=>0},
-    key:()=>false,_axes:()=>({f:1,r:0}),_carTest:Player.prototype._carTest,carTypes:CAR_TYPES,
+    key:()=>false,_axes:()=>({f:1,r:0,boost}),_carTest:Player.prototype._carTest,carTypes:CAR_TYPES,
     nearVehicles(x,z,y,r=8){return traffic.cars.filter(c=>(c.x-x)**2+(c.z-z)**2<r*r);}};
   const b=new Cycle(p);
   b.camera=()=>{};
@@ -79,7 +98,7 @@ function journey(graph,seed,hz){
   traffic.arrive(perry,perry.opening);
   for(let k=0;k<10*hz;k++)traffic.update(dt,p.pos,obstacles,p);
   let longest=0,held=0;
-  for(let k=0;k<90*hz&&b.distance<370;k++){
+  for(let k=0;k<90*hz&&b.distance<420;k++){
     b.update(dt);
     feet.x=p.pos.x;feet.z=p.pos.z;
     traffic.update(dt,p.pos,obstacles,p);
@@ -87,7 +106,10 @@ function journey(graph,seed,hz){
     held=b.wait?held+dt:0;
     longest=Math.max(longest,held);
   }
-  assert(b.distance>=370,'Stopped at '+b.distance+' m, seed '+seed+', '+hz+' Hz');
+  assert(b.distance>=420,'Stopped at '+b.distance+' m, seed '+seed+', '+hz+' Hz');
+  // A mutual wait used to last until the traffic manager despawned
+  // a sedan after 40 seconds, just short of the final Perry checkpoint.
+  assert(longest<30,'Waited '+longest+' s, seed '+seed+', '+hz+' Hz');
   for(const n of graph.nodes){
     n.until=0;n.phase=-1;
     for(const e of n.out)e.cars.length=0;
@@ -102,12 +124,15 @@ test('Perry Street, moving traffic and the five cyclist contact points',()=>{
   const {roads}=JSON.parse(readFileSync(new URL('../../public/island/island.json',import.meta.url)));
   const graph=new RoadGraph(roads),random=Math.random;
   const repeat=Number(process.env.TRAFFIC_SEEDS||0);
-  const seeds=repeat?Array.from({length:repeat},(_,i)=>i+1):[10,16,130,187,188,194,309,372,442,619];
+  const seeds=repeat?Array.from({length:repeat},(_,i)=>i+1):[10,16,26,53,130,187,188,194,309,372,442,485,619,809,1002];
+  const sprint=repeat?seeds.slice(0,Math.ceil(repeat/2)):[26,53,194,485,809,1002];
   try{
-    for(const rate of [20,30,60]){
-      let longest=0;
-      for(const seed of seeds)longest=Math.max(longest,journey(graph,seed,rate));
-      console.log(rate+' Hz · '+seeds.length+' rides · longest stop '+longest.toFixed(2)+' s');
+    for(const [boost,rates,group] of [[false,[20,24,30,60],seeds],[true,[30,60],sprint]]){
+      for(const rate of rates){
+        let longest=0;
+        for(const seed of group)longest=Math.max(longest,journey(graph,seed,rate,boost));
+        console.log((boost?'Sprint ':'Ride ')+rate+' Hz · '+group.length+' rides · longest stop '+longest.toFixed(2)+' s');
+      }
     }
   }finally{Math.random=random;}
 });

@@ -4,7 +4,7 @@
 // Traffic keeps a pool of cars alive around the player: each follows its lane, keeps a gap to the car
 // ahead, and takes turns at junctions (one approach gets a short green at a time).
 
-import { RIDER_SAMPLES } from './cycle/clearance.js';
+import { RIDER_SAMPLES, bikeInExit } from './cycle/clearance.js';
 import { crossingTest } from './island/crosswalks.js';
 import { phase } from './midtown/crossing.js';
 import { CAR_TYPES, paintFor } from './cars.js';
@@ -288,6 +288,7 @@ export class Traffic {
       return;
     }
     const e = c.de.edge;
+    c.yieldBike=false;
     const remain = e.len - c.s;
 
     // room to the car ahead in this lane
@@ -304,7 +305,8 @@ export class Traffic {
         const light=c.de.light;
         const stopLine = remain - (light?.bar??5) - c.half;
         const lane = Math.min(c.lane, g.laneCount(c.next.edge) - 1);
-        let blocked=false;
+        if(rider&&stopLine>=-.02)c.yieldBike=bikeInExit(c,rider,g.laneOffset(c.next.edge,lane));
+        let blocked=c.yieldBike;
         if(!light||stopLine>=0)for(const o of c.next.cars){
           if(o.lane===lane&&o.s<o.half+c.half+4){blocked=true;break;}
         }
@@ -332,7 +334,14 @@ export class Traffic {
       // During a red light we already stop short of the zebra. Avoid
       // repeated braking and edging forward for each walker beyond it.
       if (o.crossing && ahead - c.half > redLine + .85) continue;
-      if (ahead > 0 && ahead < 16 && Math.abs(side) < 2.1) free = Math.min(free, ahead - c.half - 4.5);
+      if (ahead > 0 && ahead < 16 && Math.abs(side) < 2.1) {
+        // At an oblique crossing a stationary tyre can graze the yield
+        // strip after the bumper is already past. Clear that crossing
+        // only with 80 cm to spare. Never relax the rider/body tests.
+        if(rider&&o.waitingTyre&&ahead<c.half&&Math.abs(Math.cos(c.h-rider.yaw))<.73&&
+           Math.abs(side)>CAR_TYPES[c.type].w/2+.8)continue;
+        free = Math.min(free, ahead - c.half - 4.5);
+      }
     }
 
     const top = SPEED[e.cls] * c.pace;

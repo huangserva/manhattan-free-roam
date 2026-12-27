@@ -106,7 +106,9 @@ node tools/island/prints.mjs "$WORK"
 ```bash
 npm ci
 npm test
-# 可选。每个步长分别模拟 1,080 组佩里街车流，检查转弯车尾与骑手的间距。
+# 可选。每趟沿佩里街骑行 420 米，检查转弯碰撞和互相等待。
+# 20、24、30、60 Hz 各 1,080 组骑行，30、60 Hz 各 540 组加速骑行。
+# 这里单独测试移动的机动车和自行车，不包括行人、街道设施与停放车辆。
 TRAFFIC_SEEDS=1080 node --test tools/island/right-of-way.test.mjs
 node tools/island/icons-check.mjs
 node tools/island/porches-check.mjs

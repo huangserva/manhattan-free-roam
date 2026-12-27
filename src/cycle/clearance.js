@@ -10,11 +10,25 @@ function direction(edge,end){
              : Math.atan2(pts[b]-pts[a],pts[a+1]-pts[b+1]);
 }
 
+// A cyclist already at the mouth of the destination lane gets through
+// first. Check the axis of that lane, not the direction of the car's cab.
+// The approach must still have room to stop short of the intersection.
+export function bikeInExit(car,rider,offset){
+  const out=car.next,p=rider.pos;
+  const x=p.x-out.from.x,z=p.z-out.from.z;
+  if(x*x+z*z>225||Math.abs(p.y-1.7-(car.y||0))>1.56)return false;
+  const exit=direction(out,false);
+  if(Math.cos(exit-rider.yaw)<.8||Math.abs(Math.cos(direction(car.de,true)-exit))>.8)return false;
+  const c=Math.cos(exit),s=Math.sin(exit);
+  const along=x*s-z*c,side=x*c+z*s-offset;
+  return Math.abs(side)<1.85&&along>-(car.half+1.4)&&along<car.half+4.5;
+}
+
 // Signed room to the tail of a vehicle turning across the bike into
 // its lane. A parked or waiting vehicle still has a solid body, but
 // does not reserve a corner. The rear clears progressively as it departs.
 export function rearGap(car,p,yaw){
-  if(!car.de||!car.half||!(car.v>=.35))return Infinity;
+  if(!car.de||!car.half||car.yieldBike||!(car.v>=.35))return Infinity;
   const leaving=car.enteredFrom&&car.s<car.half+1.5;
   const incoming=leaving?car.enteredFrom:car.de,outgoing=leaving?car.de:car.next;
   if(!outgoing)return Infinity;
