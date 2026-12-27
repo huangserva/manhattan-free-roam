@@ -13,7 +13,7 @@ import {frontages} from '../../src/midtown/blocks-fronts.js';
 
 const load=name=>JSON.parse(readFileSync('public/'+name+'.json','utf8'));
 const map=load('city'),core=map.buildings;
-const city=expandCity(map,load('island/island'),load('island/shops'),[]);
+const city=expandCity(map,load('island/island'),load('island/shops'),load('island/banks'));
 omitBridgeTowers(city);
 const homes=city.buildings.filter(isRowHome);
 assert(homes.length>2000);
@@ -58,6 +58,16 @@ function perryZone(x,z,margin=0){
   const u=X*ux+Z*uz,d=Z*ux-X*uz;
   return u>-364-margin&&u<432+margin&&Math.abs(d)<11+margin;
 }
+// Match the 3 × 3 clearance lookup in the streaming renderer, including
+// trees just over a tile boundary.
+const trees=new Map();
+for(let i=0;i<city.trees.length;i+=3){
+  const x=city.trees[i],z=city.trees[i+1];
+  if(!(city.trees[i+2]>0))continue;
+  const id=key(tile(x),tile(z));
+  if(!trees.has(id))trees.set(id,[]);
+  trees.get(id).push([x,z]);
+}
 for(const [id,roads] of edges){
   const i=Math.round(id/2048),x0=i*58,z0=(id-i*2048)*58;
   function street(x,z,nx,nz){
@@ -71,8 +81,12 @@ for(const [id,roads] of edges){
     return r?{...r,gap:best}:null;
   }
   const P=(u,d)=>[g.x+u*g.a-d*g.b,g.z+u*g.b+d*g.a];
-  const solids=[];
-  const B={g,street,colliders:c,stats:{shops:0,buildings:0,escapes:0,planters:0,rails:0,porches:0},
+  const solids=[],streetTrees=[];
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+    const cell=trees.get(id+key(a,b));
+    if(cell)streetTrees.push(...cell);
+  }
+  const B={g,street,streetTrees,colliders:c,stats:{shops:0,buildings:0,escapes:0,planters:0,rails:0,porches:0},
     inside:(x,z)=>x>=x0&&x<x0+58&&z>=z0&&z<z0+58,
     terrace(site){
       const {x,y,z}=site;
@@ -93,7 +107,7 @@ for(const [id,roads] of edges){
       return !c.hitPoint(x,z,y+.02,Y)&&!field.hit(x,z,y+.03,Y,r);
     },
     solid(name,u,y,d,w,h,depth){
-      if(!['brownstone plinth','stoop handrail','stoop tread','parlour bay','areaway','flower box','window garden'].includes(name))return;
+      if(!['brownstone plinth','stoop handrail','stoop tread','parlour bay','garden room','areaway','flower box','window garden'].includes(name))return;
       const [x,z]=P(u,d),yaw=-Math.atan2(g.b,g.a);
       solids.push([name,x,y,z,w,h,depth,yaw,current]);
       counts[name]=(counts[name]||0)+1;
@@ -104,7 +118,7 @@ for(const [id,roads] of edges){
         const [X,Z]=P(u+w*(k/n-.5),d+depth*.5),road=street(X,Z);
         checks++;
         const gap=road?.gap??Infinity;
-        if(name==='stoop tread'||name==='parlour bay')stepClearance=Math.min(stepClearance,gap);
+        if(name==='stoop tread'||name==='parlour bay'||name==='garden room')stepClearance=Math.min(stepClearance,gap);
         if(gap<1.22)bad('curb',[name,X,Z,gap,road?.name]);
         if(city.island.grid.reserved(X,Z,.15))bad('entrance',[name,X,Z]);
       }
@@ -163,6 +177,7 @@ assert.equal(flags,counts['stoop tread']);
 assert.equal(total,counts['brownstone plinth']);
 assert(perry>=15);
 assert(counts['parlour bay']>800);
+assert(counts['garden room']>1000);
 assert(stepClearance>=1.75);
 assert(seats>480&&freeWidth>=.737);
 assert.equal(errors.length,0);

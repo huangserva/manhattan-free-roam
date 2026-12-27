@@ -1,6 +1,7 @@
 // A reversible layer over the OSM shells. Use the same BlockBatch, shadow
 // model, material and collision owner as the other street frontages.
 import {mixSeed as hash,houseKey,housePaint,fan,muted,cornice,downpipe,climber} from './stonework.js';
+import {buildGardenRoom,gardenPlan} from './garden-room.js';
 import {parlour,bayDepth,frontGarden} from './parlour.js';
 const rows=new WeakSet();
 export const isRowHome=b=>rows.has(b)&&!b.gameShop;
@@ -185,10 +186,10 @@ function boxOfFlowers(B,x,y,w,s,iron){
     g.quad(X-.021,y,z-.065,0,0,.168,lean,h,.064,hue,14);
     if(k%4!==0)g.face(X+lean,y+h-.007,z+.073,.118,.112,((s%2)<<16)|(((s>>>1)%2)<<8),14);
   }
-  B.solid('flower box',x,y-.283,.255,w+.033,.52,.39);
+  B.solid('flower box',x,y-.283,.255,w+.04,.52,.39);
   B.stats.planters++;
 }
-function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style){
+function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style,bottom){
   const {g}=B;
   const y=base+1.027;
   const high=y+1.027;
@@ -232,10 +233,15 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style){
     }
   }
   if(base>1.179&&(s%7!==2)){
-    const h=base-.637;
-    g.face(x,.236+h*.5,.067,w-.089,h,0x493c33,3);
-    g.face(x,.236+h*.5,.119,w-.089,h,iron,12);
-    g.box(x,.232+h,.146,w+.029,.058,.103,trim);
+    // The iron infill starts *above* the plinth. Close it with a frame
+    // on all sides, even when there is no garden fence to hide the foot.
+    const low=bottom+.038,high=base-.407,h=high-low,mid=(high+low)*.5;
+    g.face(x,mid,.067,w-.089,h,0x493c33,3);
+    g.face(x,mid,.119,w-.089,h,iron,12);
+    for(const side of dirs)g.box(x+side*(w*.5-.054),mid,.126,.033,h,.079,iron,1);
+    g.box(x,high,.151,w+.029,.058,.108,trim,15);
+    g.box(x,low-.012,.174,w+.031,.056,.131,trim,15);
+    g.face(x,low+.041,.125,w-.082,.036,iron,1);
   }
   // In deeper areaways there is room for a window box (and no conflict
   // with the path through the centre of the pavement).
@@ -319,6 +325,9 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   const rise=n*.171;
   const band=.243+.075*((look>>>4)%4);
   const ashlar=look%12===8||style===3;
+  const canted=bay>=2.276&&room>=bayDepth+.042&&(s>>>9)%7<4;
+  const garden=centre||canted?null:gardenPlan(B,s,slots,bay,side,room,
+    (u,w,d,h)=>space(B,city,u,w,d,h));
   g.face(0,gf*.5,.039,w,gf,ashlar?cap:wall,ashlar?10:16);
   g.box(0,band*.5,.109,w,band,.104,cap,15);
   if(style===1||style===3){
@@ -334,18 +343,27 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
     cornice(g,w,h-.035,look,trim,iron);
     if(s%4===2)downpipe(g,-side*(w/2-.104),h-.53,iron);
   }
-  climber(g,s,w,bay,h,gf,side);
+  // Climbing stems stay on the exposed wall when the parlour comes forward.
+  climber(g,s,w,bay,h,gf,garden&&!((s>>>4)&1)?-side:side);
   B.solid('brownstone plinth',0,0,.079,w,gf,.158);
   if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s);
   if(n>=3&&stairW>1.672)B.frontSteps?.(door,run,n,stairW,s,road.name);
   frontDoor(g,door,s,rise,doorW,trim,paint,iron,style);
   const pick=door<0?slots-1:door>0?0:(s%2?0:slots-1);
   let projecting=false;
+  if(garden){
+    const base=Math.max(.88,Math.min(1.382,rise+.54));
+    buildGardenRoom(B,garden,housePaint(b),base,(x,plinth)=>{
+      const i=Math.round((x+w*.5)/bay-.5);
+      const grow=garden.bloom&&(garden.span===1||garden.seed&2||i===garden.seed%2);
+      windowBay(B,x,base,Math.min(1.525,bay-.961),hash(s+29*i),trim,sash,iron,grow,style,plinth);
+    },ashlar);
+  }
   for(let i=0;i<slots;i++){
     const x=(i+.5)*bay-w*.5;
-    if(Math.abs(x-door)<.3)continue;
+    if(Math.abs(x-door)<.3||garden&&Math.abs(x-garden.u)<garden.w*.5)continue;
     const v=hash(s+29*i);
-    if(i===pick&&bay>=2.276&&room>=bayDepth+.042&&(s>>>9)%7<4){
+    if(i===pick&&canted){
       const pane=Math.min(1.918,bay-.447);
       if(space(B,city,x,pane+.142,bayDepth+.036,4.06)){
         parlour(B,x,Math.max(.88,Math.min(1.576,rise+.6)),pane,v,trim,iron,sash);
@@ -354,10 +372,13 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
     }
     const flower=((s>>>6)%3===0||v%6===2)&&space(B,city,x,Math.min(bay-.468,1.716),.457,1.78);
     windowBay(B,x,Math.max(.88,Math.min(1.576,rise+.6)),Math.min(1.525,bay-.691),
-      v,trim,sash,iron,flower,style);
+      v,trim,sash,iron,flower,style,band);
   }
   for(const j of dirs){
-    const edge=door+j*(stairW/2+.144),end=j*(w/2-.136);
+    const edge=door+j*(stairW/2+.144);
+    // The new return takes up the last bay(s) only. Terminate the iron
+    // fence at the masonry, leaving any other basement windows visible.
+    const end=garden?garden.u-j*(garden.w*.5+.178):j*(w/2-.136);
     const h=j*(end-edge),mx=(edge+end)/2;
     const d=Math.min(room-.056,n>1?run-.111:.80,1.22);
     if(h>1.2&&d>(projecting?.692:.57)&&s%7!==6&&space(B,city,mx,h,d+.067,1.18))
