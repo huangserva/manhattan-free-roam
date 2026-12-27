@@ -4,6 +4,8 @@ import {mixSeed as hash,houseKey,housePaint,fan,sunburst,muted,cornice,downpipe,
 import {entranceRoof,hallLight,grille,doorFurniture} from './entrances.js';
 import {buildGardenRoom,gardenPlan} from './garden-room.js';
 import {parlour,bayDepth,frontGarden} from './parlour.js';
+import {numberRow,doorNumber} from './door-plates.js';
+import {frontCourt,hasCourt} from './front-courts.js';
 const rows=new WeakSet();
 export const isRowHome=b=>rows.has(b)&&!b.gameShop;
 
@@ -11,8 +13,8 @@ export const isRowHome=b=>rows.has(b)&&!b.gameShop;
 // only, use a short, street-parallel facade as a visual inference. This is
 // scenery for the game, not an update to the addresses or uses in OSM.
 const lanes=/^(?:(?:West|East) [0-9]+(?:st|nd|rd|th)|Perry|Charles|Horatio|Bank|Jane|Bethune|Barrow|Morton|Leroy|Christopher|Grove|Gay|Bedford|King|Vandam|Dominick|Sullivan|MacDougal|Minetta|Patchin|Clinton|Carmine|Downing|Jones|Ridge|Orchard|Ludlow|Jumel|Edgecombe|Sylvan|Hamilton|Beekman|Stuyvesant|Waverly|Washington Square|Saint Luke[’\']?s|Commerce|Gramercy Park|Irving|Charlton|Stanton|Sutton|Bleecker|Pitt|Allen|Henry|Monroe|Mangin|Henderson|Pleasant|Hudson View|Cabrini|Pinehurst|Bennett|Convent) (?:Street|Place|Terrace|Row|Gardens|Lane|Alley|North|South)$/;
-export function preparePorches(city){
-  const edges=new Map();
+export function preparePorches(city,kerb){
+  const edges=new Map(),streets=new Map();
   const cell=x=>Math.floor(x/48);
   for(const r of city.roads){
     if(r.k!==0||r.c!==2||r.w>9.6||r.w<4.25||!r.n||r.y?.some(y=>y>.3))continue;
@@ -21,7 +23,7 @@ export function preparePorches(city){
     for(let i=0;i<p.length-2;i+=2){
       const x=p[i],z=p[i+1],X=p[i+2],Z=p[i+3],len=Math.hypot(X-x,Z-z);
       if(len<.4)continue;
-      const edge={x,z,ux:(X-x)/len,uz:(Z-z)/len,len,edge:r.w/2,local};
+      const edge={x,z,ux:(X-x)/len,uz:(Z-z)/len,len,edge:r.w/2,local,name:r.n};
       for(let a=cell(Math.min(x,X)-16);a<=cell(Math.max(x,X)+16);a++)
         for(let b=cell(Math.min(z,Z)-16);b<=cell(Math.max(z,Z)+16);b++){
           const key=a*2048+b;
@@ -32,15 +34,17 @@ export function preparePorches(city){
     }
   }
   let total=0;
-  for(const b of city.buildings){
+  for(let id=0;id<city.buildings.length;id++){
+    const b=city.buildings[id];
     if(!b.home||b.gameShop||b.civic||b.g||b.cr||b.ts||b.m||b.nr||b.lm!=null||
        b.st>1||b.h<6.4||b.h>(b.home===2?25:29))continue;
     const p=b.p;
     let area=0,good=false;
+    const faces=[];
     for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)
       area+=p[j]*p[i+1]-p[i]*p[j+1];
     if(Math.abs(area)<62||Math.abs(area)>(b.home===2?1050:1660))continue;
-    for(let i=0,j=p.length-2;i<p.length&&!good;j=i,i+=2){
+    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
       const dx=p[i]-p[j],dz=p[i+1]-p[j+1],len=Math.hypot(dx,dz);
       if(len<4.25||len>(b.home===2?28:32))continue;
       const x=p[j]+dx*.5,z=p[j+1]+dz*.5,bucket=edges.get(cell(x)*2048+cell(z));
@@ -51,12 +55,36 @@ export function preparePorches(city){
         if(along<-.75||along>r.len+.75)continue;
         const gap=Math.abs(X*r.uz-Z*r.ux)-r.edge;
         if(gap<.92||gap>10.5)continue;
-        rows.add(b);
-        good=true;total++;
-        break;
+        good=true;
+        // A short terrace can have both its front and its rear within
+        // 10 m of the same kerb. Only number the side facing the street.
+        const dir=area<0?1:-1;
+        if(dir*((X-along*r.ux)*dz-(Z-along*r.uz)*dx)<=0)continue;
+        const entry=faces.find(f=>f.name===r.name);
+        if(entry&&entry.gap<=gap)continue;
+        const face={i,j,x,z,dx:dir*dx,dz:dir*dz,gap,local:r.local,name:r.name};
+        if(entry)Object.assign(entry,face);
+        else faces.push(face);
       }
     }
+    if(!good)continue;
+    total++;
+    // Leave corner houses intact. Both streets get a plate on their
+    // respective doors, but neither has priority to move the return.
+    if(kerb&&faces.length===1&&faces[0].local&&faces[0].gap<3.12){
+      const {j,i}=faces[0];
+      city.buildings[id]=frontCourt(b,j,i,area,kerb,city.island.grid)||b;
+    }
+    for(const front of faces){
+      const name=front.name;
+      let street=streets.get(name);
+      if(!street){street=[];streets.set(name,street);}
+      front.b=city.buildings[id];
+      street.push(front);
+    }
+    rows.add(city.buildings[id]);
   }
+  for(const street of streets.values())numberRow(street);
   return total;
 }
 
@@ -109,7 +137,22 @@ function slopingRail(g,x,y,z,Y,Z,w,col,h=w,id=0){
   g.quad(l,y-h,z,0,dy,dz,0,h,0,col,id);
   g.quad(l+w,y-h,z,0,h,0,0,dy,dz,col,id);
 }
-function post(g,x,y,z,iron,top){
+function post(g,x,y,z,iron,top,turned=false){
+  if(turned){
+    // A spun newel, captured by the existing stair and handrail volume.
+    // The ring reaches under the handrail. The riser owns the pedestal.
+    const mid=muted(iron,1.35),d=z-.006;
+    g.box(x,y+.089,d+.054,.108,.178,.108,iron,1,true);
+    g.lathe(x,d,8,[
+      [y+.174,.049,iron],[y+.19,.052,mid],[y+.234,.037,iron],
+      [y+.284,.024,iron],[y+.512,.034,mid],[y+.535,.049,top],
+      [y+.558,.049,mid],[y+.611,.026,iron],[y+.782,.026,mid],
+      [y+.82,.046,iron],[y+.859,.046,mid],[y+.87,.037,iron],
+      [y+.879,.039,mid],[y+.905,.053,mid],[y+.936,.045,iron],
+      [y+.962,.02,top],[y+.981,0,0]
+    ]);
+    return;
+  }
   g.box(x,y+.45,z+.042,.084,.90,.084,iron,1,true);
   g.box(x,y+.078,z+.067,.134,.156,.134,iron,0,true);
   g.box(x,y+.89,z+.065,.13,.068,.13,iron,1,true);
@@ -117,8 +160,9 @@ function post(g,x,y,z,iron,top){
 }
 
 // Three families share exactly the same risers, seat and collider.
-function stairs(B,x,width,n,run,stone,cap,iron,seed){
-  const cheek=n>=3&&width>1.52&&seed%5<2,ornament=!cheek&&n>2&&seed%3===1;
+function stairs(B,x,width,n,run,stone,cap,iron,seed,court){
+  const cheek=n>=3&&width>1.52&&seed%5<2&&!court;
+  const ornament=!cheek&&n>2&&(court||seed%3===1);
   const flag=seed&4?muted(stone,.91):muted(cap,.82);
   const g=B.g,rise=.171,deep=.267,landing=run-(n-1)*deep,y=n*rise;
   const half=width/2;
@@ -135,7 +179,7 @@ function stairs(B,x,width,n,run,stone,cap,iron,seed){
   for(const side of dirs){
     const u=x+side*(half-.067),z=run-.064,Z=landing-.071;
     const high=y+.868,low=rise+.868;
-    post(g,u,rise,z,iron,brass);
+    post(g,u,rise,z,iron,brass,court);
     slopingRail(g,u,high,Z,low,z,.061,iron);
     if(cheek){
       // Sloped stone stringers, oversailing cap and a shadow line.
@@ -277,7 +321,7 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style,bottom,arched=false){
   if(bloom)boxOfFlowers(B,x,base-.089,w+.055,s,iron);
 }
 
-function frontDoor(g,x,s,y,w,trim,paint,iron,style){
+function frontDoor(g,x,s,y,w,trim,paint,iron,style,number){
   const arch=style===2&&y<1.26;
   const plain=style===0;
   const h=2.218,top=y+h+.415,wide=w+.395;
@@ -285,7 +329,7 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style){
   g.face(x,y+(arch?1.11:1.294),.061,wide+.097,arch?2.22:2.6,0x241e1d);
   g.face(x,y+1.11,.088,w,h,paint,19);
   if(arch){
-    fan(g,x,y+h,w,paint,trim,s);
+    fan(g,x,y+h,w,paint,trim,number);
     for(const side of dirs){
       const X=x+side*(w*.5+.092);
       g.box(X,y+1.116,.216,.167,2.232,.172,trim,15);
@@ -308,7 +352,7 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style){
   }
   g.box(x,top+.035,.279,wide+.214,.137,.226,trim,15);
   if(!plain)g.box(x,top+.149,.384,wide+.38,.096,.339,trim,15);
-  g.face(x,y+h+.175,.138,.373,.228,((21+s%77)<<16),13);
+  g.face(x,y+h+.175,.138,.373,.228,number<<16,13);
   }
   const first=g.count;
   doorFurniture(g,x,y,w,s);
@@ -379,13 +423,14 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
   // Climbing stems stay on the exposed wall when the parlour comes forward.
   climber(g,s,w,bay,h,gf,garden&&!((s>>>4)&1)?-side:side);
   B.solid('brownstone plinth',0,0,.079,w,gf,.158);
-  if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s);
+  if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s,hasCourt(b));
   const spot=n>=3&&stairW>1.672&&B.frontSteps?.(door,run,n,stairW,s,road.name);
-  const leaf=frontDoor(g,door,s,rise,doorW,trim,paint,iron,style);
+  const number=doorNumber(b,unit,road.name,s);
+  const leaf=frontDoor(g,door,s,rise,doorW,trim,paint,iron,style,number);
   if(spot?.step&&n>=4&&doorW>=1.248){
     // Keep scene objects off the serializable target sent to the throw solver.
     Object.defineProperty(spot.step,'entry',{value:{...leaf,start,slot:spot.slot,building:b,
-      x:g.x+g.a*door,z:g.z+g.b*door,c:g.a,s:-g.b,n,w:doorW,run,street:road.name,seed:s,paint}});
+      x:g.x+g.a*door,z:g.z+g.b*door,c:g.a,s:-g.b,n,w:doorW,run,street:road.name,seed:s,paint,number}});
   }
   entranceRoof(B,door,rise,doorW,run,s,iron,trim,style===2&&rise<1.26);
   const pick=door<0?slots-1:door>0?0:(s%2?0:slots-1);

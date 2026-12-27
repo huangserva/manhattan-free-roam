@@ -54,7 +54,7 @@ export function wedge(g,x,y,z,h,rx,ry,th,a,b,colour,block){
   const w=rx+th,t=ry+th;
   g.quad(x+w*u,y+t*v,z,0,0,-h,w*(U-u),t*(V-v),0,colour);
 }
-export function fan(g,x,y,w,paint,trim,seed){
+export function fan(g,x,y,w,paint,trim,number){
   const a=.5*w+.024, b=.464, step=Math.PI/14;
   for(let i=0;i<14;i++){
     const t=i*step,ca=Math.cos(t),sa=Math.sin(t),cb=Math.cos(t+step),sb=Math.sin(t+step);
@@ -72,7 +72,7 @@ export function fan(g,x,y,w,paint,trim,seed){
     wedge(g,x,y,lip,.183,a+.002,b,.136+(keystone?.066:0),t+.003,t+Math.PI/11-.003,i%2||keystone?trim:muted(trim),true);
   }
   g.box(x,y+.015,.206,w+.15,.082,.116,paint);
-  g.face(x,y+.165,.149,.309,.156,((18+seed%79)<<16),13);
+  g.face(x,y+.165,.149,.309,.156,number<<16,13);
 }
 // A shallow elliptical transom, fitted above an existing rectangular
 // sash. Light comes through fan-shaped pieces of amber and smoky glass.

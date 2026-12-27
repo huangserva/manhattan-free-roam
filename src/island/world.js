@@ -96,7 +96,7 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   city.meta.name='Manhattan';
   city.meta.bounds=extra.bounds;
   city.island={grid,shops,banks,shore:extra.shore,prints:readPrints(printRows)};
-  preparePorches(city);
+  preparePorches(city,edge);
   return city;
 }
 

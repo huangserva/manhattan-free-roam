@@ -30,6 +30,7 @@
 
 ## 沿街看建筑
 
+- **西村**　从[佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)往前骑，看右手边的 34、36、38 号。34 号紧挨着人行道，36 号门前有三级台阶，38 号有七级。附近窄路上的部分住宅把地块前沿留给了楼梯、铁栏和小院。两侧门牌分单双号，长街分段编号，仅供游戏辨认。
 - **苏荷**　从[斯普林街的摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)身边出发。路口有两种立面，在铸铁柱间能看到窗后的卷帘，在红砖墙上能看到拱券和铁拉杆的锚板。
 - **翠贝卡**　[到旧仓库街区](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=tribeca&lang=zh)。沿路观察窗洞上方的拼砖、细窗棂和石窗台。远处的楼和近处的楼沿用同样的窗洞比例。
 - **韩国城和唐人街**　骑过[西 32 街](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=korea&lang=zh)和[茂比利街](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=chinatown&lang=zh)，转身能看见招牌的另一面。按 `T` 看看夜景。招牌是街景的一部分，只有带 **OPEN** 提示的门可以进去。
