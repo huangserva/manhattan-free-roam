@@ -6,6 +6,7 @@ import {createTrades} from '../trades/index.js';
 import {parkRider} from '../cycle/company.js';
 import {buildCycle} from '../cycle/bicycle.js';
 import {streetView} from '../cycle/street-view.js';
+import {STREET_PITCH} from '../cycle/motion.js';
 import {paperRun} from '../cycle/delivery-run.js';
 import {morning} from '../cycle/morning.js';
 import {streetCarrier} from '../cycle/paper-rider.js';
@@ -137,7 +138,7 @@ export function islandGame(ctx){
       toast(reasons[cycle.reason]||L('车把两侧需要空间，挪两步再试。','Give the handlebars a little more room.'));
       return false;
     }
-    if(first){player.thirdPerson=false;player.update(0);}
+    if(first){player.thirdPerson=false;cycle.pitch=STREET_PITCH;player.update(0);}
     nav.routeAge=9;
     return true;
   }

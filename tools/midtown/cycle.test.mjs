@@ -7,7 +7,7 @@ import { Player } from '../../src/player.js';
 import { Surfaces } from '../../src/surfaces.js';
 import { Colliders } from '../../src/collide.js';
 import { SolidField } from '../../src/contacts.js';
-import { Cycle, AXLE, CRANK } from '../../src/cycle/motion.js';
+import { Cycle, AXLE, CRANK, STREET_PITCH } from '../../src/cycle/motion.js';
 import { walkingGap } from '../../src/cycle/clearance.js';
 import { steerWalker } from '../../src/midtown/walkways.js';
 import { installCycle } from '../../src/cycle/index.js';
@@ -52,7 +52,7 @@ test('look up at a balcony from the saddle without steering or sinking the chase
   assert.ok(p.camera.position.y>.8 && p.cycle.pitch>=-.12);
   p.thirdPerson=false;
   p.look(0,-400);move(p,4,['KeyW']);
-  assert.ok(Math.abs(p.cycle.pitch-.185)<.09 && Math.abs(p.cycle.orbit)<.001);
+  assert.ok(Math.abs(p.cycle.pitch-STREET_PITCH)<.09 && Math.abs(p.cycle.orbit)<.001);
   assert.equal(p.yaw,0);
 });
 

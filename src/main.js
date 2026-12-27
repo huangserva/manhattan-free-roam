@@ -12,6 +12,7 @@ import { localLightMap } from './island/lighting.js';
 import { addIslandIcons, iconSites } from './island/icons.js';
 import { streetContacts } from './cycle/contact.js';
 import { installCycle } from './cycle/index.js';
+import { handlebarLens } from './cycle/visor.js';
 import { shareFronts } from './island/party-walls.js';
 import { RideResolution } from './cycle/resolution.js';
 import { islandGame } from './island/game.js';
@@ -288,6 +289,7 @@ function applyShoves() {
 const COAST = { f: 0, r: 0, handbrake: true, boost: false };
 
 const drawn = new THREE.Vector2();
+const fitBars = handlebarLens(camera,scaleLights);
 // the street lights are points: their size on screen follows the picture's height and the lens
 function scaleLights() {
   if (world) world.lights.material.uniforms.uScale.value = (renderer.getDrawingBufferSize(drawn).y * post.scale) / (2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -739,6 +741,7 @@ function tick(dt, pose, fine = false) {
   }
 
   if (player) {
+    fitBars(!pose&&!directorUI?.open&&!recorder?.busy&&player.cycling&&!player.thirdPerson);
     const near=(player.mode==='walk'||player.mode==='drive') ? .106 : .4;
     if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix();}
     // A complete tap can fit between two frames on a busy device. Keep it

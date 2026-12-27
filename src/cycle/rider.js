@@ -30,7 +30,12 @@ function cloth(map,first,guest) {
         // Tuck only the upper sleeve below the near edge in first person.
         // The T-pose coordinate leaves wrists and hands fully rigged.
         if(first && rest.y>1.19){
-          eye.y-=.225*(1.-smoothstep(.345,.546,abs(rest.x)));
+          // Keep the shirt and elbow opening below the lower edge even
+          // with the wider portrait lens and the opposite arm straining
+          // forward at a junction. Use eye-space depth at the seam.
+          float cuff=smoothstep(.32,.56,abs(rest.x));
+          float lower=eye.z*1.32-.085;
+          eye.y=mix(min(lower,eye.y-.22),eye.y,cuff);
         }
         gl_Position=projectionMatrix*eye;
       }`,
@@ -87,19 +92,42 @@ function cloth(map,first,guest) {
         rgb=mix(rgb,hide,glove);
         float chevron=abs(rest.y-1.27-side*.45);
         float tape=(1.-smoothstep(.013,.017,chevron))*step(rest.z,-.042)*step(side,.153);
-        tape+=step(.54,side)*step(side,.566)+step(.573,side)*step(side,.578);
-        if(side>.38 && side<.64){
-          float fine=1.-smoothstep(.002,.007,fwidth(side));
-          float ribs=sin(2146.*side);
-          float weft=hash21(floor(vec2(side,rest.z+rest.y*.56)*660.))-.5;
-          float cuff=smoothstep(.582,.586,side)*(1.-smoothstep(.608,.61,side));
-          rgb=mix(rgb,rgb*.44+vec3(.013,.035,.053),cuff);
-          rgb*=1.+fine*(.14*ribs*cuff+.14*weft);
-          float fold=abs(side+.006*rest.z-.579);
-          rgb*=.64+.36*smoothstep(.001,.007,fold);
-          tape*=.94+.16*fine*weft;
+        vec3 braid=vec3(1.,.72,.28);
+        float spread=clamp(fwidth(side)*.58,.00035,.004);
+        if(side>.36 && side<.642){
+          float fine=1.-smoothstep(.002,.006,spread*1.7);
+          vec2 uv=vec2(side,rest.z+rest.y*.56);
+          float weft=hash21(floor(uv*674.))-.5;
+          // Bias-cut canvas. Keep the cuff and paired strips aligned with the
+          // weave as the elbow bends. Taper the folds into a ribbed binding.
+          float d=side+.0025*sin(rest.y*52.+rest.z*18.)+.0012*cos(rest.z*79.);
+          float panel=smoothstep(.428,.488,d)*(1.-smoothstep(.621,.633,d));
+          float cuff=smoothstep(.581,.585,d)*(1.-smoothstep(.608,.611,d));
+          float crease=d+.09*rest.z+.0031*sin(d*103.+rest.z*26.);
+          float folds=sin(crease*192.)*.53+sin((d-rest.y*.18)*330.)*.22;
+          float ribs=sin(1692.*d);
+          float bind=abs(d-.58);
+          float seat=abs(d-.522);
+          float border=min(bind,seat);
+          vec3 canvas=mix(rgb,rgb*vec3(.58,.81,.91)+vec3(.012,.035,.047),.79);
+          canvas*=1.+folds*.19+.22*weft*fine;
+          canvas*=.51+.49*smoothstep(.0008,.0036,border);
+          canvas=mix(canvas,(.39+.098*fine*ribs)*canvas+vec3(.008,.021,.028),cuff);
+          float a=abs(d-.552),b=abs(d-.573);
+          tape+=1.-smoothstep(.008-spread,.008+spread,a);
+          tape+=1.-smoothstep(.0026-spread,.0026+spread,b);
+          float band=min(abs(a-.008),abs(b-.0026));
+          canvas*=.58+.42*smoothstep(.0006,.003,band);
+          float needle=abs(fract(uv.y*151.+side*22.)-.5);
+          float stitches=(1.-smoothstep(.26,.37,needle))*fine;
+          stitches*=1.-smoothstep(.00038,.0011,abs(a-.0056));
+          braid=mix(vec3(.87,.523,.19),vec3(1.,.81,.44),
+                    .34+.39*fine*weft+.13*folds);
+          braid*=.69+.31*smoothstep(.0001,.0014,band);
+          braid+=vec3(.16,.17,.18)*stitches;
+          rgb=mix(rgb,canvas,panel);
         }
-        rgb=mix(rgb,vec3(1.,.72,.28),tape*.89);
+        rgb=mix(rgb,braid,tape*.89);
         vec3 n=normalize(wn),v=normalize(cameraPosition-wp);
         float rim=pow(1.-abs(dot(n,v)),2.8);
         vec3 light=lambert(n,wp)+vec3(.26,.26,.32)*uNight;

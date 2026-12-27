@@ -11,6 +11,37 @@ export {AXLE};
 export const RADIUS=.343, CRANK=.164, CHAIN_Z=.115, CHAIN_Y=.304;
 export const LENGTH=2*AXLE;
 
+// In metres, about the midpoint of the axles. The eye is just behind the
+// saddle nose. A level sightline leaves both the upper storeys and the bell
+// in frame. Do not alter the optical zoom used by portraits and deliveries.
+export const STREET_PITCH=.069;
+const EYE_BEHIND=.254;
+const HEIGHT=1.381;
+
+export function saddle(state,dt,reduced){
+  const effort=state.rolling&&!state.brake?clamp(state.speed*.37,0,1):0;
+  const load=state.brake?clamp(Math.abs(state.speed)*.21,0,1):0;
+  const w=state.pump=damp(state.pump||0,reduced?0:effort,9,dt);
+  const dip=state.plant=damp(state.plant||0,reduced?0:load,load?10:6,dt);
+  const pedal=reduced?0:w,brake=reduced?0:dip;
+  const a=state.phase;
+  const turn=clamp(Math.abs(state.steer)/.58,0,1);
+  // Transfer weight from left to right with the crank. The horizon itself
+  // never bounces. Settle a little over the stem under braking.
+  const side=.009*pedal*Math.sin(a);
+  const weight=.005*pedal*Math.sin(2*a);
+  const seat=EYE_BEHIND-.019*brake-.006*pedal+.052*turn;
+  const y=HEIGHT-.021*brake+weight-.105*state.impact-.048*turn;
+  const lean=state.lean;
+  // Stay on the wheel chord on sloping bridge approaches. Roll with a
+  // fraction of the rider's bank, never the full steering sweep.
+  const rise=Math.sin(state.slope),run=Math.cos(state.slope);
+  const back=clamp(seat*run+y*rise,.06,.467);
+  const h=y*run-EYE-seat*rise-.848*(1-Math.cos(lean));
+  const shift=.84*Math.sin(lean)+side;
+  return {back,h,shift};
+}
+
 export class Cycle {
   constructor(player, {peds, audio, env, rig}={}) {
     this.player=player;
@@ -18,6 +49,7 @@ export class Cycle {
     this.peds=peds;
     this.env=env;
     this.rigFactory=rig;
+    this.reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
     this.distance=0;
     this.wheels=[{x:0,y:0,z:0},{x:0,y:0,z:0}];
     this.walkers=[];
@@ -54,6 +86,7 @@ export class Cycle {
     if(heading===undefined)return false;
     if(!this.rig && this.rigFactory)this.rig=this.rigFactory();
     this.mounted=true;
+    this.pump=this.plant=0;
     this.lastX=x;this.lastZ=z;this.height=feet;
     this.previousThird=p.thirdPerson;
     p.thirdPerson=true;
@@ -349,14 +382,14 @@ export class Cycle {
 
   camera(dt){
     const p=this.player,camera=p.camera;
+    const near=!p.thirdPerson || this.rig?.firstOnly;
     this.lookAge+=dt;
     if(this.lookAge>1.24 && p.speed>1.4){
       this.orbit*=Math.exp(-dt*2.96);
-      this.pitch=damp(this.pitch,.185,1.20,dt);
+      this.pitch=damp(this.pitch,near?STREET_PITCH:.185,1.20,dt);
     }
     this.camH+=wrap(p.yaw-this.camH)*(1-Math.exp(-dt*8.8));
     const angle=this.camH+this.orbit;
-    const near=!p.thirdPerson || this.rig?.firstOnly;
     if(!near)this.pitch=Math.max(-.12,this.pitch);
     const {x,z}=p.pos,y=p.pos.y-.44;
     const arm=3.07+p.speed*.063;
@@ -382,10 +415,10 @@ export class Cycle {
     this.pull=t<this.pull||!dt?t:damp(this.pull,t,9,dt);
     this.first=near||this.pull*arm<1.08;
     if(this.first){
-      const shift=.84*Math.sin(this.lean);
-      camera.position.set(x+Math.cos(p.yaw)*shift-Math.sin(p.yaw)*.065,
-        p.pos.y-.297-.16*this.impact,z+Math.sin(p.yaw)*shift+Math.cos(p.yaw)*.065);
-      camera.rotation.set(-this.pitch-.039+this.slope,-p.yaw-clamp(this.orbit,-1.45,1.45),-this.lean*.19,'YXZ');
+      const {shift,back,h}=saddle(this,dt,this.reduced?.matches);
+      const sy=Math.sin(p.yaw),cy=Math.cos(p.yaw);
+      camera.position.set(x+cy*shift-sy*back,p.pos.y+h,z+sy*shift+cy*back);
+      camera.rotation.set(-this.pitch-.039+this.slope,-p.yaw-clamp(this.orbit,-1.45,1.45),-this.lean*.24,'YXZ');
     }else{
       camera.position.set(x+(X-x)*this.pull,y+(Y-y)*this.pull,z+(Z-z)*this.pull);
       const lead=.58+Math.min(1.21,p.speed*.105);

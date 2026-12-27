@@ -1,4 +1,5 @@
 import { L } from '../lang.js';
+import {visorScale} from '../cycle/visor.js';
 import { hourFront,faceOf } from './iron-lens.js';
 
 export function watchmaker({prow,player,cycle,nightNow,audio,useTouch},locals,available){
@@ -26,9 +27,9 @@ export function watchmaker({prow,player,cycle,nightNow,audio,useTouch},locals,av
   return {
     origin(){
       // The plaza has room to stand back in portrait orientation.
-      // Leave the global FOV alone so the ride out is continuous.
+      // Use the same field as the ride out, also on a narrow phone.
       const aspect=Math.max(.24,player.camera?.aspect||1);
-      const d=Math.min(16.34,Math.max(7.53,6.96/aspect));
+      const d=Math.min(16.34,Math.max(7.53,6.96/(aspect*visorScale(aspect))));
       const X=x-d*b+1.19*a,Z=z+d*a+1.19*b;
       return {x:X,z:Z,yaw:Math.atan2(x-X,Z-z),pitch:-.039-Math.atan2(1.263,d),opening:94};
     },
