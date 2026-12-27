@@ -1,28 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {Texture,Vector3} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {performer} from '../../src/neighbours/actor.js';
+import {Vector3} from 'three';
+import {guest} from './bind-rig.mjs';
 import {stepsFor} from '../../src/neighbours/paper-steps.js';
 import {poseSampler} from '../../src/pose.js';
 
-// Keep the actual local skeleton, bind transforms, skin and mesh. The
-// tests do not draw anything, so Node needs neither image decoding nor DOM.
-async function guest(){
-  const bytes=readFileSync(new URL('../../public/models/people/hoodie.glb',import.meta.url));
-  const length=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+length));
-  delete json.textures;delete json.images;delete json.samplers;
-  json.materials=[{}];
-  const header=JSON.stringify(json);
-  assert.ok(Buffer.byteLength(header)<=length);
-  bytes.write(header.padEnd(header.length+length-Buffer.byteLength(header),' '),20);
-  const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
-  const map=new Texture();
-  scene.traverse(o=>{if(o.isSkinnedMesh)o.material.map=map;});
-  const actor=performer({rig:scene},1.724,'hoodie',3);
-  return {actor,release(){actor.release();map.dispose();}};
-}
 const house=(n,w)=>({n,w,run:.512+(n-1)*.267});
 const distance=(tip,target)=>Math.hypot(tip.x-target[0],tip.y-target[1],tip.z-target[2]);
 

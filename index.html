@@ -147,7 +147,13 @@
         setCopy('.quarter-script','从西村出发。骑过街角时响铃，遇到喜欢的小店，就下车走进去。','Roll out from the West Village. Ring your bell at street art and stop inside a shop.');
         setCopy('.quarter-help','W 踩踏　A D 转向　空格 刹车　L 响铃　B 下车　I 全岛地图','W Pedal　A D Turn　Space Brake　L Bell　B Dismount　I Map');
       }
-      if (rideEntry && entry === 'ride' && params.get('post')==='1') {
+      if (rideEntry && entry === 'ride' && params.get('show')==='wall') {
+        document.body.dataset.ride = 'cinema';
+        document.getElementById('district-name').textContent = 'WALL STREET   /   FEDERAL HALL';
+        setCopy('#overlay-title','华尔街露天影院','Wall Street Cinema');
+        setCopy('.quarter-script','放映师在等你的车铃。按 L 开场，看看联邦大厅的八根石柱。再响一次铃，给夜空添一朵烟花。','The projectionist is waiting for your bell. Press L to light up the columns of Federal Hall. Ring again for fireworks.');
+        setCopy('.quarter-help','L 响铃　W 骑行　B 下车　鼠标 转头','L Bell　W Ride　B Dismount　Mouse Look');
+      } else if (rideEntry && entry === 'ride' && params.get('post')==='1') {
         document.body.dataset.ride = 'post';
         document.getElementById('district-name').textContent = 'THE MANHATTAN POST   /   PERRY ST';
         setCopy('#overlay-title','佩里街早班','The Paper Route');
@@ -182,6 +188,7 @@
       const translated = new URLSearchParams({start:rideEntry || atShop ? entry : routeName,lang:en ? 'zh' : 'en'});
       if(atShop && entry==='shop' && params.has('door'))translated.set('door',params.get('door'));
       if(document.body.dataset.ride==='post')translated.set('post','1');
+      if(document.body.dataset.ride==='cinema')translated.set('show','wall');
       for (const key of ['island', 'touch']) {
         if (params.get(key) === '0' || params.get(key) === '1') translated.set(key, params.get(key));
       }

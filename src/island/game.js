@@ -74,6 +74,13 @@ export function islandGame(ctx){
   });
   cycle.paperCoach=route.coach;
   const buskerView=streetView(ctx);
+  const {lantern}=locals;
+  function cinema(){
+    if(!lantern||!go(lantern.point.spawn,true))return false;
+    nightNow(1);weather(false,true);
+    lantern.open();
+    return true;
+  }
   // Never take the bell from a passing rider or an encounter. The
   // printed headline doubles as a reading shortcut when stopped.
   const byRack=()=>!!atlas&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
@@ -143,7 +150,7 @@ export function islandGame(ctx){
     if(!dest||!Number.isFinite(dest.x)||!Number.isFinite(dest.z))return false;
     if(player.mode==='drive'&&!leaveCar())return false;
     if(player.mode==='sleigh')player.dismount();
-    buskerView.cancel();paperView.cancel();messenger.reset();
+    lantern?.cancel();buskerView.cancel();paperView.cancel();messenger.reset();
     player.stopCycle();
     ctx.releaseControls();resetRoute();journal.reset();
     player.mode='walk';player.vel.set(0,0,0);player.speed=0;
@@ -318,6 +325,7 @@ export function islandGame(ctx){
         return true;
       }
       if(player.ringBell()){
+        if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
         const wave=subscriber.ring();
         const visit=wave&&paperView.stage==='hello'&&!trial&&!hunt&&!book.task;
         if(visit)paperView.greeting(locals.album.cover);
@@ -384,7 +392,7 @@ export function islandGame(ctx){
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
     },
-    route,
+    route,cinema,
     post(){
       if(!city.island||!cycle||!ctx.blocks?.enabled)return false;
       nightNow(0);weather(false,true);

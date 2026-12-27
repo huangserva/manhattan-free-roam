@@ -10,7 +10,7 @@ export const stone=0xc8bca9, ivory=0xe1dbce, rim=0xf1ede2, grey=0x746f6a;
 export const onyx=0x2e3032, iron=0x344047, glass=0x344d5b, bronze=0x604831;
 export const gold=0xd9ad70, warm=0xffc381, brick=0x904738, copper=0x437e71;
 
-export function iconMaterial(surfaces='',uniforms={}){
+export function iconMaterial(surfaces='',uniforms={},projection=''){
   return new T.ShaderMaterial({
     side:T.DoubleSide,
     uniforms:{...env,...uniforms},
@@ -35,6 +35,7 @@ export function iconMaterial(surfaces='',uniforms={}){
         return 1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(fract(x+.5)-.5));
       }
       ${surfaces}
+      ${projection}
       void main(){
         vec3 n=normalize(wn)*(gl_FrontFacing?1.:-1.);
         vec3 eye=normalize(cameraPosition-wp), r=reflect(-eye,n);
@@ -113,6 +114,7 @@ export function iconMaterial(surfaces='',uniforms={}){
             +uSunCol*pow(light,44.)*.68)*(1.-snow);
           col+=albedo*glow*mix(.13,1.,uNight);
         }
+        ${projection ? 'col=projectLantern(col,vp,wp,n);' : ''}
         gl_FragColor=vec4(applyFog(col,dist),1.);
       }`
   });

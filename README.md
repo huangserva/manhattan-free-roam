@@ -10,6 +10,14 @@
 | :---: | :---: | :---: |
 | ![骑手拿着头版印有上一站故事的卷报](docs/island/perry-delivery.webp) | ![住户从门厅出来，沿着台阶走下来](docs/island/perry-reader.webp) | ![收到早报的住户举手向你致意](docs/island/perry-door.webp) |
 
+### [去华尔街看露天电影](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=wall)
+
+停在放映师旁边，按 `L` 或点车铃。钟面慢慢爬上联邦大厅的石柱，渡轮穿过窗口，最后一个骑车的人从桥上经过。试试在渡轮开过来的时候再响铃，看看屋顶上有什么。
+
+| 钟楼 | 渡轮 | 桥上的单车 |
+| :---: | :---: | :---: |
+| ![夜里投向石柱的钟面和右侧手摇放映机](docs/island/wall-clock.webp) | ![渡轮驶过，青色烟花在屋顶上方绽开](docs/island/wall-ferry.webp) | ![发光的车轮、桥塔和屋顶烟花](docs/island/wall-bridge.webp) |
+
 ### 自由骑行
 
 [从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)，先停在原地按一下 `L`，手机轻点车铃。穿橙色外套的送报员把早报抛向左边的台阶。等住户坐下读报，再响一次铃。按 `I` 看看这期《The Manhattan Post》的头版。

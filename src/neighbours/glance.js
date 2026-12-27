@@ -1,5 +1,6 @@
 // Nearby walkers briefly acknowledge a bell. Their footfall, route and
 // right of way stay with the pedestrian system. Never steer the player.
+import {runningTime} from './lantern-art.js';
 const unit=x=>Math.min(1,Math.max(0,x));
 const ease=t=>{const x=unit(t);return x*x*(3-2*x);};
 const relative=(p,q)=>{
@@ -37,15 +38,54 @@ export function riderGlance(cycle,player,site,age,dt){
   cycle.nod=(cycle.nod||0)*(1-mix)+nod*mix;
 }
 
+// A glimpse of the portico above the steps. Only turn the head of a
+// passer-by with the light in their field of view. Foot traffic, road
+// crossings and the collision solver retain control of the actual body.
+function audience(){
+  const watching=new Set();
+  function clear(){
+    for(const p of watching){p.headTurn=0;p.headNod=0;}
+    watching.clear();
+  }
+  function look(people,echo,show,point){
+    if(!people||!point||!show||show.t<.54)return;
+    const {t,age}=show,{a,tx:x,tz:z}=point;
+    const c=Math.cos(a),s=Math.sin(a);
+    for(const p of people){
+      if(p.crossing||p.state==='down'||p.tilt>0||p.y>3||echo.has(p))continue;
+      const dx=p.x-x,dz=p.z-z;
+      if(Math.abs(dx)>27||Math.abs(dz)>28)continue;
+      const u=dx*c+dz*s,d=dz*c-dx*s;
+      if(d<4.85||d>24.7||Math.abs(u)>15.9)continue;
+      const yaw=relative(p,point.focus);
+      if(Math.abs(yaw)>2.27)continue;
+      // Different reaction times at each act. The bell brings eyes up
+      // to the sky before they return to the street.
+      const h=.5+.5*Math.sin(17.31*(p.scale??1)+3.9*(p.kind||0));
+      const q=t<7.37?t-.62:t<16.68?t-7.37:t-16.68;
+      const gaze=Math.max(ease((q-h*1.1)/.57)*(1-ease((q-1.19-h)/1.38)),
+        ease((age-h*.42)/.34)*(1-ease((age-1.2)/1.42)));
+      const w=gaze*ease((2.27-Math.abs(yaw))/.88)*ease((d-4.85)/2)*
+        ease((24.7-d)/2)*ease((15.9-Math.abs(u))/3)*ease((runningTime-t)/.81);
+      if(w<=.001)continue;
+      p.headTurn=clamp(yaw)*w;
+      const lift=Math.max(ease((t-16.77)/.65),1-ease((age-1.46)/.47));
+      p.headNod=-w*Math.min(.5,Math.atan2(6+8*lift,d));
+      watching.add(p);
+    }
+  }
+  return {clear,look,watching};
+}
 export function glances(peds,player){
-  const responses=new Map();
+  const responses=new Map(),house=audience();
   let age=0;
   function clear(p){
     p.headTurn=0;p.headNod=0;
     responses.delete(p);
   }
-  function update(dt,on){
+  function update(dt,on,lantern){
     age+=dt;
+    house.clear();
     for(const [p,h] of responses){
       const t=age-h.start,pos=player.pos;
       if(!on||t>1.72||p.state==='down'||p.tilt>0||!peds.people.includes(p)||
@@ -59,6 +99,7 @@ export function glances(peds,player){
       p.headTurn=h.turn*w;
       p.headNod=w*.138*Math.sin(Math.PI*unit((t-.29)/.43));
     }
+    if(lantern?.cart)house.look(peds?.people,responses,lantern.cart.show,lantern.point);
   }
   function hear(){
     if(!peds?.people)return;
@@ -81,5 +122,5 @@ export function glances(peds,player){
       responses.set(p,{turn:clamp(a),start:age+.095+.016*d+.063*Math.abs(Math.sin(p.x))});
     }
   }
-  return {hear,update,get count(){return responses.size;}};
+  return {hear,update,get audience(){return house.watching.size;},get count(){return responses.size;}};
 }

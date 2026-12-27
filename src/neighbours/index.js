@@ -12,6 +12,7 @@ import {diabolo,cue} from './diabolo.js';
 import {balloons,instant} from './press.js';
 import {airMail,painter} from './studio.js';
 import {sweeper} from './sweep.js';
+import {houseLights} from './lantern.js';
 
 // The same six Tripo rigs as the crowd. Each performance has a different
 // silhouette, reach and contact footprint. The last tuple is the carried
@@ -128,12 +129,13 @@ export function neighbourhood(ctx,storage,show){
   const list=city?.island&&people?.locals?.size?callSheet():[];
   const live=new Map(),extras=[];
   const album=portraits(list,storage,show),crowd=glances(peds,player);
+  const lantern=houseLights(ctx);
   const stoops=frontSteps(ctx);
   const stands=pressStands(ctx,stoops.press);
   let time=0,x=Infinity,z=0,close=null,high=false,playing=false,focus=null,reader=null;
   function sync(p){
     x=p.x;z=p.z;
-    let changed=false;
+    let changed=lantern?.sync(p,high)||false;
     for(const [site,a] of live){
       if(high||(site.tx-x)**2+(site.tz-z)**2>67**2){
         if(focus===a){album.finish();focus=null;}
@@ -149,6 +151,7 @@ export function neighbourhood(ctx,storage,show){
     if(changed){
       extras.length=0;
       const circles=[];
+      if(lantern?.cart){extras.push(lantern.cart.pose);circles.push(...lantern.cart.avoid);}
       for(const a of live.values()){
         extras.push(a.poses);
         for(const [x,z,r] of a.bounds)circles.push(x,z,r+.262);
@@ -165,8 +168,9 @@ export function neighbourhood(ctx,storage,show){
     if(high!==h||Math.abs(p.x-x)>3||Math.abs(p.z-z)>3){high=h;sync(p);}
     playing=!!(active&&!rooms?.inside&&player.cycling&&player.pos.y<3.68);
     riderGlance(ctx.cycle,player,playing&&focus?.site,focus?.state.age,dt);
-    crowd.update(dt,playing);
+    crowd.update(dt,playing,lantern);
     stoops.update(dt);
+    lantern?.update(active?dt:0,p,!rooms?.inside);
     close=null;
     let reach=21;
     for(const a of live.values()){
@@ -203,7 +207,7 @@ export function neighbourhood(ctx,storage,show){
     // response, even if a fast rider has already turned past the kerb.
     album.frame(time,canvas,camera,playing&&!!focus?.group.visible,capture,ctx,focus?.pose);
   }
-  return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,stands,
+  return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,stands,lantern,
     get subject(){return close?.site;},
     get performance(){return close?.pose?.stage;},
     dispose(){high=true;sync(player.pos);stands.dispose();stoops.clear();list.length=0;close=null;}};

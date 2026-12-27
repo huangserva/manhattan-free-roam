@@ -312,6 +312,7 @@ export function createAtlas(ctx,api){
         if(api.lab)act(L('去照相馆看展','Show in photo lab'),()=>api.exhibit(o));
       }
       act(L('骑去看看','Ride there'),()=>api.meet(o),!photo);
+      if(o.key==='wall'&&locals.lantern)act(L('华尔街露天影院','Wall Street Cinema'),api.cinema);
       guideTo(o);
       if(!keep)map.focus(o,.82);
     }else if(type==='events'&&isPrint(o)){

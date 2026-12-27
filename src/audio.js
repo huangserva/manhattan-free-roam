@@ -428,7 +428,17 @@ export class GameAudio {
   streetSound(kind,level) {
     if (!this.#canPlay()||!(level>.009)) return;
     const t=this.#context.currentTime+.005,a=Math.min(1,level);
-    if(kind==='reply'){
+    if(kind==='changeover'){
+      this.#noiseHit(t,'bandpass',690,496,.236*a,.002,.084);
+      this.#noiseHit(t+.099,'highpass',1494,1860,.082*a,.002,.033);
+      this.#noiseHit(t+.141,'bandpass',1091,643,.176*a,.002,.08);
+    }else if(kind==='sprocket'){
+      this.#noiseHit(t,'bandpass',1082,513,.063*a,.001,.032);
+      this.#noiseHit(t+.044,'highpass',2442,1996,.022*a,.003,.018);
+    }else if(kind==='flashbulb'){
+      this.#noiseHit(t+.056,'highpass',2430,1815,.11*a,.004,.136);
+      this.#noiseHit(t+.23,'lowpass',128,49,.35*a,.014,.319);
+    }else if(kind==='reply'){
       this.#noiseHit(t,'bandpass',2140,1700,.078*a,.002,.03);
       for(const f of [1685,1691,4525])this.#tone(t+.007,'sine',f,f,.018,.043*a,.002,.685);
     }else if(kind==='bundle'){

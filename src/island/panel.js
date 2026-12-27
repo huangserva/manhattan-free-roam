@@ -100,7 +100,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
     passing.hidden=!active||until<=0||!!encounters.journal;
     path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
-    bar.hidden=!active||useTouch||!ride||entry<=0||route?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
+    bar.hidden=!active||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     if(!active)return;
     if(!clock.hidden)put(clock,trial.coach?L('轻松跟骑','Guided ride'):trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
@@ -197,6 +197,9 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
       label=L('街角报箱 · 你的头版','News box · Your front page');
       hint=useTouch?L('点车铃取一份早报','Tap the bell to grab a paper'):
         L('L 取一份早报　I 地图','L Take a paper    I Map');
+    }
+    if(locals?.lantern?.visible&&!site&&!trial&&!hunt&&!artist&&!rack&&!morning){
+      ({badge,label,hint}=locals.lantern.hud(L));
     }
     if(route?.active&&ride){
       ({badge,label,hint}=route.hud());
