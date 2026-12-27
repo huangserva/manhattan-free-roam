@@ -5,12 +5,12 @@ import {guest} from './bind-rig.mjs';
 import {stepsFor} from '../../src/neighbours/paper-steps.js';
 import {poseSampler} from '../../src/pose.js';
 
-const house=(n,w)=>({n,w,run:.512+(n-1)*.267});
+const house=(n,w,landing=.512)=>({n,w,run:landing+(n-1)*.267});
 const distance=(tip,target)=>Math.hypot(tip.x-target[0],tip.y-target[1],tip.z-target[2]);
 
 test('the receiving hand contacts the actual latch and takes the paper between the shoes or to either side',async()=>{
   const {actor,release}=await guest();
-  for(const n of [4,5,6,7])for(const w of [1.248,1.36])for(const side of [-.39,0,.39]){
+  for(const n of [4,5,6,7,8])for(const w of [1.248,1.36])for(const side of [-.39,0,.39]){
     const h=house(n,w),s=stepsFor(h,side,actor.hipHeight);
     for(const t of [0,.16,.31,.415,s.pick,s.unfold,s.unfold+1]){
       const a=s.sample(t,-.93);
@@ -45,8 +45,9 @@ test('stepping backwards, clearing a swinging door and coming down the stoop wit
   actor.rig.traverse(o=>{if(o.isSkinnedMesh)skin=o;});
   const sample=poseSampler(skin),count=skin.geometry.attributes.position.count;
   assert.ok(count>5000);
-  for(const [n,w,side] of [[5,1.36,0],[7,1.248,-.39],[4,1.315,.39]]){
-    const h=house(n,w),s=stepsFor(h,side,actor.hipHeight);
+  for(const [n,w,side,landing] of [[5,1.36,0],[7,1.248,-.39],[4,1.315,.39],
+    [8,1.36,-.39],[6,1.36,.39,1.136],[7,1.36,0,1.136]]){
+    const h=house(n,w,landing),s=stepsFor(h,side,actor.hipHeight);
     const instants=[.215,.411,.693,.718,.752,.919,1.675,2.18,3.32,s.pick,s.unfold+.38];
     for(const leg of s.steps)for(const k of [.76,.86,.92,1])instants.push(leg.at+k*(leg.end-leg.at));
     for(const t of instants){

@@ -59,7 +59,7 @@ for(const r of city.roads){
 }
 let total=0,perry=0,tri=0,stepClearance=Infinity,checks=0;
 const counts={},errors=[];
-let seats=0,freeWidth=Infinity,flags=0;
+let seats=0,freeWidth=Infinity,flags=0,wide=0,deep=0,eight=0;
 const bad=(type,r)=>{if(errors.length<12)errors.push([type,...r]);};
 const current={visible:true};
 const neighbourhood=new SolidField();
@@ -144,6 +144,11 @@ for(const [id,roads] of edges){
       counts[name]=(counts[name]||0)+1;
       if(name==='brownstone plinth'&&street(x,z)?.name==='Perry Street')perry++;
       if(name==='brownstone plinth')return;
+      if(name==='stoop tread'&&w>2){
+        if(h<.2)wide++;
+        if(depth>1)deep++;
+        if(h>1.3)eight++;
+      }
       if(name==='stoop tread'&&h<.2){
         treads++;
         const normal=d+depth/2,at=P(u,normal);
@@ -236,11 +241,12 @@ for(const r of city.roads){
     }
   }
 }
-console.log(JSON.stringify({upper,treads,tight,worst,entries,grates,glazing,nearPerry,heads,hoods,under,sconces,frames,sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+console.log(JSON.stringify({upper,treads,wide,deep,eight,tight,worst,entries,grates,glazing,nearPerry,heads,hoods,under,sconces,frames,sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
 assert.equal(tight,0);assert(worst>.80);
 assert.equal(flags,counts['stoop tread']);
 assert.equal(total,counts['brownstone plinth']);
 assert(perry>=15);
+assert(wide>9000&&deep>3000&&eight>3000);
 assert(entries>100&&grates>100&&glazing>100);
 assert(counts['parlour ironwork']>500);
 assert(counts['parlour bay']>800);

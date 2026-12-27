@@ -7,6 +7,8 @@ import {buildGardenRoom,gardenPlan} from './garden-room.js';
 import {parlour,bayDepth,frontGarden} from './parlour.js';
 import {numberRow,doorNumber} from './door-plates.js';
 import {frontCourt,hasCourt} from './front-courts.js';
+import {raisedFlight,townhouseRails,riser,tread,porch} from './grand-stair.js';
+import {frontSeat} from './front-steps.js';
 const rows=new WeakSet();
 export const isRowHome=b=>rows.has(b)&&!b.gameShop;
 
@@ -72,7 +74,7 @@ export function preparePorches(city,kerb){
     total++;
     // Leave corner houses intact. Both streets get a plate on their
     // respective doors, but neither has priority to move the return.
-    if(kerb&&faces.length===1&&faces[0].local&&faces[0].gap<3.12){
+    if(kerb&&faces.length===1&&faces[0].local&&faces[0].gap<3.78){
       const {j,i}=faces[0];
       city.buildings[id]=frontCourt(b,j,i,area,kerb,city.island.grid)||b;
     }
@@ -160,12 +162,12 @@ function post(g,x,y,z,iron,top,turned=false){
   g.box(x,y+.957,z+.044,.088,.066,.088,top,1,true);
 }
 
-// Three families share exactly the same risers, seat and collider.
-function stairs(B,x,width,n,run,stone,cap,iron,seed,court){
+// All families share the same tread faces, foundations and colliders.
+function stairs(B,x,width,n,run,stone,cap,iron,seed,court,flight){
   const cheek=n>=3&&width>1.52&&seed%5<2&&!court;
   const ornament=!cheek&&n>2&&(court||seed%3===1);
   const flag=seed&4?muted(stone,.91):muted(cap,.82);
-  const g=B.g,rise=.171,deep=.267,landing=run-(n-1)*deep,y=n*rise;
+  const g=B.g,rise=riser,deep=tread,landing=run-(n-1)*deep,y=n*rise;
   const half=width/2;
   for(let i=0;i<n;i++){
     const front=run-i*deep,d=i===n-1?landing:deep,Y=(i+1)*rise;
@@ -177,6 +179,7 @@ function stairs(B,x,width,n,run,stone,cap,iron,seed,court){
     B.solid('stoop tread',x,0,front-d*.5,width,Y,d);
   }
   if(n<2)return;
+  if(flight)return townhouseRails(B,x,width,n,run,stone,cap,iron,flight.order);
   for(const side of dirs){
     const u=x+side*(half-.067),z=run-.064,Z=landing-.071;
     const high=y+.868,low=rise+.868;
@@ -384,7 +387,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
   let side=(s>>>7)&1?1:-1;
   let centre=(s>>>3)%5===0&&slots%2===1;
   let door=centre?0:side*(w-bay)/2;
-  const stairW=Math.min(1.941,bay-.282);
+  let stairW=Math.min(1.941,bay-.282);
   const doorW=Math.min(stairW-.424,1.36);
   const grid=city.island?.grid;
   if(grid&&grid.reserved(g.x,g.z,.3))return true;
@@ -401,14 +404,19 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
       }
     }
   }
-  let n=Math.min(5+((s>>>6)%3),1+Math.floor((span-.512)/.267));
+  let n=Math.min(5+((s>>>6)%3),1+Math.floor((span-porch)/tread));
   let run=0;
   for(;n>0;n--){
-    run=.512+(n-1)*.267;
-    if(space(B,city,door,stairW+.105,run,n*.171+.948))break;
+    run=porch+(n-1)*tread;
+    if(space(B,city,door,stairW+.105,run,n*riser+.948))break;
   }
   n=Math.max(0,n);
-  const rise=n*.171;
+  const build=raisedFlight(n,Math.min(2.996,road.gap-clearWidth-.02),bay,s,
+    (w,d,H)=>space(B,city,door,w,d,H));
+  // A seated reader needs the complete width between the slim posts.
+  const flight=build&&!frontSeat(g,door,build.run,build.n,build.width,s,road.name)?build:null;
+  if(flight){stairW=flight.width;n=flight.n;run=flight.run;}
+  const rise=n*riser;
   const start=g.count;
   const band=.243+.075*((look>>>4)%4);
   const ashlar=(wall>>16)<1.125*((wall>>8)&255)||style===3;
@@ -433,7 +441,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
   // Climbing stems stay on the exposed wall when the parlour comes forward.
   climber(g,s,w,bay,h,gf,garden&&!((s>>>4)&1)?-side:side);
   B.solid('brownstone plinth',0,0,.079,w,gf,.158);
-  if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s,hasCourt(b));
+  if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s,hasCourt(b),flight);
   const spot=n>=3&&stairW>1.672&&B.frontSteps?.(door,run,n,stairW,s,road.name);
   const number=doorNumber(b,unit,road.name,s);
   const operable=spot?.step&&n>=4&&doorW>=1.248;

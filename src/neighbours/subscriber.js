@@ -88,7 +88,7 @@ function visitor(ctx,entry,lateral,press,roll,person){
       body.pose(t,a);
       for(let i=0;i<2;i++){
         const [u,y,d]=a.walk.feet[i];
-        const rise=d<.512?n:clamp(1+Math.floor((run-d)/.267),1,n);
+        const rise=clamp(1+Math.floor((run-d)/.267),1,n);
         const gap=y-.171*rise;
         shoes[i].visible=gap>=-.025&&gap<.082;
         shoes[i].position.set(u,.171*rise+.0065,d+.044);

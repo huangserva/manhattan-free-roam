@@ -67,3 +67,43 @@ test('adjacent houses share a sequence. A divided lot counts both doors and the 
   assert.equal(doorNumber(B,0,'Bank Street',33),11);
 });
 
+
+test('two-door terraces can taper, preserving side lines, the clear pavement and the number of fronts',()=>{
+  const lot={...house(),p:[0,5.48,17.1,5.48,17.1,15.88,-3,15.88]};
+  const [b]=build([lot]);
+  assert.ok(hasCourt(b));
+  assert.ok(b.p[1]>6.8&&b.p[1]<7.58);
+  assert.ok(Math.abs((b.p[1]-5.48)*3/10.4+b.p[0])<1e-8);
+  assert.equal(b.p[2],17.1);
+  assert.deepEqual(b.p.slice(4),lot.p.slice(4));
+  const barriers=new Colliders([b]);
+  for(let x=.04;x<17.1;x+=.16){
+    assert.ok(!barriers.hitPoint(x,b.p[1]-.04,.05,2));
+    assert.ok(barriers.hitPoint(x,b.p[1]+.04,.05,2));
+  }
+  const reserving={reserved:(x,z)=>x>2&&x<3&&z>6.3};
+  assert.equal(build([lot],[road],reserving)[0],lot);
+  for(const p of [
+    [0,5.48,17,5.48,17,13,-2,13], // shallow
+    [0,5.48,17,5.48,17,18,-8,18], // acute corner
+    [0,5.48,14.47,5.48,13,19,1,19], // would lose a door
+    [0,5.48,23.93,5.48,25,19,-2,19] // would add a door
+  ]){
+    const a={...lot,p};
+    assert.equal(build([a])[0],a);
+  }
+});
+
+test('an exposed return cannot lose the second door facing the avenue',()=>{
+  const lot={...house(),p:[0,6.6,8,6.6,8,21.7,0,21.7]};
+  const roadFront=roadEdge([road]);
+  const withAvenue=(x,z,width,strict,aside)=>{
+    if(z>11&&x<.1){
+      if(aside)Object.assign(aside,{nx:1,nz:0});
+      return 6;
+    }
+    return roadFront(x,z,width,strict,aside);
+  };
+  assert.ok(frontCourt(lot,0,2,241.6,roadFront,clear));
+  assert.equal(frontCourt(lot,0,2,241.6,withAvenue,clear),undefined);
+});

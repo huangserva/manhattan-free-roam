@@ -323,6 +323,11 @@ export class Cycle {
       this.parked=damp(this.parked,moving<.26?1:0,8,tick);
       if(!this.step((speed+this.speed)*.5*tick,(dyaw+pivot)*tick))break;
     }
+    // A guided delivery shows the bell cue below 0.105 m/s. A final
+    // substep of residual speed would roll the bicycle again on the
+    // next frame, after the throw had already started. Engage the stand
+    // only on hold, after the swept wheel checks, and never in reverse.
+    if(stop?.hold&&this.speed>=0&&this.speed<.105)this.speed=0;
     if(easing||this.wait){this.brake=true;this.rolling=false;}
     this.lastX=pos.x;this.lastZ=pos.z;
     p.speed=Math.abs(this.speed);

@@ -1,5 +1,5 @@
-// The doorstep is built from 171 mm risers, 267 mm treads and a 512 mm
-// landing. Plan footprints on those actual planes. +Z points OUT of the
+// The doorstep is built from 171 mm risers, 267 mm treads and either a
+// shallow or a deep landing. +Z points OUT of the
 // building here. Keep one foot planted until the other carries the weight.
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
@@ -26,6 +26,12 @@ export function stepsFor({n,run,w=1.36},side,hip,style){
     at+=s+.036;
   };
   for(const z of [-.774,-.285,.232])to(z,y,.349);
+  // Walk to the edge on flat stone before starting down. Two extra
+  // placements preserve which shoe reaches the newspaper first.
+  const landing=run-(n-1)*.267;
+  if(landing>1){
+    for(const z of [landing-.578,landing-.27])to(z,y,.299);
+  }
   for(let i=n-1;i>=1;i--){
     const x=i===1?(side ? .114 : .272):.125;
     to(run-(i-.5)*.267-.024,i*.171,.312,x);

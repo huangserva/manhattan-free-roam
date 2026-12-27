@@ -43,6 +43,27 @@ function route(index=0){
   b.paperCoach=(pos,yaw)=>paceTo(stops[index],pos,yaw,false);
   return {player:p,cycle:b};
 }
+test('the first delivery cue at a guided stop keeps the wheels parked while the reader answers',()=>{
+  for(const rate of [15,24,30,50,60,75,90,120,144])for(let i=0;i<3;i++){
+    const {cycle:b,player:p}=route(i);
+    const stop=stops[i];
+    p.keys.add('KeyW');
+    let answered=false;
+    for(let j=0;j<rate*8;j++){
+      p.update(1/rate);
+      if(!b.brake||Math.abs(b.speed)>=.105||!toStop(stop,p.pos,p.yaw).close)continue;
+      const at=p.pos.clone(),v=b.speed;
+      p.keys.delete('KeyW');
+      b.paperCoach=(pos,yaw)=>paceTo(stop,pos,yaw,true);
+      for(let f=0;f<rate;f++)p.update(1/rate);
+      assert.equal(at.distanceTo(p.pos),0,
+        'No. '+stop.number+' at '+rate+' Hz, speed '+v+', drift '+at.distanceTo(p.pos));
+      answered=true;break;
+    }
+    assert.ok(answered);
+  }
+});
+
 test('forward alone brakes on all three approaches without faking an obstruction',()=>{
   for(const rate of [15,24,30,60,120])for(const sprint of [true,false]){
     const {cycle:b,player:p}=route();
