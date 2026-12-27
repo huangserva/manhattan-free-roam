@@ -7,7 +7,7 @@ import {soilMap} from '../../src/island/soil.js';
 
 function maps(){
   const env={};
-  for(const key of ['uRepair','uTurf','uFinish']){
+  for(const key of ['uRepair','uTurf','uFinish','uPlane']){
     env[key]={value:null};
     env[key+'On']={value:0};
   }
@@ -15,7 +15,7 @@ function maps(){
 }
 
 test('A quick start loads no optional surface until the detail layer and autumn are both on',async ()=>{
-  const urls={uRepair:'road',uTurf:'park',uFinish:'wall'},env=maps(),calls=[];
+  const urls={uRepair:'road',uTurf:'park',uFinish:'wall',uPlane:'bark'},env=maps(),calls=[];
   const step=extraScans(async url=>{calls.push(url);return {value:url};},urls,env);
   step(true,0,40);step(false,1,100);step(true,0,150);
   assert.deepEqual(calls,[]);
@@ -44,10 +44,10 @@ test('Failed and late maps cannot block another finish or tint a winter session'
   const env=maps();
   let arrive;
   const step=extraScans(async url=>{
-    if(url==='road')throw Error('offline');
+    if(url==='road'||url==='bark')throw Error('offline');
     if(url==='wall')return new Promise(done=>{arrive=done;});
     return {value:'leaves'};
-  },{uRepair:'road',uTurf:'park',uFinish:'wall'},env);
+  },{uRepair:'road',uTurf:'park',uFinish:'wall',uPlane:'bark'},env);
   step(true,1,0);
   await new Promise(setImmediate);
   step(true,1,10);
@@ -63,7 +63,8 @@ test('Failed and late maps cannot block another finish or tint a winter session'
   step(true,1,1910);
   assert.equal(env.uFinishOn.value,.5);
   assert.equal(env.uRepairOn.value,0);
-  assert.equal(warnings.mock.callCount(),1);
+  assert.equal(env.uPlaneOn.value,0);
+  assert.equal(warnings.mock.callCount(),2);
 });
 
 test('A root plate stays at the same world texels, including at negative tile boundaries',()=>{
@@ -96,12 +97,12 @@ test('A root plate stays at the same world texels, including at negative tile bo
   assert(data.every(v=>v===0));
 });
 
-test('All three optional map files together stay below 350 kB',async()=>{
+test('All four optional map files together stay below 450 kB',async()=>{
   let total=0;
-  for(const name of ['turf','repairs','patina']){
+  for(const name of ['turf','repairs','patina','platanus']){
     const bytes=await readFile(new URL('../../src/midtown/maps/'+name+'.webp',import.meta.url));
     assert.equal(bytes.toString('ascii',8,12),'WEBP');
     total+=bytes.length;
   }
-  assert(total<350000,total+' bytes');
+  assert(total<450000,total+' bytes');
 });

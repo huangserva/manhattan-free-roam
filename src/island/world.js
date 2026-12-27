@@ -3,6 +3,7 @@ import {prepareTerraces} from './terraces.js';
 import {prepareTradeCenter} from './trade-plans.js';
 import {prepareParkDrives} from './park-drives.js';
 import {preparePorches} from './porches.js';
+import {ELM} from '../matinee/plans.js';
 import {clearValley} from '../valley/alignment.js';
 import {roadEdge} from './kerbs.js';
 import {readPrints} from './journal.js';
@@ -42,7 +43,10 @@ function venueName(seed,used){
 export function venue(row,used=new Set()){
   const [host,x,z,nx,nz,kind,seed,street]=row;
   const id='i'+seed.toString(36);
-  const name=venueName(seed,used);
+  // Reserve the old generated slot too, so other names stay deterministic.
+  const original=venueName(seed,used);
+  const name=id===ELM&&kind==='theatre'?'Elm Theatre':original;
+  if(name!==original)used.add(name);
   // Local +Z is the pavement. Yaw on a shop rotates its +Z towards +X.
   const yaw=Math.atan2(nx,nz);
   const along=(u,d)=>({x:x+u*nz+d*nx,z:z-u*nx+d*nz,y:0,yaw:-yaw});

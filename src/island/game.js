@@ -1,4 +1,5 @@
 import {L} from '../lang.js';
+import {theatreRow} from '../matinee/theatres.js';
 import {createTrades} from '../trades/index.js';
 import {parkRider} from '../cycle/company.js';
 import {buildCycle} from '../cycle/bicycle.js';
@@ -34,6 +35,7 @@ export function islandGame(ctx){
   const {player,city,study,rooms,nav,cycle,leaveCar,toast,pause,start,nightNow,xmas,winter,useTouch}=ctx;
   const shops=city.island?.shops||[];
   const railway=city.island&&viaduct(ctx);
+  const stages=city.island&&theatreRow(ctx);
   const west=()=>study.avenue.mesh?.userData.sites||[];
   let storage;
   try{storage=localStorage;}catch{/* Some private sessions block storage entirely. */}
@@ -366,6 +368,7 @@ export function islandGame(ctx){
     const valid=active()&&!hidden;
     // Aerial viewers can see the train too, even though street
     // encounters deliberately pause when the rider takes flight.
+    stages?.update();
     railway?.update(player.active&&!hidden?dt:0);
     stories.update(dt,!valid);
     locals.update(dt,valid);
@@ -407,7 +410,7 @@ export function islandGame(ctx){
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
     },
-    route,cinema,news,railway,
+    route,cinema,news,railway,stages,
     express(){
       if(!railway||book.task||route.active||trial||hunt||!go(trainView(),true))return false;
       cycle.pitch=-.034;cycle.lookAge=0;

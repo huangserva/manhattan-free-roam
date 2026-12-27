@@ -1,5 +1,6 @@
 // The road ribbon supplies distances in metres. Keep the aggregate in
 // world space, but align joints, filled cracks and drains with the street.
+import {pavingCuts} from '../island/resurfacing.js';
 import {oldTar} from '../island/weathering.js';
 import {utilityCovers} from '../island/castings.js';
 const surface = /* glsl */ `
@@ -95,6 +96,7 @@ export const roadWear = /* glsl */ `
   }
 
   ${utilityCovers}
+  ${pavingCuts}
   ${oldTar}
   float streetWear(inout vec3 asphalt, inout float paint, vec3 p, vec4 a, vec4 b, vec2 aa){
     float eye = length(cameraPosition-p);
@@ -148,6 +150,10 @@ export const roadWear = /* glsl */ `
       float infill = 1.-smoothstep(-pixel,pixel,d);
       asphalt *= 1.-strength*exists*(.136*infill+.219*cut*(1.-smoothstep(.02,.085,pixel)));
       if(near>0. && endZone>0.){
+        if(p.y<.005&&b.w>-.5&&afternoon>.01){
+          float cutKey=hash21(vec2(lengthKey+.35,floor(a.y/47.)+.17));
+          resurface(asphalt,a,afternoon*endZone,cutKey,aa,grit,variation,wander,vHalfRoad);
+        }
         // Reorient a different slice of the repair mask every 13 metres.
         // Carry gradients through the folds to keep the mip level stable.
         float index = floor(a.y/13.);

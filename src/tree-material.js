@@ -237,6 +237,7 @@ export function treeMaterial(tier, map) {
     varying vec2 vUv;
     flat varying vec3 vTint;
     flat varying float vLod, vKind, vChase;
+    flat varying vec2 vFlitch;
     void main() {
       int kind = int(aTone.w);
       float h = uHeight[kind] * aPlace.z;
@@ -299,6 +300,7 @@ export function treeMaterial(tier, map) {
       vLeafShadow = aSurface.x >= 0.0 ? leafShadow(origin + root, vNormal) : 1.0;
       vSurface = aSurface;
       vKind = aTone.w;
+      vFlitch = fract(aPlace.xy*vec2(.4351,.6883));
       vUv = uv;
       gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     }`;
@@ -309,6 +311,10 @@ export function treeMaterial(tier, map) {
     varying vec2 vUv;
     flat varying vec3 vTint;
     flat varying float vLod, vKind, vChase;
+    flat varying vec2 vFlitch;
+
+    uniform sampler2D uPlane;
+    uniform float uPlaneOn;
 
     // Long, interrupted ribs and the shorter flakes which break away
     // from them. The grain is continuous through the angular texture seam.
@@ -346,6 +352,29 @@ export function treeMaterial(tier, map) {
       float fissure = vKind < .5 ? .18 : .74;
       float light = .73 + .34*knot + .2*split;
       vec3 detailed = barkLayer * (light + fissure*ridges) * rough;
+      // Use the branches' longitudinal coordinates so a sheet of bark
+      // wraps without a polar seam. Branch u=0 and u=1 meet, even when
+      // the repeat origin changes from tree to tree. Separate broad
+      // flaking from the actual bark scan's tightly packed grain.
+      if(uPlaneOn>.001){
+        vec2 barkUv=vec2(vUv.x*2.,vUv.y*.86)+vFlitch;
+        vec3 raw=texture2D(uPlane,barkUv).rgb;
+        float lum=dot(raw,vec3(.281,.599,.12));
+        float chipTone=clamp((lum-.29)*3.1,-.56,.57);
+        float knotTone=texture2D(uPlane,vec2(vUv.x,vUv.y*.37)+vFlitch.yx).g;
+        float scale=chipTone*.49+.94*(knotTone-.294);
+        // Below the fork some of last year's bark is still attached.
+        float collar=1.-smoothstep(.12,2.9+vFlitch.x*.81,h);
+        float rind=plate*.83+.118+scale*.44-.156*collar;
+        float soft=.027+.47*min(.17,fwidth(rind));
+        vec3 outer=mix(vec3(.31,.303,.219),vec3(.532,.508,.374),smoothstep(.218,.396,rind));
+        vec3 revealed=mix(vec3(.659,.635,.483),vec3(.904,.888,.79),smoothstep(.511,.75,rind));
+        vec3 flaked=mix(outer,revealed,smoothstep(.49-soft,.49+soft,rind));
+        flaked*=.99+.63*chipTone+.25*(knot-.5);
+        float plane=1.-step(.5,vKind);
+        vec3 barkScan=mix(detailed*(1.+.73*chipTone),flaked,plane);
+        detailed=mix(detailed,barkScan,uPlaneOn*mix(.7,.875,plane));
+      }
       return mix(detailed,wood,smoothstep(14.,31.,distanceToEye));
     }
     void main() {

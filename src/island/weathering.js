@@ -1,6 +1,7 @@
 // Shared by the city shell and moving detail tiles. Keep image imports
 // outside this module so shader and map tests can run without the DOM.
 export const weatherMaps={
+  uPlane:{value:null},uPlaneOn:{value:0},
   uRepair:{value:null},uRepairOn:{value:0},
   uTurf:{value:null},uTurfOn:{value:0},
   uFinish:{value:null},uFinishOn:{value:0}

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {ELM} from '../matinee/plans.js';
 import { emblem } from './signs.js';
 
 // One local hand-lettered fascia, a window mark, a menu, four art prints
@@ -104,6 +105,56 @@ function print(c,rect,i,title,rng,district){
   c.restore();
 }
 
+// A matching pair in the ticket windows. The bicycle and the last cup
+// share the same night sky, street and rising sun.
+function elmPoster(c,rect,bicycle){
+  const red='#c3422c',blue='#142b43',paper='#ffe8ac',teal='#348e92',gold='#ed9f44';
+  panel(c,rect,blue);
+  c.translate(109,0);
+  c.fillStyle=bicycle?teal:red;c.fillRect(-98,12,196,330);
+  c.fillStyle=paper;c.fillRect(-92,18,184,317);
+  c.fillStyle=blue;c.fillRect(-86,22,172,181);
+  circle(c,0,111,71,bicycle?gold:red);
+  circle(c,0,111,63,bicycle?paper:gold);
+  for(let d=-4;d<=4;d++){
+    const top=164-4*d*d-(d%2?21:0);
+    c.fillStyle=blue;c.fillRect(19*d-10,top,20,226-top);
+    if(Math.abs(d)===4){
+      for(let row=0;row<7;row++){
+        c.fillStyle=gold;c.fillRect(19*d-5,top+8+12*row,3,6);
+        c.fillRect(19*d+2,top+13+12*row,3,6);
+      }
+    }
+  }
+  c.lineCap='round';
+  if(bicycle){
+    for(const x of [-44,44]){
+      circle(c,x,176,28,paper);circle(c,x,176,24,blue);
+      circle(c,x,176,4,gold);
+    }
+    c.lineJoin='round';c.lineWidth=5;c.strokeStyle=red;
+    c.beginPath();c.moveTo(-44,176);c.lineTo(-19,138);c.lineTo(31,136);
+    c.lineTo(-5,176);c.lineTo(-44,176);c.moveTo(-5,176);c.lineTo(-23,123);
+    c.moveTo(44,176);c.lineTo(25,111);c.lineTo(40,109);c.stroke();
+    c.strokeStyle=blue;c.beginPath();c.moveTo(-34,123);c.lineTo(-17,123);c.stroke();
+  }else{
+    for(const x of [-19,3,20]){
+      c.strokeStyle=paper;c.lineWidth=5;c.beginPath();
+      c.moveTo(x,113);c.bezierCurveTo(x+17,92,x-21,91,x,72);c.stroke();
+    }
+    circle(c,34,146,19,paper);circle(c,34,146,12,blue);
+    c.fillStyle=paper;c.beginPath();c.moveTo(-47,125);c.lineTo(35,125);
+    c.bezierCurveTo(35,197,-48,196,-47,125);c.fill();
+    c.fillStyle=red;c.fillRect(-50,184,95,7);
+    nameplate(c,'42',-5,149,55,33,'serif','800',blue,0);
+  }
+  nameplate(c,'ELM   •   W 42 ST',0,214,152,13,'plain','700',paper,1);
+  nameplate(c,'THE LAST',0,251,155,28,'plain','900',blue,1);
+  nameplate(c,'CUP',0,289,141,56,'serif','900',red,2);
+  nameplate(c,'ONE NIGHT ONLY',0,323,158,12,'plain','700',blue,2);
+  c.restore();
+}
+
 export function makeAtlas(t){
   if(typeof document==='undefined')return null;
   const el=document.createElement('canvas');
@@ -130,6 +181,10 @@ export function makeAtlas(t){
   c.restore();
   print(c,tiles.artwork,n,['RIVERSIDE','DAWN','WAVES','GARDEN'][n],t.rng,district);
   print(c,tiles.second,n+1,['THE AVENUE','RETROGRADE','BOTANICA','DUSK'][n],t.rng,district);
+  if(t.id===ELM){
+    elmPoster(c,tiles.artwork,false);
+    elmPoster(c,tiles.second,true);
+  }
   print(c,tiles.square,n+2,words[n],t.rng,district); print(c,tiles.sleeve,n+3,words[n+1],t.rng,district);
   panel(c,tiles.menu,'#202d2e');
   c.lineWidth=2;c.strokeStyle='#be9155';c.strokeRect(7,7,256,340);

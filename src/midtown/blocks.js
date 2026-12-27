@@ -23,6 +23,7 @@ import {extraScans} from '../island/weathering.js';
 import uTurf from './maps/turf.webp';
 import uRepair from './maps/repairs.webp';
 import uFinish from './maps/patina.webp';
+import uPlane from './maps/platanus.webp';
 
 import {roofSupports} from './blocks-support.js';
 import {stackClearance} from './blocks-stacks.js';
@@ -169,7 +170,7 @@ function additionalChimneys(xmas){
 
 export function cityBlocks({scene,city,player,study,street,xmas,peds,trees}){
   const soil=soilMap(trees,env);
-  const ageStreet=extraScans(tile,{uFinish,uRepair,uTurf});
+  const ageStreet=extraScans(tile,{uFinish,uRepair,uTurf,uPlane});
   const {colliders}=player,field=colliders.contacts;
   const equipment=scene.children.filter(o=>o.userData.plantType);
   const targets=xmas?.gifts?.targets||[];
