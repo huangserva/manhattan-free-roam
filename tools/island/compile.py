@@ -26,6 +26,18 @@ def tick(s,*args):print(s,*args,flush=True)
 def num(t,default=0):
  m=re.match(r"^(-?[0-9]+[.]?[0-9]*)",str(t).strip())
  return float(m[1]) if m else default
+def width_metres(value):
+ # In the island extract a number without a unit is metres, but a
+ # surveyor's 25'6" on Pine Street is 7.77 m, not a six-lane boulevard.
+ text=str(value).strip().lower().replace('′',"'").replace('″','"')
+ m=re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:ft|feet|foot|')\s*(?:(\d+(?:\.\d+)?)\s*(?:\"|in|inches)?)?",text)
+ if m:
+  inches=float(m[2] or 0)
+  if inches>=12:return 0
+  return (12*float(m[1])+inches)*.0254
+ if re.fullmatch(r"\d+(?:\.\d+)?\s*(?:m|metres?|meters?)?",text):
+  return num(text)
+ return 0
 def underground(i,kind,t):
  # The December extract dropped location/layer from areas. Four entire
  # subway complexes then got a synthetic height instead of a street above.
@@ -215,7 +227,7 @@ def roads(out,base,land):
   ck=0 if vehicle else 2 if t.get('footway')=='crossing' else 1
   cls=0 if hw.startswith(('motorway','trunk')) else 1 if hw.startswith(('primary','secondary')) else 3 if hw in ('service','busway') else 2
   one=t.get('oneway') in ('yes','true','1','-1','reverse') or t.get('oneway')!='no' and (hw in ('motorway','motorway_link') or t.get('junction')=='roundabout')
-  w=num(t.get('width'));n=num(t.get('lanes'))
+  w=width_metres(t.get('width'));n=num(t.get('lanes'))
   guess=max(VEH[hw],n*3.3+2) if vehicle else 3.6 if ck==2 or t.get('footway')=='sidewalk' else FOOT[hw]
   width=max(guess*.7,w) if vehicle and 2<w<40 else w if not vehicle and .8<w<30 else guess
   attrs={'k':ck,'w':rounded(min(44,width))}

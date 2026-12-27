@@ -1,4 +1,5 @@
 import {filterIconBuilding,clearIconApproaches} from './icons-sites.js';
+import {prepareTerraces} from './terraces.js';
 import {prepareTradeCenter} from './trade-plans.js';
 import {prepareParkDrives} from './park-drives.js';
 import {preparePorches} from './porches.js';
@@ -111,6 +112,7 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   const trade=prepareTradeCenter(city.buildings);
   city.island={grid,shops,banks,trade,shore:extra.shore,prints:readPrints(printRows)};
   preparePorches(city,edge);
+  city.island.terraces=prepareTerraces(city.buildings);
   return city;
 }
 

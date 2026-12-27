@@ -634,7 +634,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
 
   // the buildings whose ground floors may carry awnings: worked out square by square, when first needed
   for (const b of city.buildings) {
-    if (b.lm != null || b.ts || b.wtc || b.st === 3 || b.h < 7) continue;
+    if (b.lm != null || b.ts || b.wtc || b.terrace || b.st === 3 || b.h < 7) continue;
     square(b.p[0], b.p[1]).buildings.push(b);
   }
   const hung = new Map();

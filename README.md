@@ -44,11 +44,17 @@
 
 ### 世贸广场，当石墙从里面亮起来
 
-[在格林尼治街遇见摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc)，按 `L` 留影。等镜头回到车把，往右看教堂街邮局的两翼和石柱，往左看富尔顿街的剧院。按 `T` 入夜，透光石材上能看到一对一对展开的纹理。
+[在格林尼治街遇见摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc)，按 `L` 留影。等镜头回到车把，向左后方看教堂街邮局的两翼和石柱，往右看富尔顿街的剧院。按 `T` 入夜，透光石材上能看到一对一对展开的纹理。
 
 | [教堂街邮局的日景](ISLAND.md#沿街看建筑) | [表演艺术中心的夜景](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) |
 | --- | --- |
 | [![邮局浅色石墙、竖窗和向后退让的楼层](docs/island/wtc-post.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) | [![从树和路口之间看入夜后的透光石墙](docs/island/wtc-marbleNight.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) |
+
+### 在松树街抬头看楼顶
+
+从[松树街的清扫工](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wall)出发，顺着车流往前骑。路边能看到一间间橱窗，停车回头看，能看见两排楼之间逐层收窄的塔楼。试试在这里把时间从白天切到晚上。
+
+全岛 349 栋楼补上了街面以上的塔楼和退台，另有 78 段路按地图里标注的英尺和英寸校正了宽度。[查看建筑数据和骑行测试](ISLAND.md#楼体和地图路宽)
 
 ### 换条路线
 

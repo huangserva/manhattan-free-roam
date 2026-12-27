@@ -41,9 +41,18 @@
 
 全岛的住宅以地图轮廓为基础，砖墙、石线、扇形气窗、凸窗、阳台、门牌、店内布置和街坊故事由游戏设计。现实中的商户、住户或某一幢楼可能与游戏有所不同。
 
+## 楼体和地图路宽
+
+在[松树街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wall)在清扫工旁边按一下车铃，骑过街角再回头看。原始地图的这段单行道标注为 25 英尺 6 英寸。游戏把它换算成 7.8 米后，两边留出了人行道。格林尼治街、德兰西街、西 66 街和西 83 街的四个街坊起点也转到顺行方向。双向街道的骑手从通行方向右侧起步。
+
+- 这版校正了 36 段机动车道和 42 段步行、过街及自行车通道。游戏道路有最低宽度，避免停靠和行驶的车道重叠。它们不适合用作现实导航。
+- 我们从同一份 OpenStreetMap 提取文件读取带高度的闭合 `building:part`，与地块轮廓配对。发布的地图有 349 栋楼使用这组数据，共 1,115 个上层体块。200 栋的最高点比原来的屋面高出 24 米以上。材料和窗格根据标签和街区调整。体块间留出一小段檐口。台阶住宅和已有独立模型的地标沿用原来的结构。
+- 所有上层都在首层店铺与街道绑定之后加入，沿用同一组可见网格和碰撞轮廓。地图更新导致底层坐标、高度或内院变化时，旧的上层数据就会跳过。执行 `node tools/island/terraces-check.mjs`，可以检查屋面三角形面积、落点、支撑和店铺编号。这些近似轮廓没有逐栋实地测量。
+- 已发布地图只改动了路宽字段，保留了原有路网连接和种植位置。完整重建地图时，修正后的路宽也参与生成路旁树木，结果会有差异。
+
 ## 沿街看建筑
 
-- **世贸中心**　[从格林尼治街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc)。先停下按 `L`，再按 `T` 看剧院石墙透出的暖光。邮局上方有两座采光院，西街 140 号的砖塔向上逐层收窄。沿格林尼治街往南可以看到世贸中心 4 号楼的折角玻璃。富尔顿街的修理铺和格林尼治街的咖啡店沿用原来的游戏入口，邮局和电话大楼的正门仅供观赏。[楼体分层、资料来源与碰撞检查](tools/island/trade-notes.md)
+- **世贸中心**　[从格林尼治街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc)。先停下按 `L`，再按 `T` 看剧院石墙透出的暖光。邮局上方有两处采光院，西街 140 号的砖塔向上逐层收窄。沿格林尼治街往南可以看到世贸中心 4 号楼的折角玻璃。富尔顿街的修理铺和格林尼治街的咖啡店沿用原来的游戏入口，邮局和电话大楼的正门仅供观赏。[楼体分层、资料来源与碰撞检查](tools/island/trade-notes.md)
 - **西村**　从[佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)往前骑，看右手边的 34、36、38 号。34 号紧挨着人行道，36 号门前有三级台阶，38 号有七级。附近窄路上的部分住宅把地块前沿留给了楼梯、铁栏和小院。两侧门牌分单双号，长街分段编号，仅供游戏辨认。
 - **苏荷**　从[斯普林街的摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)身边出发。路口有两种立面，在铸铁柱间能看到窗后的卷帘，在红砖墙上能看到拱券和铁拉杆的锚板。
 - **翠贝卡**　[到旧仓库街区](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=tribeca&lang=zh)。沿路观察窗洞上方的拼砖、细窗棂和石窗台。远处的楼和近处的楼沿用同样的窗洞比例。
@@ -109,6 +118,7 @@ python -m pip install osmium "shapely>=2" numpy scipy
 WORK=$(mktemp -d)
 python tools/island/extract.py NewYork.osm.pbf "$WORK"
 python tools/island/compile.py "$WORK"
+python tools/island/terraces.py NewYork.osm.pbf
 python tools/island/venues.py "$WORK"
 python tools/island/prints.py NewYork.osm.pbf "$WORK"
 node tools/island/prints.mjs "$WORK"

@@ -57,7 +57,7 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
   };
   let count = 0;
   buildings.forEach((b, index) => {
-    if (b.r || b.nr || b.cr || b.h < 11 || b.p.length < 8 || (b.lm != null && skip.has(b.lm))) return;
+    if (b.r || b.nr || b.terraced || b.cr || b.h < 11 || b.p.length < 8 || (b.lm != null && skip.has(b.lm))) return;
     let area = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, best = 0, ex = 1, ez = 0;
     const n = b.p.length / 2;
     for (let i = 0; i < n; i++) {

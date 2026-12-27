@@ -155,7 +155,9 @@ function addBuilding(b, o, street=true) {
     }
   };
   if (!pyramid) cap(top, true, rr, rg, rb, 255);
-  if (base > 0.5) cap(base, false, Math.round(cr * 0.6), Math.round(cg * 0.6), Math.round(cb * 0.6), 255);
+  // The survey clips each tier to its support. Its hidden underside
+  // shares a plane with the roof below and can be skipped altogether.
+  if (base > 0.5 && !b.terrace) cap(base, false, Math.round(cr * 0.6), Math.round(cg * 0.6), Math.round(cb * 0.6), 255);
 
   if (pyramid) {
     const [ax, az] = centroid(outer);
