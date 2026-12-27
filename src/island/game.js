@@ -2,6 +2,7 @@ import {L} from '../lang.js';
 import {createTrades} from '../trades/index.js';
 import {parkRider} from '../cycle/company.js';
 import {buildCycle} from '../cycle/bicycle.js';
+import {streetView} from '../cycle/street-view.js';
 import {morning} from '../cycle/morning.js';
 import {streetCarrier} from '../cycle/paper-rider.js';
 import {subscribers} from '../neighbours/subscriber.js';
@@ -64,12 +65,13 @@ export function islandGame(ctx){
   const lab=rooms&&locals.list.length?streetLab(locals,storage):null;
   if(lab)rooms.setLab(lab);
   const paperView=morning(ctx,messenger,subscriber);
+  const buskerView=streetView(ctx);
   // Never take the bell from a passing rider or an encounter. The
   // printed headline doubles as a reading shortcut when stopped.
   const byRack=()=>!!atlas&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
     !locals.subject&&!paperView.stage&&!!locals.album.cover&&!locals.album.active&&
     atPaperBox(player,cycle,locals.stands.near,sight);
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack);
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -133,7 +135,7 @@ export function islandGame(ctx){
     if(!dest||!Number.isFinite(dest.x)||!Number.isFinite(dest.z))return false;
     if(player.mode==='drive'&&!leaveCar())return false;
     if(player.mode==='sleigh')player.dismount();
-    paperView.cancel();messenger.reset();
+    buskerView.cancel();paperView.cancel();messenger.reset();
     player.stopCycle();
     ctx.releaseControls();resetRoute();journal.reset();
     player.mode='walk';player.vel.set(0,0,0);player.speed=0;
@@ -310,8 +312,12 @@ export function islandGame(ctx){
         const wave=subscriber.ring();
         const visit=wave&&paperView.stage==='hello'&&!trial&&!hunt&&!book.task;
         if(visit)paperView.greeting(locals.album.cover);
-        stories.ring();locals.ring(visit&&wave);partner.reply();
-        if(messenger.reply()&&!trial&&!hunt&&!book.task)paperView.invite();
+        stories.ring();
+        const answered=locals.ring(visit&&wave);
+        partner.reply();
+        const free=!trial&&!hunt&&!book.task;
+        if(messenger.reply()&&free&&!buskerView.busy)paperView.invite();
+        if(free&&answered&&!visit&&!paperView.busy)buskerView.watch(locals.subject);
       }
       return true;
     }
@@ -351,6 +357,7 @@ export function islandGame(ctx){
     if(!trial)messenger.update(dt,valid);
     subscriber.update(valid?dt:0);
     paperView.update(dt,valid&&!trial&&!hunt);
+    buskerView.update(dt,valid&&!trial&&!hunt&&!book.task&&!paperView.busy);
     printMarks(player.pos,valid&&player.cycling&&!trial&&!doc.classList.contains('no-hud'));
     panel.update(dt,hidden,trial,hunt);
     lines(ctx,valid&&player.mode==='walk'&&!rooms?.inside&&!doc.classList.contains('no-hud'),trial);

@@ -1,6 +1,7 @@
 // One atlas for the whole map. Each trade has a back wall and a closer,
 // transparent display. Their independent parallax is evaluated on the glass.
 import {CanvasTexture} from 'three';
+import {shopLetters,shopFascia} from '../island/shop-lanterns.js';
 import {stockRoom} from './window-stock.js';
 import {listeningRoom,caseLighting} from './display-case.js';
 
@@ -21,11 +22,11 @@ export const trades=[
 const panels=[
   ['TIDELINE PRESS','DOCKSIDE ROAST','SEA HOLLY','PIER STUDIOS','SAIL & THREAD','HARBOR RYE','FERRY RECORDS','ANCHOR TIME'],
   ['EXCHANGE BOOKS','PARK ROW','GARDEN COURT','LIBERTY STUDIO','WOOD & WORSTED','BROAD BREADS','DOWNTOWN WAX','BANK STREET'],
-  ['墨  林   INK','茶  记   TEA','春  华   BLOOMS','仕  样   ARTS','华  埠   SILK','饼  家   BAKES','南  音   SOUND','古  玉   JADE'],
+  null, // hand-lettered Mott Street fascia
   ['FOLD EDITIONS','COPPER BEAN','STEM No. 6','WHITE BRICK','CUT & SEW','BÂTON','NEEDLE ROOM','PATINA'],
   ['PERRY PRESS','ORANGE CUP','LILAC & IVY','STUDIO 12','VILLAGE WEAVE','BROWN BUTTER','GROVE JAZZ','OCTOBER'],
   ['EASTSIDE BOOKS','CORNER DELI','THE CUT STEM','OPEN PRINTS','NEW STITCH','GRAIN','AVENUE B SOUL','DECO'],
-  ['서 점   BOOKS','차 향   TEA','꽃 집   FLORA','HAN STUDIO','비 단   SILK','빵 집   BAKERY','SEOUL WAX','달 빛   MOON'],
+  null, // West 32nd Street lightbox
   ['MARQUEE','LATE SHOW','BACKSTAGE','FOOTLIGHTS','COSTUME CO.','NIGHT KITCHEN','ENCORE','ROYAL TIME'],
   ['MADISON PRESS','CAFÉ BLANC','LILY PARLOUR','EASEL','MATIN','PETIT FOUR','CHAMBER','ATELIER V'],
   ['FOOTNOTES','POETS’ CAFÉ','PARK FLOWERS','THE STUDY','CEDAR KNITS','ORCHARD LOAF','SONATA','WEST END'],
@@ -34,7 +35,7 @@ const panels=[
 ];
 const css=n=>'#'+n.toString(16).padStart(6,'0');
 const paper=['#f2d391','#893526','#e0a36c','#587261','#cf633f','#264649','#e9d2b4','#546179'];
-export const displayRows=11;
+export const displayRows=12;
 export function displayAtlas(){
   const canvas=document.createElement('canvas');
   // Four rows of room layers, a bank of 128 shallow signs and four
@@ -119,6 +120,9 @@ export function displayAtlas(){
   for(let i=0;i<128;i++){
     c.save();c.translate((i%4)*256,1024+32*Math.floor(i/4));
     const family=Math.floor((i-32)/8),trade=i<32?i>>2:i%8;
+    if(family===2||family===6){
+      shopFascia(c,family,trade);c.restore();continue;
+    }
     const row=trades[trade],text=i<32?row[i%4]:panels[family][trade];
     const style=i<32?0:(family*3+trade)%5;
     const bg=style===2?'#ecdfbf':css(row[4]),col=style===2?'#231d1b':css(row[5]);
@@ -142,6 +146,7 @@ export function displayAtlas(){
     listeningRoom(objects,undefined,i);
     c.restore();
   }
+  shopLetters(c,(displayRows-1)*256);
   const atlas=new CanvasTexture(canvas);
   atlas.anisotropy=2;atlas.flipY=false;
   return atlas;

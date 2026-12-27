@@ -9,6 +9,7 @@ const activities={
   wash:['先找摄影师拍一张骑行照，再来请画家画你。','Visit a photographer first. The painter will turn your ride into a print.'],
   sweep:['看看扫帚边的叶子会飘到哪里。','Follow the leaves at the tip of the broom.'],
   bunch:['抬头看看手里那束气球。','Look up at the balloons tugging on their strings.'],
+  diabolo:['等空竹飞起来时再响一次铃，看他接住后抛得更高。','Ring again while it is in the air for a higher throw.'],
   toss:['看看三个橘子是怎么换手的。','Watch the three tangerines change hands.'],
   paper:['跟着纸飞机看看它能飞多远。','See how far the paper plane glides.']
 };

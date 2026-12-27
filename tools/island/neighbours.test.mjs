@@ -18,7 +18,7 @@ const clampAngle=t=>Math.atan2(Math.sin(t),Math.cos(t));
 test('every district has a separate kerb and cycling target and a stable album id',()=>{
   assert.equal(list.length,40);
   assert.equal(new Set(list.map(p=>p.id)).size,list.length);
-  assert.equal(new Set(list.map(p=>p.kind)).size,8);
+  assert.equal(new Set(list.map(p=>p.kind)).size,9);
   assert.deepEqual(new Set(list.map(p=>p.district.id)),new Set(boroughs.map(b=>b.id)));
   assert.deepEqual(callSheet(),list);
   for(const s of list){

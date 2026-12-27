@@ -28,7 +28,7 @@ export function portraitFrame(width,height,x,y,h){
 export function placeLens(lens,s,player,source,peds){
   const from=Math.atan2(player.pos.x-s.x,player.pos.z-s.z)-s.normal;
   const angle=s.normal+Math.max(-.58,Math.min(.58,Math.atan2(Math.sin(from),Math.cos(from))));
-  const span=s.kind==='reader'?2.07:s.kind==='bunch'?4.02:s.kind==='paper'?2.79:s.kind==='toss'?2.61:2.36;
+  const span=s.kind==='reader'?2.07:s.kind==='bunch'?4.02:s.kind==='paper'?2.79:s.kind==='diabolo'?2.87:s.kind==='toss'?2.61:2.36;
   const x=s.x,z=s.z,eye=1.465,mid=span*.46;
   const reach=span*1.29;
   // Never let the camera sit beyond a parked van, a tree or a wall.
@@ -245,7 +245,7 @@ export function portraits(entries,storage,show){
     // Use the same instant and pose, with a second lens at the kerb.
     // A short, fast pass can end before the gesture. In that case keep
     // the best real frame seen so far instead of making up a later one.
-    const delay=s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
+    const delay=s.kind==='diabolo'?.806:s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
     if(capture&&ctx&&t>=delay&&!pending.tried){
       pending.tried=true;
       pending.reverse?.drain();

@@ -15,7 +15,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -100,7 +100,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack){
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
     passing.hidden=!active||until<=0||!!encounters.journal;
     path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
-    bar.hidden=!active||useTouch||!ride||entry<=0||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
+    bar.hidden=!active||useTouch||!ride||entry<=0||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     if(!active)return;
     if(!clock.hidden)put(clock,trial.coach?L('轻松跟骑','Guided ride'):trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
@@ -164,6 +164,15 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack){
       label=title(artist);
       hint=useTouch?L('点车铃，和街坊打招呼留影','Tap the bell for a portrait'):
         L('L 响铃，和街坊打招呼留影','L Ring to greet & photograph');
+      if(artist.kind==='diabolo'){
+        const stage=locals.performance;
+        const press=useTouch?L('点车铃','Tap bell'):L('按 L','Press L');
+        if(stage==='air')hint=L('现在再','Now! ')+press+L('，再抛高一点',' for a higher throw');
+        else if(stage==='again'||stage==='bonus')hint=L('听见了！再来一次高抛','He heard you! One more, higher');
+        else if(stage==='catch')hint=L('空竹飞起来时再响铃试试','Try another bell in mid-air');
+        else if(stage==='lift')hint=L('看准空竹飞起来的那一刻','Wait for the toss');
+        else hint=press+L(' 开始，空中再响一次',' to start, again in mid-air');
+      }
       badge=locals.album.taken.has(artist.id)?'✓':'◇';
     }
     const morning=!trial&&!hunt&&!site&&!book.task&&ride&&paperView?.stage;

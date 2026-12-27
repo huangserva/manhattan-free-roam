@@ -110,6 +110,7 @@ export function morning({player:p,cycle:b},carrier,subscriber){
     issued(cover){
       return !!(issue&&!watch?.leaving&&cover?.site.kind==='reader'&&cover!==issue.cover&&(watch||looking()));
     },
+    get busy(){return !!watch;},
     get stage(){
       if(!watch)return offered()?'offer':looking()?'hello':'';
       if(watch.leaving)return '';

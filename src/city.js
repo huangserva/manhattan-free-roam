@@ -12,6 +12,7 @@ import { housePaint, frontsOn, firstBay } from './island/stonework.js';
 import { address } from './midtown/sites.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
+import {hidesFront} from './island/party-walls.js';
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { buildingMaterial, flatMaterial, waterMaterial, lightsMaterial } from './shaders.js';
 
@@ -71,7 +72,7 @@ function addBuilding(b, o, street=true) {
       const j = (i + 1) % n;
       const x0 = ring[2 * i], z0 = ring[2 * i + 1], x1 = ring[2 * j], z1 = ring[2 * j + 1];
       const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
-      if (len < 0.05) continue;
+      if (len < 0.05 || (street && ring === outer && hidesFront(b,x0,z0,x1,z1))) continue;
       const nx = Math.round((dz / len) * 127), nz = Math.round((-dx / len) * 127);
       const bays = len < 1.4 ? 0 : Math.max(1, Math.round(len / bay));
       const v = o.pos.length / 3;

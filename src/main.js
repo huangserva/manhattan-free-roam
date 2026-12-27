@@ -12,6 +12,7 @@ import { localLightMap } from './island/lighting.js';
 import { addIslandIcons, iconSites } from './island/icons.js';
 import { streetContacts } from './cycle/contact.js';
 import { installCycle } from './cycle/index.js';
+import { shareFronts } from './island/party-walls.js';
 import { RideResolution } from './cycle/resolution.js';
 import { islandGame } from './island/game.js';
 import { Colliders, Tops } from './collide.js';
@@ -913,6 +914,7 @@ async function boot() {
   overlayText.textContent = L('下载城市数据…', 'Fetching the city…');
   city=await loadCity(import.meta.env?.BASE_URL ?? '/',new URLSearchParams(location.search).get('island')!=='0');
   omitBridgeTowers(city);
+  shareFronts(city.buildings);
   $('area').textContent = city.meta.name;
 
   overlayText.textContent = L('安放地标…', 'Setting down the landmarks…');

@@ -452,6 +452,13 @@ export class GameAudio {
       this.#noiseHit(t,'bandpass',1855,5238,.116*a,.062,.187);
       this.#noiseHit(t+.14,'bandpass',3896,1291,.177*a,.096,.24);
       this.#noiseHit(t+.29,'bandpass',1583,2622,.093*a,.012,.176);
+    }else if(kind==='whirl'){
+      // A cord strips off the axle and the two cups whistle in flight.
+      this.#noiseHit(t,'highpass',4186,2387,.071*a,.004,.10);
+      this.#noiseHit(t+.009,'bandpass',694,2418,.276*a,.065,.317);
+    }else if(kind==='snare'){
+      this.#noiseHit(t,'bandpass',2614,1068,.16*a,.002,.086);
+      this.#tone(t+.005,'sine',337,187,.035,.092*a,.001,.09);
     }else if(kind==='ball'){
       this.#tone(t,'sine',154,66,.085,.198*a,.005,.151);
       this.#noiseHit(t,'bandpass',810,248,.113*a,.002,.088);

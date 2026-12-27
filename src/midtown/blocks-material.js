@@ -90,6 +90,15 @@ export function blockMaterial(map){
           col*=1.-.39*line(wall-.366,.006,aa);
           col=mix(col,light*vec3(.82,.88,.98),uSnow*.66);
         }
+      }else if(id==249.){
+        // An index in the red byte selects the two-sided sign above the
+        // walk. Diffuse lacquer picks up sun, acrylic lights at dusk.
+        float k=floor(dye.r*255.+.5);
+        vec2 at=vec2(k,${displayRows-1}.);
+        vec3 board=texture2D(uDisplays,(at+clamp(q,vec2(.019,.01),vec2(.981,.99)))*vec2(.0625,1./${displayRows}.)).rgb;
+        float bulbs=.43+.38*step(7.5,k);
+        float lettering=smoothstep(.35,.82,board.g);
+        col=board*(.47+.58*light+uNight*(bulbs+.37*lettering));
       }else if(id==238. || id==239.){
         float iron=casting(q,id);
         if(iron>0.)discard;

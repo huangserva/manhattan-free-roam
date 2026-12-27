@@ -8,6 +8,7 @@ import {callSheet} from './places.js';
 import {portraits} from './album.js';
 import {bubbleShow} from './bubbles.js';
 import {cascade,court} from './court.js';
+import {diabolo,cue} from './diabolo.js';
 import {balloons,instant} from './press.js';
 import {airMail,painter} from './studio.js';
 import {sweeper} from './sweep.js';
@@ -23,13 +24,14 @@ const cast={
   bunch:['hoodie',1.718,balloons],
   paper:['elder',1.673,airMail,[.319,-.169,.199,.43]],
   sweep:['worker',1.785,sweeper,[.443,-.163,.205,.46]],
+  diabolo:['hoodie',1.774,diabolo,[.323,-.264,.235,.17]],
   toss:['suit',1.774,cascade,[.323,-.264,.235,.17]]
 };
 // Vary the cast without creating a second character library. Keep the
 // same measured body height and contact radius for every part.
 const residents={
   'perry-east':'hoodie',tribeca:'coat',chelsea:'elder',lincoln:'hoodie',mile:'jogger',
-  fort:'jogger',korea:'hoodie',times:'coat',
+  fort:'jogger',times:'coat',
   east:'hoodie',flatiron:'coat',inwood:'jogger',
   spanish:'elder',greenwich:'jogger',ues:'coat',
   park:'hoodie',sugar:'elder',seaport:'suit',
@@ -80,7 +82,7 @@ function build(ctx,site,album){
   group.name='Portrait • '+site.key;group.position.set(site.tx,.039,site.tz);
   group.rotation.y=angle;
   group.add(props,actor.rig);
-  const visible={...site,x:site.tx,z:site.tz,poseHeight:site.kind==='bunch'?3.18:site.kind==='foam'?2.56:2.04};
+  const visible={...site,x:site.tx,z:site.tz,poseHeight:site.kind==='diabolo'?2.71:site.kind==='bunch'?3.18:site.kind==='foam'?2.56:2.04};
   // Picking, eye-line checks and the crop need the actor, not the bicycle
   // waypoint; the latter always stays on the routable side of the kerb.
   const play=action(props,site,actor,album),visitor=new Vector3();
@@ -91,7 +93,10 @@ function build(ctx,site,album){
   const state={
     t:(site.seed%231)/71,dt:0,age:-1,visitor,gaze:0,pace:0,
     sound(kind,volume){
-      if(visitor.lengthSq()<196)ctx.audio?.streetSound?.(kind,volume/(1+visitor.lengthSq()*.095));
+      // Keep the response to this rider's bell audible at the far
+      // end of its reach. Passing noises stay local and fall off faster.
+      const d=visitor.lengthSq(),reply=state.age>=0&&state.age<3.2;
+      if(d<(reply?22*22:196))ctx.audio?.streetSound?.(kind,volume/(1+d*(reply?.012:.095)));
     }
   };
   const a={
@@ -182,7 +187,9 @@ export function neighbourhood(ctx,storage,show){
     }
     if(!close||!playing||!sight(close.site,player))return false;
     focus=close;reader=null;
-    if(focus.state.age<0||focus.state.age>1.88)focus.state.age=0;
+    if(focus.site.kind==='diabolo'){
+      if(!cue(focus.state))return true;
+    }else if(focus.state.age<0||focus.state.age>1.88)focus.state.age=0;
     album.record(focus.site,time);
     return true;
   }
@@ -198,5 +205,6 @@ export function neighbourhood(ctx,storage,show){
   }
   return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,stands,
     get subject(){return close?.site;},
+    get performance(){return close?.pose?.stage;},
     dispose(){high=true;sync(player.pos);stands.dispose();stoops.clear();list.length=0;close=null;}};
 }

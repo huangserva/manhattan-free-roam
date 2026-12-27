@@ -24,6 +24,16 @@
 
 [从斯普林街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)，在路口向左上方看。铸铁立柱从店面上方一直排到屋檐。转过身，对面红砖楼的窗户上有一道道浅拱。沿街骑过去，玻璃里的倒影跟着视角移动。
 
+### 在西 32 街，试着让空竹飞得更高
+
+| [韩国城 · 西 32 街](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=korea&lang=zh) | [唐人街 · 勿街](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=chinatown&lang=zh) |
+| --- | --- |
+| [![灯箱下的表演者用两根短棍抛起空竹](docs/island/west-32nd.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=korea&lang=zh) | [![花店和书店门口，有人用橘子表演杂耍](docs/island/mott.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=chinatown&lang=zh) |
+
+在韩国城停好车，按一次 `L` 或点车铃。等空竹离开绳子，趁它还在空中再响一次铃。表演者接稳后会把空竹抛得更高。按 `T` 可以看夜场。
+
+全岛有 40 处街头偶遇。停稳后用第一人称向街坊响铃，视角会靠近几秒。转动视角或开始骑车，就能随时结束近看。骑行途中、第三人称或系统启用了「减少动态效果」时，镜头由你控制。有些招牌只作街景。想去店里玩，可以在全岛地图的「进店」列表选店。
+
 ### 换条路线
 
 

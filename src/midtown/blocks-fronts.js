@@ -5,7 +5,9 @@ import {openColumn,oriel} from '../island/oriel.js';
 import {balcony} from '../island/loggia.js';
 import {houseKey,housePaint,muted,mixSeed,frontsOn,firstBay} from '../island/stonework.js';
 import {address,east,north} from './sites.js';
+import {hidesFront} from '../island/party-walls.js';
 import {tradeSign} from '../island/hanging-signs.js';
+import {cabinetStyle,mountCabinet} from '../island/shop-lanterns.js';
 import {trades} from './blocks-atlas.js';
 import {dressWindow,shopShade} from '../island/window-dress.js';
 
@@ -141,6 +143,7 @@ const localFamily=[
 },{});
 function shop(B,w,H,k,cover,variant,district,depth){
   const {g}=B,room=k>>2,[,,,,colour,trim]=trades[room];
+  const cabinet=cover?null:cabinetStyle(district,room,variant);
   const pier=H>4.5?0xbdb3a0:0x987e68;
   const glassTop=H>4.5?3.6:3.18;
   const glow=[0xffeede,0xfff8eb,0xdecfc0,0xdfedff][variant%4];
@@ -189,7 +192,7 @@ function shop(B,w,H,k,cover,variant,district,depth){
   const signWidth=Math.min(w-.76,5.77);
   g.box(0,signY,.101,w-.584,.86,.081,colour);
   if(!cover)g.face(0,signY,.111,signWidth,Math.min(.75,signWidth/7.8),0xffffff,
-    variant%5<3?112+localFamily[district]*8+room:20+k);
+    cabinet||variant%5<3?112+localFamily[district]*8+room:20+k);
   else g.face(0,signY,.111,w-.64,.042,trim,1);
   if(H>4.5){
     g.face(0,5.11,.056,w-.63,.82,0x3d4b53,3);
@@ -197,10 +200,10 @@ function shop(B,w,H,k,cover,variant,district,depth){
     for(let i=1;i<n;i++)g.face((i/n-.5)*(w-.62),5.11,.071,.093,.85,pier);
   }
   const patio=room===1||room===2||room===5;
-  if(!cover){
+  if(!cover&&!mountCabinet(B,w,H,depth,cabinet)){
     const shade=depth>1.67&&(patio?variant%5!==1:variant%6===1)&&
       shopShade(B,w,glassTop+.018,colour,trim,variant);
-    if(!shade)tradeSign(B,w,glassTop,room,variant,depth);
+    if(!shade&&!cabinet)tradeSign(B,w,glassTop,room,variant,depth);
   }
   B.solid('shop front',0,0,.069,w,H,.138);
   if(w>=6.4&&variant%3!==0){
@@ -236,7 +239,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
     for(let i=0;i<p.length;i+=2){
       const j=(i+delta+p.length)%p.length,x=p[i],z=p[i+1],dx=p[j]-x,dz=p[j+1]-z;
       const len=Math.hypot(dx,dz);
-      if(len<4.25||address(b.s,x,z,p[j],p[j+1]))continue;
+      if(len<4.25||address(b.s,x,z,p[j],p[j+1])||hidesFront(b,x,z,p[j],p[j+1]))continue;
       const ux=dx/len,uz=dz/len,nx=-uz,nz=ux;
       const n=Math.max(1,Math.round(len/step)),bay=len/n;
       const count=frontsOn(len);
