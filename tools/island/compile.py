@@ -26,6 +26,16 @@ def tick(s,*args):print(s,*args,flush=True)
 def num(t,default=0):
  m=re.match(r"^(-?[0-9]+[.]?[0-9]*)",str(t).strip())
  return float(m[1]) if m else default
+def underground(i,kind,t):
+ # The December extract dropped location/layer from areas. Four entire
+ # subway complexes then got a synthetic height instead of a street above.
+ if t.get('location')=='underground':return True
+ if kind!='train_station':return False
+ if t.get('location') in ('surface','overground','aboveground','elevated'):return False
+ if num(t.get('height'))>0 or num(t.get('building:levels'))>0:return False
+ if num(t.get('layer'))<0 or num(t.get('level'))<0:return True
+ return i in (1625328218,1625382142,1625855778,1625918324)
+
 def rounded(x):
  v=round(float(x),1)
  return int(v) if v==int(v) else v
@@ -137,6 +147,7 @@ def building_data(land,out,base):
  for foreign in [False,True]:
   for i,t,g in inp('banks' if foreign else 'buildings'):
    kind=t['building']
+   if underground(i,kind,t):continue
    if kind in ('roof','bridge','construction','greenhouse','carport','tent'):continue
    a=rings(g);x,z=a.centroid.coords[0]
    if x<-5050 or z>8000 or z < -14400 or x>8000:continue

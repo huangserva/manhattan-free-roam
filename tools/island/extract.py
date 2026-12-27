@@ -63,7 +63,7 @@ def wanted(ts,keys):return {k:ts[k] for k in keys if k in ts}
 def ok(loc):
  return loc.valid() and -74.065<loc.lon<-73.886 and 40.675<loc.lat<40.903
 streetkeys='highway footway access bicycle layer lanes bridge junction tunnel oneway name width level indoor location area cycleway cycleway:left cycleway:right cycleway:both cycleway:lanes sidewalk service'.split()
-areakeys='building office tourism amenity shop building:material building:levels building:colour min_height height name name:zh leisure landuse natural man_made highway area building:min_level water'.split()
+areakeys='building office tourism amenity shop building:material building:levels building:colour min_height height name name:zh leisure landuse natural man_made highway area building:min_level water location layer level'.split()
 addresses='shop amenity tourism name'.split()
 output=defaultdict(list)
 note('extracting')

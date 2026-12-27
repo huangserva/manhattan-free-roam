@@ -5,6 +5,18 @@ import {roadEdge} from './kerbs.js';
 import {readPrints} from './journal.js';
 import {PlaceGrid,districtAt,shopKinds} from './boroughs.js';
 
+// Pyosmium area ids, not entrance ids. The first island export did not
+// keep location=underground on these subway polygons. Exclude only the
+// old fallback solids, after resolving shop hosts against the source order.
+// Street-level entrances and adjacent surface buildings are independent.
+const belowStreet=new Set([
+  1625328218, // 168th Street
+  1625382142, // Delancey Street–Essex Street
+  1625855778, // Chambers Street–World Trade Center–Park Place–Cortlandt Street
+  1625918324  // 9th Street
+]);
+const buried=b=>b.civic&&belowStreet.has(b.osm)&&b.h===9.5+b.osm%19;
+
 // Save keys use coordinates, never the transient position in a map result.
 const stems='Field Tide Finch Night Hart Hazel Cedar Birch Blue Olive Maple Green Gold Anchor Pine Metro Pearl Mill Fox Sunset Union High Rose Oak Light Ivy River Brick Echo East Finch Tulip Steel Fire Mint Muse Fleet Dune Owl Ferry Iris Stone Red City Reed Crane Hyde Tide Pine Lucky Penny Brook Ruby Ember Park Garden Harbor Dawn Lake Finch Juno Aspen Wren North South Cloud Moss Daisy Cove Pearl Jet Lake Wind Elm Finch Pearl Key Star Lantern Copper Willow Sunday Birchwood Mercer Waverly Bowery Franklin Murray Prince Liberty Manor Beacon Broad Foundry Alpine Orchard Hawthorn Walker Grove Baxter Lenox Rosewood Magnolia Perry Delancey Crosby Bond Clifton Wicker Goldleaf Fountain Sparrow Greenway Summer Bleecker Essex Canal Sidecar Thompson Garden Harrison Ellis Varick Pearl Linden Spring Astor Hudson Ginkgo Hudson Perry Granite Mulberry Lafayette Sullivan Canal Hudson'.split(' ');
 const ends='House Stop Co Studio Room Store Point Bay Hill Way Yard Corner Works Lane Club Hall Dock Box Gate Row Shop Bench Square Bell Mill Loop Alley Loft Garden Line Post Door Tree Depot Spot Market Moon Arc Finch Board Pier Station Court Loft Side Annex Parlour Standard Doors Supply Depot Market Square Street Paper Loft Hall Room District Signs Castle Square Exchange Crossing Fish Place Studio Collective Society Goods Loft Park Springs Works Circle Bridge Lane Rooms Point Studio Yard Edition Table Market Corner Loft Company Workshop Mill Corner Society Square Terrace Lodge Bridge Street Arts Spot'.split(' ');
@@ -69,12 +81,12 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   const shops=rows.map(row=>{
     const s=venue(row,used);
     const b=combined[s.host];
-    if(!b||b.gameShop||filterIconBuilding(b))throw new Error('Store map mismatch '+s.id);
+    if(!b||b.gameShop||buried(b)||filterIconBuilding(b))throw new Error('Store map mismatch '+s.id);
     Object.defineProperty(b,'gameShop',{value:s});
     return s;
   });
   city.mapped=combined.length;
-  city.buildings=combined.filter(b=>!filterIconBuilding(b));
+  city.buildings=combined.filter(b=>!filterIconBuilding(b)&&!buried(b));
   city.roads=city.roads.concat(extra.roads);
   prepareParkDrives(city.roads);
   const grid=new PlaceGrid(shops);

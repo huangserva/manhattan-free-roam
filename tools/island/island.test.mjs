@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {expandCity,waterfront} from '../../src/island/world.js';
 import {boroughs,distance,districtHere} from '../../src/island/boroughs.js';
+import {Colliders} from '../../src/collide.js';
 import {Cycle} from '../../src/cycle/motion.js';
 import {Surfaces} from '../../src/surfaces.js';
 import {makeCoach} from '../../src/island/pace.js';
@@ -44,6 +45,27 @@ test('A shop invitation keeps only the official entrance, its own door and langu
   for(const id of ['','west','w33','__proto__','1','400,100','https://game.example/'])assert.equal(resolveDoor(b,id),null);
   assert.equal(b.wins.size,0);
   assert.equal(b.task,null);
+});
+
+test('underground station concourses leave the roads above them open at rider height',()=>{
+  const paths=[
+    ['Broadway',3682.059,-9289.705,-2.614233,59],
+    ['Saint Nicholas Avenue',3730.367,-9228.784,.222484,24],
+    ['Essex Street',-389.732,4285.615,.374442,46],
+    ['Park Place',-2003.495,4855.379,-1.039827,83],
+    ['Church Street',-2308.347,5111.841,.467729,79],
+    ['Christopher Street',-1301.037,2475.048,-1.752795,71]
+  ];
+  const solids=new Colliders(city.buildings);
+  for(const [name,x,z,a,length] of paths){
+    for(let t=0;t<=length;t+=.25){
+      assert.ok(!solids.hit(x+t*Math.sin(a),z-t*Math.cos(a),.17,2.03,.51),name+' at '+t);
+    }
+  }
+  // Test nearby real buildings, not just an empty map.
+  assert.ok(solids.hitPoint(-2264,4831,1,2));
+  assert.ok(solids.hitPoint(-2381,4846,1,2));
+  assert.equal(city.buildings.filter(b=>b.gameShop).length,shops.length);
 });
 
 test('Every open address uses a separate host, a stable ID and a street-level doorway',()=>{
