@@ -43,8 +43,8 @@ export class Colliders {
     return this.grid.get(Math.floor(x / CELL) * 65536 + Math.floor(z / CELL));
   }
 
-  // Indices into the original building array. Call only for a new street
-  // portrait, never as part of the per-frame collision loop.
+  // Indices into the original building array. Used on street portraits and
+  // to refresh nearby wall candidates after moving a few metres.
   nearbyBuildings(x,z,radius){
     const ids=new Set();
     for(let i=Math.floor((x-radius)/CELL);i<=Math.floor((x+radius)/CELL);i++){

@@ -4,6 +4,7 @@ import {shopEntrance} from './island/shop-link.js';
 import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shaders.js';
 import { buildCity, buildingsMesh } from './city.js';
 import { buildingMaterial } from './shaders.js';
+import {streetWindow} from './island/sightlines.js';
 import {cityFocus} from './island/draw.js';
 import { loadCity, waterfront, omitBridgeTowers } from './island/world.js';
 import { roomStream } from './island/rooms.js';
@@ -951,6 +952,7 @@ async function boot() {
   await new Promise((r) => setTimeout(r));
   const roofs = addRoofDetails(scene, city.buildings, colliders, landmarks);
   world.focus = cityFocus(scene);
+  if(city.island)scene.userData.streetWindow=streetWindow(scene,city,colliders);
   if(city.island)scene.add(buildingsMesh(city.island.banks,buildingMaterial()));
   else addSurroundings(scene, city);
   overlayText.textContent = L('停车、发车…', 'Parking cars, starting traffic…');

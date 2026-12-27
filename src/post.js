@@ -259,11 +259,13 @@ export function createPost(renderer, scene, camera) {
   // Keep main-view culling out of reflections, shadow maps and gameplay.
   // Exposure samples have their own view offsets and must be tested separately.
   const drawScene = (lens=camera) => {
-    const view = scene.userData.winterView;
+    const {winterView:view,streetWindow}=scene.userData;
     try {
       view?.apply(lens);
+      streetWindow?.apply(lens);
       renderer.render(scene, lens);
     } finally {
+      streetWindow?.restore();
       view?.restore();
     }
   };
