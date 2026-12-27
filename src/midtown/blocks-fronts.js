@@ -1,5 +1,6 @@
 import {districtAt} from '../island/boroughs.js';
 import {addPorch,isRowHome} from '../island/porches.js';
+import {openColumn,oriel} from '../island/oriel.js';
 import {balcony} from '../island/loggia.js';
 import {houseKey,housePaint,muted,mixSeed} from '../island/stonework.js';
 import {address,east,north} from './sites.js';
@@ -56,10 +57,13 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
   const seed=mixSeed(houseKey(b)^Math.imul(idx+1,37139));
   const deck=residential&&!flight&&to-from>=2&&seed%6===0
     ?from+((seed>>>8)%(to-from)):-1;
+  const projecting=residential&&!flight&&deck<0&&to-from>=2&&((seed>>>3)%10)<4
+    ?openColumn(B,seed,from,to,bay,offset):-1;
   for(let i=from;i<to;i++){
     const x=(i+.5)*bay-offset,w=bay*(1.-2*jamb);
     if(glass)g.box(x-bay/2+.035,gf+n*fh*.5,.081,.066,n*fh,.08,trim);
-    for(let k=0;k<n;k++){
+    const tiers=i===projecting?oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed):0;
+    for(let k=tiers;k<n;k++){
       const lo=gf+(k+sill)*fh,hi=gf+(k+lintel)*fh;
       if(hi>top-.12)break;
       if(k===0&&i===deck&&balcony(B,x,gf+.148,bay,seed,b,w,hi-(gf+.148)))continue;

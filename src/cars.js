@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { loadModel, modelManifest } from './web-models.js';
 import { mergeGeometries, deinterleaveAttribute } from 'three/addons/utils/BufferGeometryUtils.js';
+import {settleKerb,distinctSpaces} from './island/parallel-parking.js';
 import {streetProbe} from './cycle/street-probe.js';
 import {wheelBatch} from './cycle/wheels.js';
 import {fitTrim,carMark} from './midtown/coachwork.js';
@@ -453,6 +454,7 @@ export function parkCars(graph, available = [], seed = 7) {
   for (const e of graph.edges) {
     if (e.cls === 0 || e.elevated || e.len < 34) continue;
     const fill = e.cls === 1 ? 0.5 : 0.68;
+    let opposite;
     for (const side of [1, -1]) {
       // on a two-way street the far kerb's cars face the other way
       const de = side === 1 || e.oneway ? e.fwd : e.rev;
@@ -460,6 +462,7 @@ export function parkCars(graph, available = [], seed = 7) {
       // Narrow one-way side streets need an open approach to stoops,
       // shops and hydrants. Alternate the longer loading gaps by block.
       const narrow=e.oneway && e.cls===2 && e.w<9.3;
+      const row=narrow&&e.w>=7.7?[]:null;
       const front=narrow && (Math.floor(e.pts[0]*.35+e.pts[1]*.63)&3)===1 ? -1 : 1;
       const use=narrow ? side===front ? .425 : .096 : fill;
       for (let s = 13 + rnd() * 3; s < e.len - 13; s += 5.9 + rnd() * 0.9) {
@@ -471,9 +474,16 @@ export function parkCars(graph, available = [], seed = 7) {
         // Consume the same seeded variations even where the kerb is reserved.
         const car={x:p.x,y:0,z:p.z,h:p.h+(rnd()-.5)*.04,type,tint:paintFor(type,rnd()),dark:true};
         if(occupied<=use && e.bikeway!=='both' && e.bikeway!==(side===1?'right':'left')&&
-           !graph.onCrossing?.(car,CAR_TYPES[type]))list.push(car);
+           !graph.onCrossing?.(car,CAR_TYPES[type])){
+          list.push(car);
+          if(row)row.push({car,s});
+        }
+      }
+      if(row){
+        settleKerb(row,de,graph,CAR_TYPES,side,opposite);
+        opposite=row[0]?.car;
       }
     }
   }
-  return list;
+  return distinctSpaces(list,CAR_TYPES);
 }
