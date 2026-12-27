@@ -10,6 +10,7 @@ import {directions,isLocal,openPrint,peopleView} from '../neighbours/pages.js';
 import {voice} from '../neighbours/voices.js';
 import {edition,totals} from '../neighbours/editions.js';
 import './atlas.css';
+import {openPaper} from '../neighbours/gazette.js';
 
 const name=a=>L(a.zh||a.n,a.n);
 const pad=x=>String(x).padStart(2,'0');
@@ -154,8 +155,18 @@ export function createAtlas(ctx,api){
     element('em',b,'','›');
     b.site=o;
   }
+  function readPaper(direct=false){
+    if(album.cover)openPaper(dlg,locals,album,api.meet,api.guide,close,direct);
+  }
   function batch(reset=true){
-    if(reset){results.replaceChildren();results.scrollTop=0;limit=0;}
+    if(reset){
+      results.replaceChildren();results.scrollTop=0;limit=0;
+      if(tab==='events'&&peopleView(gallery.value)&&album.cover&&!search.value){
+        const read=button(results,'mh-read',null,()=>readPaper());
+        const photo=element('img',read);photo.alt='';photo.src=album.cover.data;
+        element('span',read,'',L('读早报','Read the paper'));
+      }
+    }
     results.querySelector('.mh-more')?.remove();
     const next=Math.min(limit+48,matches.length);
     for(;limit<next;limit++)makeRow(matches[limit]);
@@ -386,7 +397,7 @@ export function createAtlas(ctx,api){
     element('small',people,'',L('街坊 ›','People ›'));
     if(!book.saved)element('small',progress,'',L('仅本次','Session only'));
     footer();map.resize();
-    if(key==='people')browse();
+    if(key==='people'||key==='morning')browse();
     else if(key)switchTab(key);
     else if(api.trial)select('rides',api.trial.plan.course);
     else if(book.task)select('jobs',book.task);
@@ -396,6 +407,7 @@ export function createAtlas(ctx,api){
       map.focus(p,.26);
     }
     closeButton.focus({preventScroll:true});
+    if(key==='morning')readPaper(true);
   }
   dlg.addEventListener('cancel',e=>{e.preventDefault();close();});
   dlg.addEventListener('keydown',e=>{

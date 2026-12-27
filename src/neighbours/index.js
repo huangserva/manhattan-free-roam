@@ -123,7 +123,7 @@ export function neighbourhood(ctx,storage,show){
   const live=new Map(),extras=[];
   const album=portraits(list,storage,show),crowd=glances(peds,player);
   const stoops=frontSteps(ctx,album);
-  let time=0,x=Infinity,z=0,close=null,high=false,playing=false,focus=null;
+  let time=0,x=Infinity,z=0,close=null,high=false,playing=false,focus=null,reader=null;
   function sync(p){
     x=p.x;z=p.z;
     let changed=false;
@@ -169,16 +169,25 @@ export function neighbourhood(ctx,storage,show){
       }
     }
   }
-  function ring(){
+  function ring(visitor){
     if(playing){crowd.hear();stoops.hear();}
+    if(playing&&visitor){
+      focus=null;reader=visitor.home;
+      album.recordReader(visitor,time);
+      return true;
+    }
     if(!close||!playing||!sight(close.site,player))return false;
-    focus=close;
+    focus=close;reader=null;
     if(focus.state.age<0||focus.state.age>1.88)focus.state.age=0;
     album.record(focus.site,time);
     return true;
   }
   function afterFrame(canvas,camera,capture){
-    if(!album.active)return;
+    if(!album.active){reader=null;return;}
+    if(reader){
+      album.frame(time,canvas,camera,playing&&!!reader.parent&&reader.visible,capture,ctx);
+      return;
+    }
     // An accepted bell keeps the second lens on that actor for the brief
     // response, even if a fast rider has already turned past the kerb.
     album.frame(time,canvas,camera,playing&&!!focus?.group.visible,capture,ctx,focus?.pose);

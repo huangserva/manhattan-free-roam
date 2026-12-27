@@ -286,16 +286,21 @@ export function islandGame(ctx){
     }
   }
   function command(code){
-    if(code==='KeyI'&&atlas){atlas.open();return true;}
+    if(code==='KeyI'&&atlas){
+      atlas.open(paperView.issued(locals.album.cover)?'morning':undefined);
+      return true;
+    }
     if(code==='KeyB'&&player.mode==='walk'){
       if(player.cycling){player.stopCycle();stopTime();}else ride(true);
       return true;
     }
     if(player.cycling&&code==='KeyL'){
       if(player.ringBell()){
-        stories.ring();locals.ring();partner.reply();
+        const wave=subscriber.ring();
+        const visit=wave&&paperView.stage==='hello'&&!trial&&!hunt&&!book.task;
+        if(visit)paperView.greeting(locals.album.cover);
+        stories.ring();locals.ring(visit&&wave);partner.reply();
         if(messenger.reply()&&!trial&&!hunt&&!book.task)paperView.invite();
-        subscriber.ring();
       }
       return true;
     }

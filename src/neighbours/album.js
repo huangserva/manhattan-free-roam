@@ -6,6 +6,12 @@ const key='manhattan/street-portraits/v1/';
 const riderKey='manhattan/photographers/v1/';
 const sketchKey='manhattan/linocuts/v1/';
 const lastKey='manhattan/last-ride/v1';
+const coverKey='manhattan/front-page/v1';
+const readerKey='manhattan/stoop-portrait/v1';
+const byReader=({street})=>({
+  id:'front-stoop',key:'stoop',kind:'reader',n:'Sunday on the steps',zh:'早报送到了',
+  street:typeof street==='string'?street.slice(0,70):''
+});
 const isImage=s=>typeof s==='string'&&s.length<228000&&/^data:image\/(webp|jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(s);
 export function portraitFrame(width,height,x,y,h){
   // The browser's GL canvas contains the street only, without menus.
@@ -22,7 +28,7 @@ export function portraitFrame(width,height,x,y,h){
 export function placeLens(lens,s,player,source,peds){
   const from=Math.atan2(player.pos.x-s.x,player.pos.z-s.z)-s.normal;
   const angle=s.normal+Math.max(-.58,Math.min(.58,Math.atan2(Math.sin(from),Math.cos(from))));
-  const span=s.kind==='bunch'?4.02:s.kind==='paper'?2.79:s.kind==='toss'?2.61:2.36;
+  const span=s.kind==='reader'?2.07:s.kind==='bunch'?4.02:s.kind==='paper'?2.79:s.kind==='toss'?2.61:2.36;
   const x=s.x,z=s.z,eye=1.465,mid=span*.46;
   const reach=span*1.29;
   // Never let the camera sit beyond a parked van, a tree or a wall.
@@ -107,6 +113,19 @@ export function portraits(entries,storage,show){
     }catch{/* Storage may not be available in an embedded tab. */}
   };
   for(const e of entries)if(saved(e.id))taken.add(e.id);
+  // Normal pictures have a single copy in the album. A doorstep is an
+  // unnumbered encounter, so only its latest frame needs a separate slot.
+  // Pre-newspaper saves have no byline. Reuse the first available print.
+  let headline;
+  try{
+    headline=storage?.getItem(coverKey);
+    if(headline==='front-stoop'){
+      const r=JSON.parse(storage.getItem(readerKey));
+      if(isImage(r?.data))cover={site:byReader(r),data:r.data};
+    }
+  }catch{/* A broken clipping must not hide the rest of the album. */}
+  const old=entries.find(e=>e.id===headline&&taken.has(e.id))||entries.find(e=>taken.has(e.id));
+  if(!cover&&old)cover={site:old,data:saved(old.id)};
   function latest(id){
     if(photographers.has(id)&&taken.has(id))negative=saved(id,true)||null;
   }
@@ -119,7 +138,20 @@ export function portraits(entries,storage,show){
     return false;
   }
   function save(site,data,ride){
-    if(!known.has(site.id)||!isImage(data))return;
+    if(!isImage(data))return;
+    if(site.kind==='reader'&&site.id==='front-stoop'){
+      const byline=byReader(site);
+      cover={site:byline,data,session:true};
+      try{
+        if(storage){
+          storage.setItem(readerKey,JSON.stringify({street:byline.street,data}));
+          storage.setItem(coverKey,byline.id);
+          cover.session=false;
+        }
+      }catch{/* Keep the paper on screen even when storage is full. */}
+      return;
+    }
+    if(!known.has(site.id))return;
     let durable=store(key+site.id,data);
     if(ride){
       const prefix=reverseKey(site.id);
@@ -133,7 +165,10 @@ export function portraits(entries,storage,show){
       }else ride=undefined;
     }
     taken.add(site.id);
-    cover={site,data};
+    if(durable&&(taken.size>1||headline||cover?.site.kind==='reader')){
+      try{storage.setItem(coverKey,site.id);}catch{/* The print itself is still saved. */}
+    }
+    cover={site,data,session:!durable};
     show?.(site,data,durable,taken.size,ride);
   }
   function commit(image){
@@ -168,6 +203,11 @@ export function portraits(entries,storage,show){
     encodePrint(work,()=>pending===shot,commit,finish);
   }
   const top=new Vector3(),bottom=new Vector3();
+  function recordReader(reader,time){
+    const {x,z,run,s,c,street}=reader.entry;
+    const d=reader.pose.seat??run;
+    record({...byReader({street}),x:x+d*s,z:z+d*c,normal:Math.atan2(s,c),poseHeight:1.69},time);
+  }
   function record(site,time){
     if(pending?.site===site)return;
     finish();pending={site,time,best:-1,next:0};
@@ -242,5 +282,5 @@ export function portraits(entries,storage,show){
       pending.best=score;
     }
   }
-  return {taken,saved,record,frame,finish,get negative(){return negative;},get cover(){return cover;},get active(){return !!pending;}};
+  return {taken,saved,record,recordReader,frame,finish,get negative(){return negative;},get cover(){return cover;},get active(){return !!pending;}};
 }

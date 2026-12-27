@@ -126,3 +126,29 @@ test('the rider owns the view when moving, looking around, changing cameras or l
     assert.equal(camera.zoom,1);assert.equal(m.stage,'');
   }
 });
+
+test('a stopped rider can aim manually, take a new front page and leave without any camera assist',()=>{
+  const camera={position:{x:0,y:1.42,z:0},zoom:1,aspect:.68};
+  const player={camera,cycling:true,thirdPerson:false,keys:new Set(),yaw:0};
+  const cycle={orbit:.6,pitch:.14,speed:0};
+  const current={entry:{x:0,z:-9,s:0,c:1,run:1.5},pose:{read:1},elapsed:7};
+  const m=morning({cycle,player},{},{current});
+  const cover={site:{kind:'reader'}},later={site:{kind:'reader'}};
+  assert.equal(m.stage,'');
+  cycle.orbit=.05;
+  assert.equal(m.stage,'hello');
+  m.greeting(cover);
+  assert.ok(!m.issued(cover));
+  assert.ok(!m.issued({site:{kind:'lens'}}));
+  assert.ok(m.issued(later));
+  m.update(.2,true);
+  assert.equal(camera.zoom,1);
+  assert.equal(cycle.orbit,.05);
+  player.keys.add('KeyW');m.update(.15,true);
+  player.keys.clear();
+  assert.ok(!m.issued(later));
+  m.greeting(cover);current.elapsed+=5.5;m.update(.2,true);
+  assert.ok(!m.issued(later));
+  camera.position.z=-10;
+  assert.equal(m.stage,'');
+});

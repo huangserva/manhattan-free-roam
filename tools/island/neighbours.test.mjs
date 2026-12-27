@@ -5,7 +5,7 @@ import {boroughs} from '../../src/island/boroughs.js';
 import {callSheet} from '../../src/neighbours/places.js';
 import {posture,sight} from '../../src/neighbours/index.js';
 import {placeLens,portraitFrame,portraits} from '../../src/neighbours/album.js';
-import {edition,totals} from '../../src/neighbours/editions.js';
+import {edition,totals,nextPortrait} from '../../src/neighbours/editions.js';
 import {glances} from '../../src/neighbours/glance.js';
 import {frontSeat} from '../../src/island/front-steps.js';
 import {seatedMotion} from '../../src/neighbours/stoop.js';
@@ -150,6 +150,58 @@ test('retakes replace a photo, closed storage still works and failed captures re
   assert.equal(reports.length,3);
   data.set([...data.keys()][0],'javascript:void(0)');
   assert.equal(store().taken.size,0);
+});
+
+test('a paper keeps a single bonus photo without changing the forty stamps',t=>{
+  const data=new Map(),db={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const restore=()=>portraits(list,db);
+  const previous=globalThis.document;
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
+  let value='data:image/webp;base64,MTIz';
+  globalThis.document={createElement:()=>({toDataURL:()=>value,getContext:()=>({drawImage(){}})})};
+  const n=restore(),who={entry:{x:0,z:-8,c:1,s:0,street:'Perry Street'},pose:{seat:1.6}};
+  const camera=new PerspectiveCamera(60,2,.01,200),pos=camera.position.set(0,1.71,0);
+  camera.updateMatrixWorld();
+  const ctx={cycle:{},player:{pos,colliders:clear}};
+  function develop(t){
+    n.frame(t+.85,{width:1200,height:600},camera,true,()=>{},ctx);
+    n.finish();assert.ok(!n.active);
+  }
+  n.recordReader(who,0);develop(0);
+  assert.equal(n.cover.site.kind,'reader');assert.equal(n.taken.size,0);
+  assert.equal(restore().cover.site.street,'Perry Street');
+  assert.equal(restore().cover.data,value);
+  assert.equal(restore().taken.size,0);
+  value='data:image/webp;base64,YQ==';
+  n.recordReader(who,1);develop(1);
+  assert.equal(data.size,2);assert.equal(restore().cover.data,value);
+  n.record({...list[0],x:0,z:-8},2);develop(2);
+  assert.equal(restore().cover.site.key,'village');assert.equal(restore().taken.size,1);
+  n.recordReader(who,3);develop(3);
+  data.set('manhattan/stoop-portrait/v1','{');
+  assert.equal(restore().cover.site.key,'village');
+  db.setItem=()=>{throw new Error('quota');};
+  n.recordReader(who,4);develop(4);
+  assert.equal(n.cover.session,true);assert.equal(n.taken.size,1);
+  assert.equal(restore().cover.site.key,'village');
+});
+
+test('the next lead follows the issue, skips finished sheets, then offers a bike portrait',()=>{
+  const album={taken:new Set()},reader={kind:'reader'};
+  const next=s=>nextPortrait(list,album,s);
+  assert.equal(next(reader).key,'village');
+  const south=list.find(s=>s.key==='battery');
+  album.taken.add(south.id);
+  assert.equal(next(south).key,'wall');
+  album.taken.add('local-village');
+  assert.equal(next(reader).key,'perry-west');
+  for(const s of list)if(s.key!=='inwood')album.taken.add(s.id);
+  assert.equal(next(reader).key,'inwood');
+  album.taken.add('local-inwood');
+  assert.equal(next(reader).key,'perry-snap');
+  album.negative='portrait';
+  assert.equal(next(reader).key,'perry-ink');
+  assert.notEqual(next(next(reader)).key,'perry-ink');
 });
 
 test('only nearby walkers acknowledge a bell, then resume without changing their route',()=>{

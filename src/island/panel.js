@@ -170,11 +170,15 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView){
     if(morning){
       badge='✉';
       label=L('佩里街的早报','The morning paper');
-      hint=morning==='offer'?
+      if(paperView.issued(locals.album.cover)){
+        label=L('这张照片上了头版','You made the front page');
+        hint=useTouch?L('点「全岛」读早报','Tap Guide to read the paper'):
+          L('I 看早报　W 出发','I Read the paper    W Ride');
+      }else hint=morning==='offer'?
         (useTouch?L('点车铃看送报，前进就能出发','Bell for delivery · pedal to go'):
           L('L 响铃看送报　W 出发','L Watch the delivery    W Ride')):
-        morning==='hello'?(useTouch?L('再点车铃，和邻居打招呼','Ring again to say hello'):
-          L('再按 L 和邻居打招呼','L Ring again to say hello')):
+        morning==='hello'?(useTouch?L('再点车铃，拍下邻居挥手的一刻','Ring again for a photo of the wave'):
+          L('再按 L，拍下邻居挥手的一刻','L Photograph the wave')):
           (useTouch?L('随时可以滑动视角或出发','Look around or ride anytime'):
             L('移动鼠标看四周　W 出发','Mouse to look    W Ride'));
     }

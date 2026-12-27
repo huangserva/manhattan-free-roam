@@ -67,7 +67,7 @@ function visitor(ctx,entry,lateral,press,roll){
     ring(){
       if(!seated||age<2.12)return;
       const X=player.pos.x-x,Z=player.pos.z-z;
-      if(X*s+Z*c>run&&X*X+Z*Z<17*17)age=0;
+      if(X*s+Z*c>run&&X*X+Z*Z<17*17){age=0;return now;}
     },
     update(dt){
       const t=clock+=dt;
@@ -138,7 +138,7 @@ export function subscribers(ctx,press){
       live=visitor(ctx,a,Math.abs(side)<.001?0:side,press,roll);
       return !!live;
     },
-    ring(){live?.ring();},clear,
+    ring(){return live?.ring();},clear,
     update(dt){
       if(!live)return;
       const p=ctx.player.pos,a=live.entry;

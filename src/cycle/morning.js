@@ -7,7 +7,7 @@ const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 export function morning({player:p,cycle:b},carrier,subscriber){
   const lens=p.camera;
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  let arm=false,watch=null;
+  let arm=false,watch=null,issue=null;
   const parked=()=>p.cycling&&!p.thirdPerson&&Math.abs(b.speed)<.035&&
     !['KeyW','KeyS','KeyA','KeyD'].some(k=>p.keys.has(k));
   const offered=()=>arm&&parked()&&!watch&&carrier.mover&&!carrier.post?.delivery&&
@@ -19,14 +19,31 @@ export function morning({player:p,cycle:b},carrier,subscriber){
   function cancel(){
     arm=false;
     if(watch)lensAt(watch.base);
-    watch=null;
+    watch=null;issue=null;
   }
   function invite(){
     if(!offered())return;
     watch={age:0,yaw:p.yaw,orbit:b.orbit,pitch:b.pitch,base:lens.zoom,
       prev:b.orbit,head:b.pitch,leaving:false};
   }
+  // Keep the street in view when the resident answers. The player
+  // opens the paper explicitly, or pedals away without a modal.
+  function greeting(cover){
+    if(subscriber.current)issue={cover,until:subscriber.current.elapsed+5.3};
+  }
+  // A rider with reduced motion can point the handlebars at the same
+  // stoop. Offer the photograph without ever moving their view.
+  function looking(){
+    const h=subscriber.current;
+    if(!h?.pose||h.pose.read<=.8||!parked())return false;
+    const {x,z,s,c,run}=h.entry;
+    const dx=lens.position.x-x,dz=lens.position.z-z;
+    if(dx*s+dz*c<=run||dx*dx+dz*dz>16.5**2)return false;
+    const azimuth=Math.atan2(s*run-dx,dz-c*run);
+    return Math.abs(wrap(azimuth-p.yaw-b.orbit))<Math.min(.41,.36*lens.aspect);
+  }
   function update(dt,valid){
+    if(issue&&(!valid||!subscriber.current||subscriber.current.elapsed>issue.until||!parked()))issue=null;
     if(!watch){
       if(arm&&(!p.cycling||Math.abs(b.speed)>.09||carrier.post?.delivery))arm=false;
       return;
@@ -85,14 +102,17 @@ export function morning({player:p,cycle:b},carrier,subscriber){
     const target=Math.min(6.43,dist*(.361+.147*fill))*Math.min(1,lens.aspect/.689);
     const v=mix(1+.47*ease(s.age/1.154),Math.max(1.53,target),close);
     lensAt(mix(lens.zoom,s.base*v,1-Math.exp(-7*dt)));
-    if((reader&&reader.elapsed>9.664)||(!reader&&s.age>3.16)){
+    if((reader&&reader.elapsed>Math.max(9.664,issue?.until||0))||(!reader&&s.age>3.16)){
       s.leaving=true;s.easing=true;s.age=0;s.exit=lens.zoom;
     }
   }
-  return {invite,cancel,update,arm(){cancel();arm=true;},
+  return {invite,cancel,update,greeting,arm(){cancel();arm=true;},
+    issued(cover){
+      return !!(issue&&!watch?.leaving&&cover?.site.kind==='reader'&&cover!==issue.cover&&(watch||looking()));
+    },
     get stage(){
-      if(!watch)return offered()?'offer':'';
+      if(!watch)return offered()?'offer':looking()?'hello':'';
       if(watch.leaving)return '';
-      return subscriber.current?.pose.read>.8?'hello':'look';
+      return subscriber.current?.pose?.read>.8?'hello':'look';
     }};
 }

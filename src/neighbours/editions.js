@@ -20,3 +20,13 @@ export function edition(site,album){
 export function totals(album){
   return [runs.filter(r=>r.keys.every(k=>album.taken.has('local-'+k))).length,runs.length];
 }
+
+// The paper sends you on to the missing people on the same sheet first.
+// A doorstep greeting is a bonus photograph outside the numbered set.
+export function nextPortrait(list,album,site){
+  const key=edition(site.kind==='reader'?{key:'village'}:site,album)?.next;
+  return list.find(s=>s.key===key)||
+    list.find(s=>!album.taken.has(s.id))||
+    list.find(s=>s.key===(album.negative?'perry-ink':'perry-snap')&&s!==site)||
+    list.find(s=>s.kind==='lens'&&s!==site);
+}
