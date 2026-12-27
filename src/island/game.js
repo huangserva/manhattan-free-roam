@@ -2,6 +2,7 @@ import {L} from '../lang.js';
 import {createTrades} from '../trades/index.js';
 import {parkRider} from '../cycle/company.js';
 import {neighbourhood} from '../neighbours/index.js';
+import {nearestLab,streetLab,windowView} from '../neighbours/lab.js';
 import {streetStories} from '../passing/index.js';
 import {albumPlaces} from '../midtown/album-places.js';
 import {iconSites} from './icons-sites.js';
@@ -46,7 +47,12 @@ export function islandGame(ctx){
     }
   });
   const partner=parkRider(ctx);
-  const locals=neighbourhood(ctx,storage,(...args)=>panel.portrait(...args));
+  const locals=neighbourhood(ctx,storage,(...args)=>{
+    lab?.select(args[0]);
+    panel.portrait(...args);
+  });
+  const lab=rooms&&locals.list.length?streetLab(locals,storage):null;
+  if(lab)rooms.setLab(lab);
   const panel=streetPanel(ctx,book,stories,journal,locals);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
@@ -156,6 +162,19 @@ export function islandGame(ctx){
   function visit(site){
     if(!go(site.spawn))return false;
     if(site.mission){weather(true);nightNow(1);}
+    return true;
+  }
+  function exhibit(entry){
+    if(!lab||!locals.list.includes(entry)||!locals.album.saved(entry.id))return false;
+    const site=nearestLab(shops,entry);
+    if(!site)return false;
+    const c=player.colliders;
+    const spot=windowView(site,player.camera.aspect<.86,({x,z})=>
+      !c.hit(x,z,.02,1.97,.41)&&!c.contacts?.hit(x,z,.04,1.97,.41)&&
+      !player.nearVehicles?.(x,z,0,3.4)?.length);
+    if(!go(spot))return false;
+    lab.select(entry);
+    toast(site.name+L('  ·  照片已挂进橱窗，右边可以进店','  ·  Your photo is on display. Entrance to the right.'),3.8);
     return true;
   }
   function begin(job,atDoor){
@@ -297,7 +316,7 @@ export function islandGame(ctx){
     lines(ctx,valid&&player.mode==='walk'&&!rooms?.inside&&!doc.classList.contains('no-hud'),trial);
   }
   function pauseClock(){wasTrial=0;}
-  const api={command,update,locals,meet,journal,go,ride,trades,shops,courses,wins,book,stories,locations,landmarks,visit,begin,guide,cancel,abandon,planFor,race,
+  const api={command,update,locals,meet,lab,exhibit,journal,go,ride,trades,shops,courses,wins,book,stories,locations,landmarks,visit,begin,guide,cancel,abandon,planFor,race,
     daylight:nightNow,weather,travel,approach,point,opening,beginHunt,pauseClock,
     get hunt(){return hunt;},
     get atTrade(){return !!rooms?.desk&&!rooms.desk.mission;},get atlas(){return atlas;},get trial(){return trial;},get modal(){return trades.active||atlas?.active;},

@@ -1,5 +1,6 @@
 import { M, brass, gold, black, steel, milk, walnut, cream, charcoal } from './parts.js';
 import { tiles } from './prints.js';
+import {panels,strip} from '../neighbours/lab.js';
 import { PI, sides, surface as y, picture, sidePrint, nameBar, windowPair,
   sideRack, priceCard, bundle, colour } from './fixtures.js';
 
@@ -60,6 +61,34 @@ function film(b,x,y,z,c){
   b.box(x,y+.093,z+.055,.061,.046,.006,milk,M.paper);
   b.box(x,y+.103,z+.061,.054,.013,.007,black);
 }
+// A walnut light box with a rolled brass edge, standing on the existing
+// left plinth. All five prints are behind the sliding door's return path.
+function lightBox(b){
+  const green=0x123331;
+  for(const s of sides){
+    b.box(s*.561,.034,0,.112,.068,.484,black,M.steel);
+    b.box(s*.561,.771,-.127,.056,1.42,.052,brass,M.brass);
+    b.ball(s*.561,1.522,-.127,.036,.036,.036,gold,M.brass);
+  }
+  b.box(0,.816,-.056,1.56,1.508,.094,walnut,M.wood);
+  b.box(0,.817,-.004,1.51,1.453,.022,green);
+  for(const s of sides){
+    b.box(s*.765,.817,.012,.037,1.508,.049,brass,M.brass);
+    b.box(0,.817+.742*s,.012,1.529,.021,.049,brass,M.brass);
+    b.box(0,1.497+.048*s,.017,1.477,.009,.018,gold,M.brass);
+    for(const h of [.111,1.499])b.ball(s*.727,h,.026,.014,.014,.009,gold,M.brass);
+  }
+  b.plate(0,1.495,.016,.086,.973,strip,M.photo,[0,0,-PI/2]);
+  b.box(0,.94,.019,1.461,.993,.021,milk,M.paper);
+  b.plate(0,.944,.033,1.362,.94,panels[0],M.photo);
+  for(let i=0;i<4;i++){
+    const x=(i-1.5)*.365;
+    b.box(x,.269,.018,.345,.263,.021,milk,M.paper);
+    b.plate(x,.278,.032,.314,.216,panels[i+1],M.photo);
+    b.box(x,.41,.036,.056,.052,.025,brass,M.brass);
+  }
+}
+
 export function photo(b,h){
   nameBar(b);
   // A drying line of prints. The heights follow the two segments of wire.
@@ -70,7 +99,10 @@ export function photo(b,h){
       const x=i*.459,yp=Y-.201+Math.abs(x)*.117;
       b.box(x,yp-.219,-5.612,.386,.453,.017,milk,M.paper);
       const print=[tiles.artwork,tiles.square,tiles.second,tiles.sleeve][(i+5+s)%4];
-      b.plate(x,yp-.193,-5.601,.336,.339,print);
+      if(b.exhibit&&s<0&&Math.abs(i)<=2){
+        b.plate(x,yp-.211,-5.601,.354,.243,panels[i+2],M.photo);
+        b.box(x,yp-.384,-5.598,.174,.009,.01,brass,M.brass);
+      }else b.plate(x,yp-.193,-5.601,.336,.339,print);
       b.box(x,yp-.01,-5.585,.051,.141,.039,walnut,M.wood);
     }
     picture(b,s*2.538,2.246,-5.798,1.07,1.613,s<0?tiles.second:tiles.artwork,black);
@@ -97,6 +129,7 @@ export function photo(b,h){
   priceCard(b,.529,y,-4.406);
   for(let i=0;i<3;i++)film(b,-.42-i*.144,y,-4.412-i*.059,0xe09d33);
   windowPair(b,h,s=>{
+    if(b.exhibit&&s<0)return b.frame(.041,0,.216,0,()=>lightBox(b));
     b.frame(0,0,-.088,-s*.236,()=>tripod(b,s<0?1.02:1.196,s>0));
     for(let i=0;i<3;i++)bundle(b,s*(.357+i*.144),0,.258,.118,.166,.146,0xc17029);
   });

@@ -44,7 +44,13 @@ export function sidewalk(B,roads,trees,edge){
     const near=B.street(x,z);
     if(!near||near.gap<.73||near.gap>4.6||B.colliders.hit(x,z,.05,.65,.87))continue;
     g.frame(x,z,near.ux,near.uz);
-    g.top(0,.014,0,1.38,1.38,0x3c4443,6);
+    const key=(Math.imul(Math.round(x*10),1381)^Math.imul(Math.round(z*10),3011))>>>0;
+    const fenced=edge&&key%9>=3&&near.gap<=2.45&&edge(x,z,0,true)>=1.03&&
+      !B.colliders.venues?.reserved(x,z,1.31);
+    // An iron grate underfoot or a planted well behind a guard, never a
+    // raised root or a lip in the open walking lane.
+    const masonry=fenced&&(key%7<5);
+    g.top(0,.014,0,1.38,1.38,masonry?(key&32?0x94553c:0x857368):0x3c4443,masonry?251:6);
     for(const k of [-1,1]){
       g.top(0,.019,k*.684,1.42,.038,rim);
       g.top(k*.684,.019,0,.038,1.42,rim);
@@ -52,10 +58,7 @@ export function sidewalk(B,roads,trees,edge){
     B.stats.grates++;
     // Narrow wrought-iron beds protect some street trees. Keep the outer
     // ring off both ordinary roads and bikeways, away from open doors.
-    const key=(Math.imul(Math.round(x*10),1381)^Math.imul(Math.round(z*10),3011))>>>0;
-    if(!edge||key%9<3||near.gap>2.45||edge(x,z,0,true)<1.03||
-       B.colliders.venues?.reserved(x,z,1.31))continue;
-    treeGuard(B,key);
+    if(fenced)treeGuard(B,key);
   }
 }
 // A forged corner cap, a narrow lower rail and open chevrons. Rotate

@@ -13,6 +13,7 @@
 - 在车把视角，停下后向上移动鼠标，可以看二楼阳台和屋檐。继续骑行，视线会自动回到前方。也可以回头看看沿街的台阶。天气合适时，有人浇花、喝咖啡、读报。读报人手上的报纸偶尔会登出你刚拍下的照片。这些日常小景不占用相册名额。
 - 按 `I` 打开地图，点上方的「街坊相册」。可以直接到一位街坊附近，也可以从当前位置导航过去。[试试找转篮球的街坊](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-west&lang=zh)。
 - 在「我的相册」里打开照片。集齐同一组的五个人，点「查看纪念卡」就能保存合照。全岛 40 人分成 8 组。重拍会更新这位街坊的照片。
+- 在「我的相册」选中照片，点「去照相馆看展」，会直接来到离拍摄地点最近的照相馆门前。左边的橱窗展示大幅照片，下方四个位置留给同一组的其他街坊。在电脑上按 `D` 向右移动到门口，等玻璃门打开，再按 `W` 进去看柜台后的晾晒线。你可以随时换一张，也可以骑到别的街区，在那里的照相馆看到同一组作品。全岛 161 家照相馆共用这一组照片。
 - 照片保存在当前浏览器。清除网站数据会一起清除相册，建议把喜欢的照片下载下来。如果浏览器空间不够或禁止保存，未写入的照片只在这次游玩中可见。
 - 在[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park&lang=zh)里，按 `L` 邀请身边的骑友同行。一起骑满 200 米，他会向你示意。按 `Space` 可以刹车，按 `B` 可以下车。单人计时赛保留独立成绩。
 
@@ -86,6 +87,7 @@ npm ci
 npm test
 node tools/island/icons-check.mjs
 node tools/island/porches-check.mjs
+node tools/island/labs-check.mjs
 node tools/island/kerbside-check.mjs
 npm run build
 python3 -m pip install playwright
@@ -94,6 +96,10 @@ python3 tools/midtown/verify.py --more --out /tmp/midtown.json
 
 启动 `npm run preview` 后，在另一个终端运行 `python3 tools/island/routes-check.py --url 'http://localhost:4173/?start=ride'`，端口以实际预览地址为准。这个测试让自行车在游戏内按每秒 30 次的步长通过八条路线，检查转向、轮胎高度、固定物和停放车辆。行人和行驶中的车辆仍需正常试玩检查。
 
-用 `python3 tools/island/neighbours-check.py --url 'http://localhost:4173/?start=ride'` 检查街坊。脚本从游戏地图逐个选择 40 个地点，按车铃留影，刷新页面后检查 40 张照片和 8 张纪念卡。每次都从地图进入对应街区，连续骑行和路口避让需要另外测试。
+住宅有铁栏、铜饰和石侧墙三种台阶做法，均沿用原来的踏步位置。石材使用已有的 ambientCG 扫描贴图。树池边缘、井盖和修补过的沥青也会随着观察角度变化。用 `node tools/island/porches-check.mjs` 比对踏面和碰撞数量，检查台阶朝向、门前通行宽度及读报人的座位。
+
+用 `node tools/island/labs-check.mjs` 复查每家照相馆的展架、门洞、玻璃位置和店内过道。展架与店内照片复用同一张纹理，玩家离开后会随最后一家照相馆一起卸载。此项检查只覆盖几何和门的开合，视角和位置还需在实机中复核。
+
+用 `python3 tools/island/neighbours-check.py --url 'http://localhost:4173/?start=ride'` 检查街坊和照相馆。脚本会比较橱窗贴图和相册原图的中央区域。它从游戏地图逐个选择 40 个地点，按车铃留影，刷新页面后检查 40 张照片和 8 张纪念卡。每次都从地图进入对应街区，连续骑行和路口避让需要另外测试。
 
 用支持 WebGL 2 的 Chrome 复测。浏览器测试会创建独立试玩记录。详见[逐门检查](tools/island/shops-check.md)、[两站委托](tools/island/errands-check.md)、[柜台操作](tools/midtown/trades-guide.md)、[沿途发现](tools/midtown/passing-guide.md)、[地标](tools/island/icons-notes.md)和[住宅门廊](tools/island/porches-notes.md)。逐门测试在固定街景中检查通行、玻璃和柜台，计时路线的静态抽样也不会枚举每一种移动交通状况。桌面浏览器的触屏模拟无法代表手机的性能。

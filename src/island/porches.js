@@ -79,12 +79,12 @@ function space(B,city,x,w,depth,h){
   }
   return true;
 }
-function slopingRail(g,x,y,z,Y,Z,w,col){
+function slopingRail(g,x,y,z,Y,Z,w,col,h=w,id=0){
   const l=x-w/2,dz=Z-z,dy=Y-y;
   g.quad(l,y,z,0,dy,dz,w,0,0,col,1);
-  g.quad(l,y-w,z,w,0,0,0,dy,dz,col);
-  g.quad(l,y-w,z,0,dy,dz,0,w,0,col);
-  g.quad(l+w,y-w,z,0,w,0,0,dy,dz,col);
+  g.quad(l,y-h,z,w,0,0,0,dy,dz,col);
+  g.quad(l,y-h,z,0,dy,dz,0,h,0,col,id);
+  g.quad(l+w,y-h,z,0,h,0,0,dy,dz,col,id);
 }
 function post(g,x,y,z,iron,top){
   g.box(x,y+.45,z+.042,.084,.90,.084,iron,1,true);
@@ -93,15 +93,16 @@ function post(g,x,y,z,iron,top){
   g.box(x,y+.957,z+.044,.088,.066,.088,top,1,true);
 }
 
-// A single grate spans the void between the solid rails. Unlike a row of
-// quads facing the camera, these remain in place when viewed from the side.
-function stairs(B,x,width,n,run,stone,cap,iron){
+// Three families share exactly the same risers, seat and collider.
+function stairs(B,x,width,n,run,stone,cap,iron,seed){
+  const cheek=n>=3&&width>1.52&&seed%5<2,ornament=!cheek&&n>2&&seed%3===1;
+  const flag=seed&4?muted(stone,.91):muted(cap,.82);
   const g=B.g,rise=.171,deep=.267,landing=run-(n-1)*deep,y=n*rise;
   const half=width/2;
   for(let i=0;i<n;i++){
     const front=run-i*deep,d=i===n-1?landing:deep,Y=(i+1)*rise;
     g.face(x,Y-rise*.5,front-.021,width,rise,stone,15);
-    g.top(x,Y,front-d/2,width,d,cap);
+    g.top(x,Y,front-d/2,width,d,flag,250);
     g.face(x,Y-.021,front,width,.042,cap,15);
     g.face(x,Y-.054,front-.017,width,.024,soot);
     for(const side of dirs)g.quad(x+side*half,0,front-(side<0?d:0),0,0,-side*d,0,Y,0,stone,15);
@@ -113,10 +114,25 @@ function stairs(B,x,width,n,run,stone,cap,iron){
     const high=y+.868,low=rise+.868;
     post(g,u,rise,z,iron,brass);
     slopingRail(g,u,high,Z,low,z,.061,iron);
-    slopingRail(g,u,high-.696,Z,low-.696,z,.043,iron);
+    if(cheek){
+      // Sloped stone stringers, oversailing cap and a shadow line.
+      // All additions stay within the 108 mm rail profile and land
+      // below the mounted reader's elbows, clear of the seat.
+      slopingRail(g,u,high-.468,Z,low-.468,z,.091,stone,.49,15);
+      slopingRail(g,u,high-.459,Z,low-.459,z,.096,soot,.018);
+      slopingRail(g,u,high-.402,Z,low-.402,z,.106,cap,.056,15);
+      g.box(u,rise+.231,z+.061,.106,.462,.118,stone,15,true);
+      g.box(u,y+.231,Z+.049,.106,.462,.112,stone,15,true);
+      g.box(u,y+.223,Z,.092,.446,Z-.102,stone,15,true);
+      g.box(u,y+.443,Z,.106,.045,Z-.102,cap,15,true);
+    }else slopingRail(g,u,high-.696,Z,low-.696,z,.043,iron);
     for(let i=1;i<n;i++){
-      const t=(i-.5)/(n-1),v=z+(Z-z)*t;
-      g.box(u,rise*i+.46,v+.021,.033,.924,.042,iron,0,true);
+      const t=(i-.5)/(n-1),v=z+(Z-z)*t,top=low+(high-low)*t;
+      const h=cheek?.417:.901;
+      g.box(u,top-.5*h-.019,v+.021,.033,h,.042,iron,0,true);
+      if(ornament||cheek){
+        g.box(u,top-(cheek?.217:.346),v+.033,.053,.079,.066,ornament?brass:iron,1,true);
+      }
     }
     g.box(u,high-.03,Z,.061,.06,Z-.074,iron,1,true);
     post(g,u,y,Z,iron,iron);
@@ -302,7 +318,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   }
   climber(g,s,w,bay,h,gf,side);
   B.solid('brownstone plinth',0,0,.079,w,gf,.158);
-  if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron);
+  if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s);
   if(n>=3&&stairW>1.672)B.frontSteps?.(door,run,n,stairW,s,road.name);
   frontDoor(g,door,s,rise,doorW,trim,paint,iron,style);
   const pick=door<0?slots-1:door>0?0:(s%2?0:slots-1);

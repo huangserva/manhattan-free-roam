@@ -50,7 +50,33 @@ export function blockMaterial(map){
       vec3 light=lambert(n,wp);
       vec3 col=dye*light;
       float aa=max(fwidth(q.x),fwidth(q.y))+.0001;
-      if((id>=20.&&id<60.)||id>=112.){
+      if(id==250. || id==251.){
+        // Real scanned stone, projected in metres across the stair and
+        // the planting border. Keep the lip legible at a rider's angle.
+        vec3 stone=texture2D(uStoneScan,wp.xz*.39).rgb;
+        vec3 age=mix(vec3(1.),.18+stone*1.62,uWallDetail);
+        if(id==250.){
+          float margin=.5-abs(p.x);
+          float wear=smoothstep(.06,.29,margin)*(1.-smoothstep(.52,.98,q.y));
+          float edge=line(q.y-.993,.018,aa);
+          col*=age*(.67+.33*smoothstep(0.,.107+aa,margin));
+          col*=.72+.28*smoothstep(0.,.21+aa,q.y)+.089*wear+.19*edge;
+          vec3 snow=vec3(.86,.915,1.)*(light+vec3(.041,.077,.119)*uNight);
+          col=mix(col,snow,uSnow*(.78-.55*wear+.1*age.r));
+        }else{
+          float wall=max(abs(p.x),abs(p.y));
+          float graze=mix(p.x,p.y,step(abs(p.x),abs(p.y)));
+          float t=(graze+.5)*6.;
+          float grout=line(fract(t)-.5,.021,aa*4.);
+          vec3 frame=col*age*(.84+.24*hash21(vec2(floor(t),step(abs(p.x),abs(p.y))))-.41*grout);
+          vec3 earth=vec3(.211,.158,.104)*light*age;
+          earth*=.48+.52*smoothstep(.02,.24,length(p));
+          earth+=vec3(.271,.102,.023)*uAutumn*smoothstep(.98,1.18,age.g)*light;
+          col=mix(earth,frame,smoothstep(.365-aa,.373+aa,wall));
+          col*=1.-.39*line(wall-.366,.006,aa);
+          col=mix(col,light*vec3(.82,.88,.98),uSnow*.66);
+        }
+      }else if((id>=20.&&id<60.)||id>=112.){
         float k=id>=112.?id-80.:id-20.;
         vec2 at=vec2(mod(k,4.),floor(k*.25));
         vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.25,1./72.)+vec2(0.,4./9.)).rgb;
@@ -138,13 +164,23 @@ export function blockMaterial(map){
           float strut=line(sin(4.*a)*d,.019,aa*3.);
           col*=.19+blade+.83*rim+lo*(.71*grill+.55*strut);
           if(d<.12)col=dye*light*.69;
+          col+=.035+.085*rim;
         }else{
-          vec2 r=fract(vec2(q.x+q.y,q.y-q.x)*19.);
-          float grid=line(min(r.x,r.y)-.22,.12,aa*9.)*lo;
-          col*=.65+.48*rim+.41*grid;
-          if(line(abs(p.x)-.31,.025,aa)*line(p.y,.04,aa)>.4)col*=.12;
+          // Sunken cast-iron rim, rust in the seat and worn diamond
+          // knurling. Use footprint-filtered ridges, not a white ring.
+          vec2 r=abs(fract(vec2(q.x+q.y,q.y-q.x)*12.)-.5);
+          float ridge=1.-smoothstep(.095,.132+aa*6.,min(r.x,r.y));
+          float grid=(.16+.33*ridge)*lo*(1.-smoothstep(.357,.389,d));
+          float gap=line(d-.416,.012,aa);
+          float lip=line(d-.388,.005,aa*.85);
+          float ring=line(d-.224,.004,aa)*lo;
+          float inset=(1.-smoothstep(.211,.227,d));
+          float rust=vnoise(wp.xz*23.);
+          float pick=line(abs(p.x)-.303,.029,aa)*line(p.y,.013,aa);
+          col*=vec3(.925,.857,.81)*(.698+grid*(1.-inset)+.197*lip+.143*ring+.37*rust-.38*gap);
+          col+=vec3(.117,.049,.023)*rust*(.35+.53*gap);
+          col*=1.-.86*pick;
         }
-        col+=.035+.085*rim;
       }else if(id==6.){
         float d=length(p);
         float slots=line(fract(d*12.)-.5,.23,aa*4.);

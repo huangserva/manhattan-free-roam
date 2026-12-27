@@ -5,7 +5,7 @@ import * as T from 'three';
 export const M = Object.freeze({
   paint:0, wood:1, brass:2, steel:3, bulb:4, neon:5, tile:6, brick:7,
   stone:8, paper:9, floor:10, terrazzo:11, check:12, cloth:13, rubber:14,
-  porcelain:15, letters:16, print:17, lightbox:18, grill:19, chase:20
+  porcelain:15, letters:16, print:17, lightbox:18, grill:19, chase:20, photo:21
 });
 export const brass=0xba8943, gold=0xe2b35f, black=0x1a1c22, steel=0x94999b,
   milk=0xf5e5c1, walnut=0x6e4128, cream=0xffdeb0, charcoal=0x382923, glass=0x47676a;

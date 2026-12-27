@@ -105,6 +105,17 @@ export const roadWear = /* glsl */ `
     float rut = 0.;
     float near = strength*(1.-smoothstep(16.,38.,eye));
     asphalt *= 1.+strength*(.45*grit+.206*(variation-.5)-.062*(1.-max(uSnow,uNight)));
+    // The afternoon view at handlebar height. Broad aggregate mottling
+    // stays visible past the fine grain's first mip. Rotate in world
+    // space to avoid the impression of a repeating square of tarmac.
+    float afternoon=near*uAutumn*(1.-max(uSnow,uNight));
+    if(afternoon>.001){
+      mat2 turn=mat2(.256,.322,-.322,.256);
+      float bed=textureGrad(uPaving,turn*uv,turn*dx,turn*dy).g;
+      float tone=clamp((bed-.477)*3.5,-.47,.42);
+      asphalt*=1.+afternoon*(.33*tone+.15*grit+.064*(variation-.5)-.034);
+      asphalt*=mix(vec3(1.),vec3(.954,.978,1.023),afternoon);
+    }
     if(b.w<1.5 && b.x>.5 && a.w>.2){
       float lane = a.x/a.w+mod(b.y,2.)*.5*b.x;
       float wander = .28*(vnoise(vec2(floor(lane),a.y*.084))-.5);
@@ -112,7 +123,7 @@ export const roadWear = /* glsl */ `
       float edge = (1.-.5*mod(b.y,2.))*b.x*a.w-abs(a.x);
       rut = (1.-smoothstep(.08,.38+aa.x,abs(track-.77))) * smoothstep(.15,.48,edge);
       rut *= .35+.65*variation;
-      asphalt *= 1.-strength*.243*rut;
+      asphalt *= 1.-(strength*.243+.105*afternoon)*rut;
       float pixel = min(.25,max(aa.x,aa.y));
       float lengthKey = mod(floor(a.z*4.+.5),241.);
       float endZone = smoothstep(8.9,10.2,min(a.y,a.z-a.y));
@@ -143,6 +154,18 @@ export const roadWear = /* glsl */ `
         float soften = smoothstep(0.,.047,.5-abs(fract(a.y/13.)-.5));
         float wear = near*endZone*soften*(.52+.48*variation);
         asphalt *= 1.-wear*(.62*scars.x+.355*scars.y);
+        // A meandering tar seam at the edge of a paving pass, with
+        // islands of the old road left exposed. Work in street metres.
+        if(afternoon>.02){
+          float seam=vnoise(vec2(a.y*.79,roll*16.87));
+          float drift=variation*.176+.036*grit+.17*wander+.146*(seam-.5);
+          float joint=abs(abs(a.x)-(.616+.517*step(0.,a.x))*a.w-drift);
+          float crust=1.-smoothstep(.004,.026+aa.x,joint);
+          float tar=(1.-smoothstep(.012,.087,aa.x))*crust;
+          float edgeWear=smoothstep(.23,.76,.47*roll+.58*seam+.39*grit);
+          asphalt*=1.-afternoon*wear*(.147*scars.x+.109*scars.y+.456*tar*edgeWear);
+          paint*=1.-afternoon*wear*.46*smoothstep(.25,.68,variation+.67*grit);
+        }
 
         float gutter = vHalfRoad - abs(a.x);
         if(gutter<.76 && vHalfRoad>=3.25 && p.y<.005 && b.w>-.5){

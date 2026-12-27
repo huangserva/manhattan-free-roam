@@ -51,8 +51,7 @@ export function streetPanel(ctx,book,stories,journal,locals){
     b.hidden=false;badgeInk.hidden=true;
     put(b,'◇ '+pad(total)+' / '+locals.list.length);
     put(work,voice(site));
-    const location=useTouch?L('全岛地图 → 发现 → 街坊','Map → Discover → People'):
-      L('I 全岛地图 → 发现 → 街坊','I Map → Discover → People');
+    const location=(useTouch?'':'I  ')+L('街坊相册 → 去照相馆看展','Street album → Show in photo lab');
     const run=edition(site,locals.album);
     const reward=run.complete?title(run)+L('纪念卡已收齐',' print ready'):
       title(run)+L('纪念卡 ',' print ')+run.count+'/5';

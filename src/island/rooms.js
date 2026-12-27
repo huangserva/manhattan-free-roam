@@ -12,12 +12,13 @@ function cut(site,visible){
 }
 export function roomStream({scene,city,contacts,player,xmas,study,grid=city.island.grid}){
   const loaded=new Set();
+  let lab;
   let near=null,inside=null,shelter=null,first=false,wasThird=false;
   let lastX=Infinity,lastZ=Infinity,pending=false;
   const road=()=>study.avenue.on&&study.avenue.mesh?.userData;
   function load(site){
     if(site.room||!site.face)return;
-    const room=createVenue(site);
+    const room=createVenue(site,lab);
     room.position.set(site.x,0,site.z);
     room.rotation.y=site.yaw;
     room.updateMatrixWorld(true);
@@ -98,6 +99,7 @@ export function roomStream({scene,city,contacts,player,xmas,study,grid=city.isla
     return !!road()?.sites?.some?.(s=>s.enterable&&distance({x,z},s.door)<.74);
   }
   return {load,evict,loaded,stream,update,atDoor,
+    setLab(next){lab=next;},
     get desk(){return inside&&player.onGround&&inside.atCounter(player.pos)?inside:null;},
     get near(){return near;},get inside(){return inside;},
     dispose(){for(const s of loaded)evict(s);xmas.snow.shelter?.(null);},

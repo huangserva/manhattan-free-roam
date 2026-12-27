@@ -6,6 +6,7 @@ to a server or left on the machine. Use with Python 3.10+, Playwright and
 a WebGL 2 capable browser. Point --url at the built game's ride entry.
 """
 import argparse
+import re
 
 from playwright.sync_api import sync_playwright
 
@@ -91,8 +92,45 @@ def run(page, url):
         page.keyboard.press("Escape")
         lightbox.wait_for(state="detached")
     assert len(editions) == 8, editions
+    # Exercise both languages without relying on a particular button order.
+    keys = rows.evaluate_all("rows => rows.map(b => b.site.key)")
+    rows.nth(keys.index("village")).click()
+    page.locator(".mh-quick button").filter(
+        has_text=re.compile("照相馆|photo lab", re.I)
+    ).click()
+    page.wait_for_function("""() => {
+      const {rooms, island, player} = __game;
+      return !island.atlas.active && !player.cycling && rooms.near?.kind === 'photo'
+        && rooms.near.room.userData.openAmount < .01
+        && island.lab.clients > 0 && island.lab.featured === 'village';
+    }""")
+    # Check the real texture used by the shop, not just the saved key.
+    # Compare interior swatches to the decoded exposure in this browser.
+    page.evaluate("""async () => {
+      const {lab,locals}=__game.island;
+      const photo=new Image();
+      photo.src=locals.album.saved('local-village');
+      await photo.decode();
+      const cv=document.createElement('canvas');
+      cv.width=736;cv.height=510;
+      const c=cv.getContext('2d');
+      const w=510*photo.width/photo.height;
+      c.drawImage(photo,(736-w)/2,0,w,510);
+      const expected=c.getImageData(170,140,280,170).data;
+      const texture=lab.acquire(), view=texture.image.getContext('2d');
+      try {
+        for(let j=0;j<80;j++){
+          const seen=view.getImageData(170,140,280,170).data;
+          let error=0;
+          for(let n=0;n<expected.length;n+=17)error+=Math.abs(expected[n]-seen[n]);
+          if(error*17/expected.length<1.5)return;
+          await new Promise(resolve=>setTimeout(resolve,50));
+        }
+        throw Error('Displayed portrait differs from the chosen exposure');
+      } finally {lab.release();}
+    }""")
     assert not errors, errors
-    print("40 bell interactions, 40 photos after reload, 8 complete prints")
+    print("40 bell interactions, 40 photos after reload, 8 complete prints, verified shop window")
 
 
 if __name__ == "__main__":
@@ -103,6 +141,8 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=options.channel, headless=True)
         try:
-            run(browser.new_page(viewport={"width": 1340, "height": 790}), options.url)
+            page = browser.new_page(viewport={"width": 1340, "height": 790})
+            run(page, options.url)
+            page.close()
         finally:
             browser.close()

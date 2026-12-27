@@ -28,7 +28,7 @@ const fragment=/* glsl */`
   varying float m,beam;
   uniform float night,time,snow,hasMaps;
   uniform vec3 mist,lamp;
-  uniform sampler2D prints,brick,stone,brickN,stoneN;
+  uniform sampler2D prints,film,brick,stone,brickN,stoneN;
   float sat(float x){return clamp(x,0.,1.);}
   float hash(vec2 a){
     vec3 r=fract(a.xyx*vec3(.1031,.1030,.0973));
@@ -65,7 +65,10 @@ const fragment=/* glsl */`
     vec2 uv=abs(N.y)>.65?p.xz:(abs(N.x)>.65?p.zy:p.xy);
     float speckle=hash(floor(uv*248.));
     int mat=int(m+.5);
-    if(mat==${M.letters}||mat==${M.print}||mat==${M.lightbox}){
+    if(mat==${M.photo}){
+      alb=texture2D(film,tc).rgb;
+      metal=.026;
+    }else if(mat==${M.letters}||mat==${M.print}||mat==${M.lightbox}){
       vec4 art=texture2D(prints,tc);
       if(art.a<.44)discard;
       alb=art.rgb;
@@ -178,6 +181,8 @@ const fragment=/* glsl */`
     float peak=max(rgb.r,max(rgb.g,rgb.b));
     float excess=max(peak-.705,0.);
     rgb*=(peak-excess+excess/(1.+3.55*excess))/max(.0001,peak);
+    // Diffuse prints over the counter, illuminated mat in the street window.
+    if(mat==${M.photo})rgb=mix(rgb,alb,p.z < -3. ? .54 : .83);
     rgb+=emission;
     float snowCap=snow*step(.86,N.y)*step(.061,p.z)*step(2.7,y)*step(0.,.4+speckle*.65+grain(uv*8.)*.25-.65);
     rgb=mix(rgb,vec3(.81,.871,.93)*mix(.92,.59,night),snowCap*.89);
@@ -189,7 +194,7 @@ let finish;
 function solid(){
   if(finish)return finish;
   const uniforms={night:env.uNight,time:env.uTime,sun:env.uSunDir,snow:env.uSnow,mist:env.uFogCol,
-    lamp:{value:new T.Vector3()},prints:{value:null},hasMaps:{value:0},
+    lamp:{value:new T.Vector3()},prints:{value:null},film:{value:null},hasMaps:{value:0},
     ...Object.fromEntries(['brick','brickN','stone','stoneN'].map(k=>[k,{value:null}]))};
   finish=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment});
   finish.name='Venue • merchandise and architecture';
@@ -202,19 +207,21 @@ function solid(){
   return finish;
 }
 
-export function mountBody(root,parts,atlas,t){
+export function mountBody(root,parts,atlas,t,film=null){
   const mat=solid();
   const body=new T.Mesh(parts.finish(),mat);
   body.name=t.name+' • floor, frontage and fixtures';body.layers.enable(6);body.layers.enable(7);
   const hue=t.hue;
   body.onBeforeRender=()=>{
     mat.uniforms.prints.value=atlas;
+    mat.uniforms.film.value=film;
     mat.uniforms.lamp.value.set((hue>>16)/255,((hue>>8)&255)/255,(hue&255)/255);
     mat.uniformsNeedUpdate=true;
   };
   root.add(body);
   return ()=>{
     if(mat.uniforms.prints.value===atlas)mat.uniforms.prints.value=null;
+    if(mat.uniforms.film.value===film)mat.uniforms.film.value=null;
     body.onBeforeRender=()=>{};
     body.geometry.dispose();
     atlas?.dispose();

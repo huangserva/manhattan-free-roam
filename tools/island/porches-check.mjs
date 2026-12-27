@@ -48,7 +48,7 @@ for(const r of city.roads){
 }
 let total=0,perry=0,tri=0,stepClearance=Infinity,checks=0;
 const counts={},errors=[];
-let seats=0,freeWidth=Infinity;
+let seats=0,freeWidth=Infinity,flags=0;
 const bad=(type,r)=>{if(errors.length<12)errors.push([type,...r]);};
 const current={visible:true};
 const neighbourhood=new SolidField();
@@ -118,6 +118,10 @@ for(const [id,roads] of edges){
   frontages(B,city,near,x0,z0,58,[]);
   total+=B.stats.porches;
   tri+=g.count/2;
+  for(let i=0;i<g.count;i+=4)if(g.attrib[i*3+2]===250){
+    flags++;
+    for(let n=i;n<i+4;n++)assert.equal(g.n[n*3+1],127,'stone tread winding');
+  }
   if(!g.p.subarray(0,g.count*3).every(Number.isFinite))bad('nonfinite',[x0,z0]);
   for(const part of solids){
     const s=field.box(...part);
@@ -154,7 +158,8 @@ for(const r of city.roads){
     }
   }
 }
-console.log(JSON.stringify({sidewalk,detours,stalls,homes:homes.length,total,perry,counts,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+console.log(JSON.stringify({sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+assert.equal(flags,counts['stoop tread']);
 assert.equal(total,counts['brownstone plinth']);
 assert(perry>=15);
 assert(counts['parlour bay']>800);

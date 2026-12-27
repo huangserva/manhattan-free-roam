@@ -66,6 +66,16 @@ export const env = {
 };
 export const SUN_DIR = DAY.sunDir;
 export const AUTUMN_SUN = V(-.615,.65,.365).normalize();
+// Separate the warm planes facing the afternoon sun from the cool side
+// of a street. Pavement bounce and mist follow the season, not the HUD.
+const AFTERNOON={
+  sunDir:AUTUMN_SUN,
+  sun:V(1.065,.902,.674),
+  sky:V(.505,.55,.636),
+  gnd:V(.445,.364,.331),
+  fog:V(.894,.851,.77),
+  zenith:V(.208,.462,.802),
+};
 
 // The cloud layer is slow to work out and the same wherever it is seen (the sky dome, every pane of glass
 // that mirrors it), so it is drawn once into a texture that repeats: red = how much cloud there is, before
@@ -131,12 +141,13 @@ export function bakeClouds(renderer) {
 
 export function setNight(t) {
   env.uNight.value = t;
-  env.uSunDir.value.lerpVectors(env.uAutumn.value ? AUTUMN_SUN : DAY.sunDir, NIGHT.sunDir, t).normalize();
-  env.uSunCol.value.lerpVectors(DAY.sun, NIGHT.sun, t);
-  env.uSkyCol.value.lerpVectors(DAY.sky, NIGHT.sky, t);
-  env.uGndCol.value.lerpVectors(DAY.gnd, NIGHT.gnd, t);
-  env.uFogCol.value.lerpVectors(DAY.fog, NIGHT.fog, t);
-  env.uZenith.value.lerpVectors(DAY.zenith, NIGHT.zenith, t);
+  const day=env.uAutumn.value ? AFTERNOON : DAY;
+  env.uSunDir.value.lerpVectors(day.sunDir, NIGHT.sunDir, t).normalize();
+  env.uSunCol.value.lerpVectors(day.sun, NIGHT.sun, t);
+  env.uSkyCol.value.lerpVectors(day.sky, NIGHT.sky, t);
+  env.uGndCol.value.lerpVectors(day.gnd, NIGHT.gnd, t);
+  env.uFogCol.value.lerpVectors(day.fog, NIGHT.fog, t);
+  env.uZenith.value.lerpVectors(day.zenith, NIGHT.zenith, t);
 }
 
 export const COMMON = /* glsl */ `
