@@ -81,6 +81,14 @@
 
 游戏根据临街开间、树池、路沿和相邻入口的位置布置台阶。跨越几户的宽楼面可以一起后退，侧墙仍然沿着原来的地块边线。调整只发生在游戏里。在虚构住宅上增加的石栏、门前花圃和地下室窗都不代表现实中的私人住宅。
 
+## 街道和屋顶
+
+从[佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)向前骑，沿着路边停放的汽车寻找红门。靠近台阶，门前会留出一段空当。再往前有两辆、三辆一组的车，中间偶尔会空出一个车位。单车道的单行街根据路宽和自行车道位置选择停车较密的一侧。游戏在摆车时检查路口、送报路线和街坊拍照的视线，车位与车漆根据街区生成。
+
+沿街抬头看，木水塔下面可以看到钢脚和斜撑。靠近屋顶还能看到金属箍、固定扣、梯子和底座。造型参考 [Habitat 介绍的纽约屋顶水塔](https://www.habitatmag.com/layout/set/amphtml/Publication-Content/Building-Operations/2013/2013-JulyAugust/Intro-to-Water-Tanks)，各部件用代码生成。先给水塔和设备箱分配位置，避开天井、女儿墙和相邻高楼。放不下时会先调整位置和大小，再舍去多余设备。屋面的卷材接缝跟随楼体方向。停车位置和水塔分布都用于游戏布景，与现实地址没有逐一对应。
+
+可以用 `node tools/island/parking-check.mjs` 检查完整停车表里的占位冲突，用 `node --test tools/island/rooftops.test.mjs tools/island/street-parking.test.mjs` 复查屋顶边界、车位和送报视线。
+
 ## 楼体和地图路宽
 
 在[松树街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wall)在清扫工旁边按一下车铃，骑过街角再回头看。原始地图的这段单行道标注为 25 英尺 6 英寸。游戏把它换算成 7.8 米后，两边留出了人行道。格林尼治街、德兰西街、西 66 街和西 83 街的四个街坊起点也转到顺行方向。双向街道的骑手从通行方向右侧起步。

@@ -5,6 +5,7 @@
 // ahead, and takes turns at junctions (one approach gets a short green at a time).
 
 import { RIDER_SAMPLES, bikeInExit } from './cycle/clearance.js';
+import { clearViews } from './island/parking-rows.js';
 import { crossingTest } from './island/crosswalks.js';
 import { phase } from './midtown/crossing.js';
 import { CAR_TYPES, paintFor } from './cars.js';
@@ -15,7 +16,7 @@ const PARK = 2.25; // kerbside strip kept free for parked cars
 
 export class RoadGraph {
   constructor(roads) {
-    this.onCrossing=crossingTest(roads);
+    this.onCrossing=crossingTest(roads,clearViews());
     const list = roads.filter((r) => r.k === 0 && r.c <= 2 && r.p.length >= 4);
     const use = new Map();
     for (const r of list)

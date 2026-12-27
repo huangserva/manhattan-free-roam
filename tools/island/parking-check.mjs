@@ -13,6 +13,8 @@ const graph=new RoadGraph(city.roads);
 wireCrossing(graph);
 const fleet=parkCars(graph,Object.keys(data('models/cars/manifest')));
 
+const blocked=fleet.filter(car=>graph.onCrossing(car,CAR_TYPES[car.type]));
+assert.equal(blocked.length,0,'parked on a crossing or blocking a street encounter');
 const cars=fleet.map(({x,z,h,type})=>{
   const {len,w}=CAR_TYPES[type],c=Math.cos(h),s=Math.sin(h);
   assert.ok([x,z,c,s,len,w].every(Number.isFinite));
@@ -35,5 +37,5 @@ for(let i=0;i<cars.length;i++){
       Math.abs(u*dx+v*dz)<=extent(a,u,v)+extent(b,u,v)+clearance))close.push([a,b]);
   }
 }
-console.log(JSON.stringify({cars:cars.length,tested,clearance,conflicts:close.length,examples:close.slice(0,3)}));
+console.log(JSON.stringify({cars:cars.length,tested,clearance,blocked:blocked.length,conflicts:close.length,examples:close.slice(0,3)}));
 assert.equal(close.length,0,'overlapping parked cars on adjoining streets');

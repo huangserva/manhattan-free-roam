@@ -3,7 +3,8 @@
 // same 500 m squares as the buildings so off-screen roofs cost nothing.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { towerGeometry } from './water-tower.js';
+import { plantGrid } from './plant-clearance.js';
 import { flatMaterial } from './shaders.js';
 
 const CHUNK = 500;
@@ -36,16 +37,6 @@ function boxGeometry() {
   g.translate(0, 0.5, 0);
   return coloured(g, [255, 255, 255]);
 }
-function towerGeometry() {
-  const stand = new THREE.BoxGeometry(2.3, 2.4, 2.3);
-  stand.translate(0, 1.2, 0);
-  const tank = new THREE.CylinderGeometry(1.75, 1.75, 3.1, 10, 1, true);
-  tank.translate(0, 3.95, 0);
-  const lid = new THREE.ConeGeometry(1.95, 1.1, 10, 1, true);
-  lid.translate(0, 6.05, 0);
-  return mergeGeometries([coloured(stand, [58, 54, 50]), coloured(tank, [134, 96, 66]), coloured(lid, [70, 66, 62])]);
-}
-
 // skip: landmark numbers drawn as models (no clutter on those).
 export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
   const groups = new Map();
@@ -55,7 +46,7 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
     if (!g) groups.set(k, (g = { boxes: [], towers: [] }));
     return g;
   };
-  let count = 0;
+  const fleet=[],barrels=[];
   buildings.forEach((b, index) => {
     if (b.r || b.nr || b.terraced || b.cr || b.h < 11 || b.p.length < 8 || (b.lm != null && skip.has(b.lm))) return;
     let area = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, best = 0, ex = 1, ez = 0;
@@ -98,26 +89,32 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
       const at = place(w, d);
       if (!at) continue;
       const shade = 0.42 + rnd() * 0.3;
-      group(at[0], at[1]).boxes.push({ x: at[0], y: b.h, z: at[1], w, h, d, angle, shade });
-      count++;
+      fleet.push({ i:index, x: at[0], y: b.h, z: at[1], w, h, d, angle, shade });
     }
     // water towers: older, medium-height buildings (not glass towers)
     if (!b.g && b.h > 14 && b.h < 75 && area > 170 && area < 3200 && rnd() < 0.42) {
       const at = place(2.6, 2.6, 10);
       if (at) {
-        group(at[0], at[1]).towers.push({ x: at[0], y: b.h, z: at[1], angle: rnd() * 6.28, s: 0.85 + rnd() * 0.35 });
-        count++;
+        barrels.push({ i:index, x: at[0], y: b.h, z: at[1], angle: rnd() * 6.28, s: 0.85 + rnd() * 0.35 });
       }
     }
   });
 
-  const box = boxGeometry(), tower = towerGeometry(), mat = flatMaterial();
+  // Reserve water towers first. An overhanging penthouse or a second
+  // building can occupy the same airspace even on separate OSM polygons.
+  const fit=plantGrid(colliders);
+  let count=0;
+  for(const it of barrels)if(fit(it)){group(it.x,it.z).towers.push(it);count++;}
+  for(const it of fleet)if(fit(it)){group(it.x,it.z).boxes.push(it);count++;}
+
+  const box = boxGeometry(), tower = towerGeometry(), mat = flatMaterial(), wood = flatMaterial();
+  wood.defines.WATERWORKS = 1;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const pos = new THREE.Vector3(), scl = new THREE.Vector3(), tint = new THREE.Color();
   let triangles = 0;
   const add = (geo, list, each) => {
     if (!list.length) return;
-    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    const mesh = new THREE.InstancedMesh(geo, geo===tower?wood:mat, list.length);
     const contacts=[];
     list.forEach((it, i) => {
       contacts.push(each(it));
@@ -145,7 +142,7 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
       q.setFromAxisAngle(up, it.angle);
       scl.setScalar(it.s);
       tint.setRGB(1, 1, 1);
-      return colliders.contacts?.post('water tower',it.x,it.y,it.z,1.81*it.s,6.68*it.s);
+      return colliders.contacts?.post('water tower',it.x,it.y,it.z,1.965*it.s,6.68*it.s);
     });
   }
   return { count, triangles: Math.round(triangles) };

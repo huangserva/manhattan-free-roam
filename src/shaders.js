@@ -1,3 +1,4 @@
+import {cedar,roofing} from './water-tower.js';
 import {weatherMaps,parkFloor} from './island/weathering.js';
 import {rowSpacing} from './island/row-levels.js';
 import {apertures} from './island/lofts.js';
@@ -457,6 +458,7 @@ export function buildingMaterial() {
       varying vec2 vB;
 
       ${streetMasonry}
+      ${roofing}
       ${streetFragment}
       uniform float uAutumn;
       uniform sampler2D uPlaybills;
@@ -557,11 +559,7 @@ export function buildingMaterial() {
         vec3 col;
         float win = 0.0; // how much of this pixel is window: the light show plays on it
         if (roof > 0.5) {
-          // roofing felt and gravel, in a few greys, a little stained; the grain shows up close only
-          float tone = 0.86 + 0.24 * hash21(vec2(seed * 61.0, 4.0));
-          float stain = vnoise(vWorld.xz * 0.11 + seed * 20.0);
-          float grain = hash21(floor(vWorld.xz * 2.0)) - 0.5;
-          vec3 felt = vColor * tone * (0.9 + 0.16 * stain + 0.07 * grain * clamp(1.0 - dist / 200.0, 0.0, 1.0));
+          vec3 felt = n.y>.999 ? membrane(vColor,vUv4.xy,floor(seed*255.+.5),dist) : vColor;
           col = mix(felt, snowColour(vWorld, dist), snowOn(n, vWorld, 0.96)) * light;
           col += vec3(0.45, 0.8, 1.0) * showAt(vWorld.xz).x * 0.45;
         } else {
@@ -994,6 +992,10 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       varying vec3 vWorld, vNormal, vColor;
+      #ifdef WATERWORKS
+        attribute float plank;
+        varying vec3 vCask;
+      #endif
       #ifdef MARKS
         attribute vec4 aMarkA, aMarkB;
         varying vec4 vMarkA, vMarkB;
@@ -1008,6 +1010,9 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
       #endif
       void main() {
         vec3 p = position, n = normal, c = aColor;
+        #ifdef WATERWORKS
+          vCask=vec3(plank,p.y,fract(instanceMatrix[0].x*5.731+instanceMatrix[2].x*21.79));
+        #endif
         #ifdef MARKS
           vMarkA = aMarkA; vMarkB = aMarkB;
           vHalfRoad = abs(aMarkA.x);
@@ -1030,6 +1035,7 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
+      ${cedar}
       uniform vec3 uEmissive;
       varying vec3 vWorld, vNormal, vColor;
       #ifdef MARKS
@@ -1050,6 +1056,9 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) n = -n;
         vec3 base = vColor;
+        #ifdef WATERWORKS
+          base=patina(base,vCask);
+        #endif
         #if SURFACE > 0
         {
           // what the ground is made of shows only on level ground and near enough to matter

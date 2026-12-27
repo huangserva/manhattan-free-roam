@@ -1,3 +1,4 @@
+import {tank} from '../water-tower.js';
 import {wellGarden,hoop} from '../island/tree-well.js';
 import {reserved} from './blocks-fronts.js';
 
@@ -114,21 +115,6 @@ function cabinet(g,x,y,z,a,b,w,h,d){
         g.face(m,y+.457,f+.032,.172,.04,dark);
       }
     }
-  }
-}
-function tank(g,x,y,z,a,b,k){
-  g.frame(x,z,a,b);
-  for(let i=0;i<10;i++){
-    const theta=2*Math.PI*i/10,phi=2*Math.PI*(i+1)/10;
-    const l=1.759*k*Math.sin(theta),f=1.759*k*Math.cos(theta);
-    const w=1.759*k*Math.sin(phi)-l,d=1.759*k*Math.cos(phi)-f;
-    g.quad(l,y+2.405*k,f,w,0,d,0,3.09*k,0,0xab7851,8);
-    for(const level of [2.45,2.96,3.89,4.86,5.41])
-      g.quad(l*1.018,y+level*k,f*1.018,w*1.018,0,d*1.018,0,.055*k,0,metal,1);
-  }
-  for(const s of [-1,1]){
-    for(const t of [-1,1])g.box(1.135*k*s,y+1.2*k,(1.135*t+.079)*k,.157*k,2.4*k,.158*k,metal,0,true);
-    g.beam(-k*s,y+.1*k,1.191*k,k*s,y+2.31*k,.093*k,rim);
   }
 }
 // Capped edges follow the roof polygon, never its bounding rectangle.

@@ -2,14 +2,9 @@
 // painted segment as a strip in the parking pass. The segment is clipped
 // against each candidate's oriented footprint expanded by half the stripe.
 const cell=v=>Math.floor(v/24);
-export function crossingTest(roads) {
+export function crossingTest(roads,views=[]) {
   const cells=new Map();
-  for(const {k,p,w,y,bk} of roads){
-    if(k!==2&&!(k===1&&bk))continue;
-    // A separated cycle path can overlap the edge of a parallel street
-    // even when the street itself has no painted cycleway tag.
-    const radius=k===2?Math.max(1.4,Math.min(4.5,w*.5||1.8))+.5:
-      Math.max(.77,Math.min(w*.5,2.85))+.27;
+  function add(p,radius,y){
     for(let j=2;j<p.length;j+=2){
       if(y?.[j/2]>1.7&&y?.[j/2-1]>1.7)continue;
       const ax=p[j-2],az=p[j-1],bx=p[j],bz=p[j+1];
@@ -22,6 +17,15 @@ export function crossingTest(roads) {
           cells.get(key).push(leg);
         }
     }
+  }
+  for(const {p,radius} of views)add(p,radius);
+  for(const {k,p,w,y,bk} of roads){
+    if(k!==2&&!(k===1&&bk))continue;
+    // A separated cycle path can overlap the edge of a parallel street
+    // even when the street itself has no painted cycleway tag.
+    const radius=k===2?Math.max(1.4,Math.min(4.5,w*.5||1.8))+.5:
+      Math.max(.77,Math.min(w*.5,2.85))+.27;
+    add(p,radius,y);
   }
   return (car,body)=>{
     const work=cells.get(cell(car.x)*4096+cell(car.z));if(!work)return false;

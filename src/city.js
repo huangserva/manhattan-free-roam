@@ -66,12 +66,16 @@ function addBuilding(b, o, street=true) {
   const code = st + (b.cr ? 8 : 0) + (b.ts ? 16 : 0) + (row ? 32 : 0) + 64*order, crownTop = b.t || b.h;
 
   const arcade = b.h === 20 && ((b.s === 920 && b.p[0] === 481.5) || (b.s === 637 && b.p[0] === 491.5));
+  let longest=0,ux=1,uz=0;
   const wall = (ring) => {
     const n = ring.length / 2;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       const x0 = ring[2 * i], z0 = ring[2 * i + 1], x1 = ring[2 * j], z1 = ring[2 * j + 1];
       const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+      if (ring===outer && len>longest) {
+        longest=len;ux=dx/len;uz=dz/len;
+      }
       if (len < 0.05 || (street && ring === outer && hidesFront(b,x0,z0,x1,z1))) continue;
       const nx = Math.round((dz / len) * 127), nz = Math.round((-dx / len) * 127);
       const bays = len < 1.4 ? 0 : Math.max(1, Math.round(len / bay));
@@ -143,7 +147,9 @@ function addBuilding(b, o, street=true) {
       o.nor.push(0, up ? 127 : -127, 0);
       o.col.push(r, g, bl);
       o.info.push(seed, roofFlag, glass, code);
-      o.uv.push(0, y, y, y);
+      // Coordinates on a flat cap are local metres, not wall bays.
+      const dx=flat[i]-flat[0],dz=flat[i+1]-flat[1];
+      o.uv.push(ux*dx+uz*dz,-uz*dx+ux*dz,y,y);
       o.b.push(crownTop, 1);
     }
     for (let i = 0; i < tris.length; i += 3) {

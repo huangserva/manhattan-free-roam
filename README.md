@@ -80,6 +80,10 @@
 | --- | --- |
 | [![邮局浅色石墙、竖窗和向后退让的楼层](docs/island/wtc-post.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) | [![从树和路口之间看入夜后的透光石墙](docs/island/wtc-marbleNight.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc) |
 
+### 从街边看屋顶
+
+在[佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)沿着停在右手边的车列骑，到红门前按一下车铃。抬头看两排楼的屋顶，可以找找架在钢架上的木水塔。[查看沿街的细节和制作方法](ISLAND.md#街道和屋顶)
+
 ### 在松树街抬头看楼顶
 
 从[松树街的清扫工](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wall)出发，顺着车流往前骑。路边能看到一间间橱窗，停车回头看，能看见两排楼之间逐层收窄的塔楼。试试在这里把时间从白天切到晚上。

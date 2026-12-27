@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { loadModel, modelManifest } from './web-models.js';
 import { mergeGeometries, deinterleaveAttribute } from 'three/addons/utils/BufferGeometryUtils.js';
+import {residentialRow,slotLimit,fillGap,finishesFor} from './island/parking-rows.js';
 import {settleKerb,distinctSpaces} from './island/parallel-parking.js';
 import {streetProbe} from './cycle/street-probe.js';
 import {wheelBatch} from './cycle/wheels.js';
@@ -454,6 +455,7 @@ export function parkCars(graph, available = [], seed = 7) {
   for (const e of graph.edges) {
     if (e.cls === 0 || e.elevated || e.len < 34) continue;
     const fill = e.cls === 1 ? 0.5 : 0.68;
+    const sequence=residentialRow(e);
     let opposite;
     for (const side of [1, -1]) {
       // on a two-way street the far kerb's cars face the other way
@@ -465,15 +467,17 @@ export function parkCars(graph, available = [], seed = 7) {
       const row=narrow&&e.w>=7.7?[]:null;
       const front=narrow && (Math.floor(e.pts[0]*.35+e.pts[1]*.63)&3)===1 ? -1 : 1;
       const use=narrow ? side===front ? .425 : .096 : fill;
-      for (let s = 13 + rnd() * 3; s < e.len - 13; s += 5.9 + rnd() * 0.9) {
-        const occupied=rnd();
-        if (occupied > fill) continue;
+      for (let i=0,s=13+rnd()*3; s<e.len-13; s+=5.9+rnd()*.9,i++) {
+        const occupied=rnd(),limit=slotLimit(sequence,side,i,use);
+        if (occupied > Math.max(limit,fill)) continue;
+        const extraBay=occupied>fill ? fillGap(sequence,i) : null;
         graph.pose(de, s, lat, p);
-        const r = rnd();
+        const r = extraBay ? extraBay[0] : rnd();
         const type = r < 0.44 ? 'sedan' : r < 0.76 ? 'suv' : r < 0.86 ? 'van' : r < 0.92 ? 'taxi' : extra.pickup ? 'pickup' : 'sedan';
         // Consume the same seeded variations even where the kerb is reserved.
-        const car={x:p.x,y:0,z:p.z,h:p.h+(rnd()-.5)*.04,type,tint:paintFor(type,rnd()),dark:true};
-        if(occupied<=use && e.bikeway!=='both' && e.bikeway!==(side===1?'right':'left')&&
+        const angle=extraBay?extraBay[1]:rnd(),paint=extraBay?extraBay[2]:rnd();
+        const car={x:p.x,y:0,z:p.z,h:p.h+(angle-.5)*.04,type,tint:paintFor(type,paint),dark:true};
+        if(occupied<=limit && e.bikeway!=='both' && e.bikeway!==(side===1?'right':'left')&&
            !graph.onCrossing?.(car,CAR_TYPES[type])){
           list.push(car);
           if(row)row.push({car,s});
@@ -481,6 +485,7 @@ export function parkCars(graph, available = [], seed = 7) {
       }
       if(row){
         settleKerb(row,de,graph,CAR_TYPES,side,opposite);
+        if(sequence)finishesFor(row,sequence.seed^side);
         opposite=row[0]?.car;
       }
     }
