@@ -108,6 +108,8 @@ if (useTouch) {
   document.body.classList.add('touch');
   if (document.body.dataset.ride === 'cinema') document.querySelector('.quarter-script').textContent =
     L('点「响铃」请放映师开场。再点一次，给石柱上的夜空添一朵烟花。','Tap Bell to light up Federal Hall. Tap again to paint the sky with fireworks.');
+  if (document.body.dataset.ride === 'news') document.querySelector('.quarter-script').textContent =
+    L('点「响铃」问路。向上推住左边摇杆，单车会在气球旁停下。再点「响铃」拍张照片。','Tap Bell to ask the seller. Hold the left stick forward to stop by the balloons. Tap Bell again to take a photo.');
   if (document.body.dataset.ride === 'post') {
     document.querySelector('.quarter-script').textContent =
       L('向上推住左边摇杆，单车会在红门前停下。点「响铃」送报，等邻居坐下再点一次，拍张头版照。','Push the left stick up to ride to the red door. Tap Bell to throw. Tap again when your neighbour sits down for a portrait.');
@@ -1126,7 +1128,8 @@ async function boot() {
     if(document.body.dataset.ride!=='park'||!island.park()){
       const params=new URLSearchParams(location.search);
       const cinema=params.get('show')==='wall'&&island.cinema();
-      if(!cinema&&(params.get('post')!=='1'||!island.post())){
+      const news=!cinema&&params.get('news')==='1'&&island.kiosk();
+      if(!cinema&&!news&&(params.get('post')!=='1'||!island.post())){
         island.perry();
         const key=params.get('neighbour');
         const stop=key&&island.locals.list.find(s=>s.key===key);

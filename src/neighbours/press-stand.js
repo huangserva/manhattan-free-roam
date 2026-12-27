@@ -1,5 +1,8 @@
 import {BufferGeometry,Float32BufferAttribute,CanvasTexture,MeshBasicMaterial,
   InstancedMesh,Matrix4,SRGBColorSpace,DynamicDrawUsage} from 'three';
+import {atlasHeight,counterPages,gilt} from '../island/news-counter.js';
+import {printCovers} from './covers.js';
+import {newsSeller} from './seller.js';
 import {pages} from '../island/paper-boxes.js';
 
 // A single strip shared by every rack. Only one panel changes when the
@@ -70,65 +73,100 @@ export function printGuide(c,k){
   c.restore();
 }
 
-export function pressStands({street,player,scene},press){
-  const racks=street?.racks;
-  const chunk=80,area=new Map(),near=[];
+function cabinet(sheets,scene,title){
+  let mesh;
+  const mat=new Matrix4();
+  return {
+    get mesh(){return mesh;},
+    assign(rows,material){
+      if(!mesh&&!rows.length)return;
+      if(!mesh||rows.length>mesh.instanceMatrix.count){
+        let geometry=mesh?.geometry;
+        if(mesh){mesh.removeFromParent();mesh.dispose();}
+        else{
+          const {positions,indices,uv}=sheets();
+          geometry=new BufferGeometry();
+          geometry.setAttribute('position',new Float32BufferAttribute(positions,3));
+          geometry.setAttribute('uv',new Float32BufferAttribute(uv,2));
+          geometry.setIndex(indices);
+        }
+        mesh=new InstancedMesh(geometry,material,Math.max(12,rows.length*2));
+        mesh.name=title;
+        mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        scene.add(mesh);
+      }
+      mesh.count=rows.length;
+      rows.forEach(({x,y,z,ux,uz},i)=>{
+        mat.set(ux,0,-uz,x,0,1,0,y,uz,0,ux,z,0,0,0,1);
+        mesh.setMatrixAt(i,mat);
+      });
+      mesh.instanceMatrix.needsUpdate=true;
+      mesh.computeBoundingSphere();
+    },
+    dispose(){
+      if(!mesh)return;
+      mesh.removeFromParent();mesh.geometry.dispose();mesh.dispose();mesh=null;
+    }
+  };
+}
+
+function rackPages(){
+  const data=pages();
+  for(let i=1;i<data.uv.length;i+=2)data.uv[i]=1-(1-data.uv[i])*320/atlasHeight;
+  return data;
+}
+
+export function pressStands({street,player,scene,people},press){
+  const chunk=80,area=new Map(),near=[],counters=[],vendors=new Map();
   const id=(x,z)=>x*4096+z;
-  for(const o of racks||[]){
+  for(const spots of [street?.racks,street?.kiosks])for(const o of spots||[]){
     const key=id(Math.floor(o.x/chunk),Math.floor(o.z/chunk));
     if(!area.has(key))area.set(key,[]);
     area.get(key).push(o);
   }
-  let mesh,ink,cx=Infinity,cz=0,reader,edition=-1;
-  const mat=new Matrix4();
-  function create(n){
-    if(!ink){
-      const canvas=document.createElement('canvas');
-      canvas.width=1024;canvas.height=320;
-      reader=canvas.getContext('2d');
-      for(const i of [0,2,3])printGuide(reader,i);
-      ink=new CanvasTexture(canvas);ink.colorSpace=SRGBColorSpace;ink.anisotropy=4;
-    }
-    let geometry=mesh?.geometry,material=mesh?.material;
-    if(mesh){mesh.removeFromParent();mesh.dispose();}
-    else{
-      const {positions,indices,uv}=pages();
-      geometry=new BufferGeometry();
-      geometry.setAttribute('position',new Float32BufferAttribute(positions,3));
-      geometry.setAttribute('uv',new Float32BufferAttribute(uv,2));
-      geometry.setIndex(indices);
-      material=new MeshBasicMaterial({map:ink});
-    }
-    mesh=new InstancedMesh(geometry,material,Math.max(24,n*2));
-    mesh.name='Pavement news • street editions';
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-    scene.add(mesh);
+  const racks=cabinet(rackPages,scene,'Pavement news • street editions');
+  const kiosks=cabinet(counterPages,scene,'Gazette • behind the glass');
+  let ink,material,lit,cx=Infinity,cz=0,reader,edition=-1;
+  function printShop(){
+    const canvas=document.createElement('canvas');
+    canvas.width=1024;canvas.height=atlasHeight;
+    reader=canvas.getContext('2d');
+    for(const i of [0,2,3])printGuide(reader,i);
+    gilt(reader);
+    printCovers(reader);
+    ink=new CanvasTexture(canvas);ink.colorSpace=SRGBColorSpace;ink.anisotropy=4;
+    material=new MeshBasicMaterial({map:ink,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    lit=material.clone();
   }
-  function update(night){
+  function update(night,dt){
     if(!area.size)return;
     const p=player.vehicle||player.pos;
     if(Math.abs(p.x-cx)>5||Math.abs(p.z-cz)>5){
-      near.length=0;
+      near.length=counters.length=0;
       cx=p.x;cz=p.z;
       const a=Math.floor(cx/chunk),b=Math.floor(cz/chunk);
       for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
         const list=area.get(id(i,j));
-        if(list)for(const o of list)if((o.x-cx)**2+(o.z-cz)**2<58**2)near.push(o);
+        if(list)for(const o of list)if((o.x-cx)**2+(o.z-cz)**2<58**2)
+          (o.piece==='newsstand'?counters:near).push(o);
       }
-      if(near.length&&(!mesh||near.length>mesh.instanceMatrix.count))create(near.length);
-      if(mesh){
-        mesh.count=near.length;
-        near.forEach(({x,y,z,ux,uz},i)=>{
-          mat.set(ux,0,-uz,x,0,1,0,y,uz,0,ux,z,0,0,0,1);
-          mesh.setMatrixAt(i,mat);
-        });
-        mesh.instanceMatrix.needsUpdate=true;
-        mesh.computeBoundingSphere();
+      if((near.length||counters.length)&&!ink)printShop();
+      racks.assign(near,material);
+      kiosks.assign(counters,lit);
+      for(const [row,vendor] of vendors)if(!counters.includes(row)){
+        vendor.dispose();vendors.delete(row);
+      }
+      if(people?.locals?.size)for(const row of counters)if(!vendors.has(row)){
+        const vendor=newsSeller(scene,people,row);
+        if(vendor)vendors.set(row,vendor);
       }
     }
-    if(!mesh)return;
-    mesh.visible=!!near.length&&p.y<23&&street.group.visible;
-    if(!mesh.visible)return;
+    if(!material)return;
+    const view=p.y<23&&street.group.visible;
+    if(racks.mesh)racks.mesh.visible=!!near.length&&view;
+    if(kiosks.mesh)kiosks.mesh.visible=!!counters.length&&view;
+    for(const vendor of vendors.values())vendor.update(dt,p,view);
+    if(!view||(!near.length&&!counters.length))return;
     const current=press.paper();
     if(edition!==current.version){
       const sheet=current.image;
@@ -137,14 +175,17 @@ export function pressStands({street,player,scene},press){
       edition=current.version;
     }
     const light=.799-.602*night;
-    mesh.material.color.setRGB(light,light*.973,light*.914);
+    material.color.setRGB(light,light*.973,light*.914);
+    const counter=.82-.335*night;
+    lit.color.setRGB(counter,counter*(.969-.116*night),counter*(.908-.24*night));
   }
   function dispose(){
-    near.length=0;area.clear();
-    if(mesh){
-      mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();
-      ink.dispose();mesh=null;
-    }
+    near.length=counters.length=0;area.clear();
+    for(const v of vendors.values())v.dispose();
+    vendors.clear();
+    racks.dispose();kiosks.dispose();material?.dispose();lit?.dispose();ink?.dispose();
+    material=lit=ink=null;
   }
-  return {update,near,dispose,get object(){return mesh;}};
+  return {update,near,counters,dispose,get object(){return racks.mesh;},
+    get kiosk(){return kiosks.mesh;},vendors};
 }

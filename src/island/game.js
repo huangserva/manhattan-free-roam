@@ -8,6 +8,7 @@ import {morning} from '../cycle/morning.js';
 import {streetCarrier} from '../cycle/paper-rider.js';
 import {subscribers} from '../neighbours/subscriber.js';
 import {neighbourhood,sight} from '../neighbours/index.js';
+import {streetNews} from './gazette.js';
 import {atPaperBox} from './paper-boxes.js';
 import {nearestLab,streetLab,windowView} from '../neighbours/lab.js';
 import {streetStories} from '../passing/index.js';
@@ -72,7 +73,8 @@ export function islandGame(ctx){
     nav.setDestination(null);
     return true;
   });
-  cycle.paperCoach=route.coach;
+  const news=streetNews(ctx,locals,sight,go,lookAtResident);
+  cycle.paperCoach=(pos,yaw)=>route.coach(pos,yaw)||news.coach(pos,yaw);
   const buskerView=streetView(ctx);
   const {lantern}=locals;
   function cinema(){
@@ -83,10 +85,11 @@ export function islandGame(ctx){
   }
   // Never take the bell from a passing rider or an encounter. The
   // printed headline doubles as a reading shortcut when stopped.
-  const byRack=()=>!!atlas&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
-    !locals.subject&&!paperView.stage&&!!locals.album.cover&&!locals.album.active&&
-    atPaperBox(player,cycle,locals.stands.near,sight);
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route);
+  const asking=()=>!!atlas&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
+    !locals.subject&&!paperView.stage&&!locals.album.active;
+  const byRack=()=>asking()&&!!locals.album.cover&&atPaperBox(player,cycle,locals.stands.near,sight);
+  const bySeller=()=>asking()&&!!locals.list.length&&!lantern?.visible&&news.at();
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -131,7 +134,7 @@ export function islandGame(ctx){
   // Travelling, making a detour or trying a course never forfeits a stamp.
   // A paid-off leg remains active until the player leaves or switches jobs.
   function resetRoute(){
-    partner.stop();route.cancel();
+    partner.stop();route.cancel();news.clear();
     trial=null;hunt=null;nav.setDestination(null);
   }
   function cancel(){resetRoute();}
@@ -310,7 +313,7 @@ export function islandGame(ctx){
   }
   function command(code){
     if(code==='KeyI'&&atlas){
-      atlas.open(route.issued||paperView.issued(locals.album.cover)?'morning':undefined);
+      atlas.open(route.issued||news.read()||paperView.issued(locals.album.cover)?'morning':undefined);
       return true;
     }
     if(code==='KeyB'&&player.mode==='walk'){
@@ -324,6 +327,8 @@ export function islandGame(ctx){
         atlas.open('morning');
         return true;
       }
+      const kiosk=bySeller();
+      if(kiosk&&news.ask(kiosk))return true;
       if(player.ringBell()){
         if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
         const wave=subscriber.ring();
@@ -355,6 +360,7 @@ export function islandGame(ctx){
     const valid=active()&&!hidden;
     stories.update(dt,!valid);
     locals.update(dt,valid);
+    news.update(valid,dt);
     if(hunt&&nav.dest!==hunt.target)hunt=null;
     if(valid&&player.cycling)journal.advance(player.pos,cycle.distance);
     else if(!player.cycling)journal.reset();
@@ -392,7 +398,13 @@ export function islandGame(ctx){
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
     },
-    route,cinema,
+    route,cinema,news,
+    kiosk(){
+      if(!city.island||!news.available||book.task||route.active||trial||hunt)return false;
+      if(!news.visit())return false;
+      nightNow(0);weather(false,true);
+      return true;
+    },
     post(){
       if(!city.island||!cycle||!ctx.blocks?.enabled)return false;
       nightNow(0);weather(false,true);

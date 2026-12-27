@@ -161,6 +161,12 @@ export function createAtlas(ctx,api){
   function batch(reset=true){
     if(reset){
       results.replaceChildren();results.scrollTop=0;limit=0;
+      if(tab==='events'&&gallery.value==='people'&&api.news?.available&&!search.value&&
+        !book.task&&!api.route.active&&!api.trial&&!api.hunt){
+        button(results,'mh-read mh-question',L('到报亭问路 · 东 36 街','Ask the news seller · East 36th'),()=>{
+          if(api.kiosk())close();
+        });
+      }
       if(tab==='events'&&peopleView(gallery.value)&&album.cover&&!search.value){
         const read=button(results,'mh-read',null,()=>readPaper());
         const photo=element('img',read);photo.alt='';photo.src=album.cover.data;

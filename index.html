@@ -153,6 +153,12 @@
         setCopy('#overlay-title','华尔街露天影院','Wall Street Cinema');
         setCopy('.quarter-script','放映师在等你的车铃。按 L 开场，看看联邦大厅的八根石柱。再响一次铃，给夜空添一朵烟花。','The projectionist is waiting for your bell. Press L to light up the columns of Federal Hall. Ring again for fireworks.');
         setCopy('.quarter-help','L 响铃　W 骑行　B 下车　鼠标 转头','L Bell　W Ride　B Dismount　Mouse Look');
+      } else if (rideEntry && entry === 'ride' && params.get('news')==='1') {
+        document.body.dataset.ride = 'news';
+        document.getElementById('district-name').textContent = 'MURRAY HILL   /   EAST 36TH ST';
+        setCopy('#overlay-title','报亭的消息','Word on the street');
+        setCopy('.quarter-script','按 L 向报亭摊主问路。按住 W 骑到气球旁停下，再按 L，给赶去生日会的街坊拍张照。','Press L to ask the news seller. Hold W to pedal to the balloons. Ring again for a portrait on the way to a birthday party.');
+        setCopy('.quarter-help','L 问路或留影　W 踩踏　I 街坊相册','L Ask or greet　W Ride　I Album');
       } else if (rideEntry && entry === 'ride' && params.get('post')==='1') {
         document.body.dataset.ride = 'post';
         document.getElementById('district-name').textContent = 'THE MANHATTAN POST   /   PERRY ST';
@@ -187,6 +193,7 @@
       changeLang.lang = en ? 'zh' : 'en';
       const translated = new URLSearchParams({start:rideEntry || atShop ? entry : routeName,lang:en ? 'zh' : 'en'});
       if(atShop && entry==='shop' && params.has('door'))translated.set('door',params.get('door'));
+      if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');
       if(document.body.dataset.ride==='cinema')translated.set('show','wall');
       for (const key of ['island', 'touch']) {

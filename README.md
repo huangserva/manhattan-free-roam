@@ -18,6 +18,12 @@
 | :---: | :---: | :---: |
 | ![夜里投向石柱的钟面和右侧手摇放映机](docs/island/wall-clock.webp) | ![渡轮驶过，青色烟花在屋顶上方绽开](docs/island/wall-ferry.webp) | ![发光的车轮、桥塔和屋顶烟花](docs/island/wall-bridge.webp) |
 
+### [东 36 街，向报亭摊主问路](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&news=1)
+
+在报亭前按 `L`，摊主会告诉你街坊去了哪里。按住 `W` 一直骑到气球旁，车停稳后松手，再按 `L` 拍照。等左上角显示「你的照片上了头版」，按 `I` 就能读早报。触屏用「响铃」、左摇杆和「全岛」。
+
+[![骑车停在东 36 街的报亭前，摊主和两排杂志](docs/island/east-36-news.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&news=1)
+
 ### 自由骑行
 
 [从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)，先停在原地按一下 `L`，手机轻点车铃。穿橙色外套的送报员把早报抛向左边的台阶。等住户坐下读报，再响一次铃。按 `I` 看看这期《The Manhattan Post》的头版。

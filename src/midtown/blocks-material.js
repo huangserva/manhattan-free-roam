@@ -116,6 +116,31 @@ export function blockMaterial(map){
         float rib=.74+.26*sin(q.x*3.142);
         float band=sin(wp.y*120.)*(1.-smoothstep(.01,.073,aa));
         col=(col+.08*dye+uNight*vec3(.82,.19,.04))*(rib+.073*band);
+      }else if(id==245.){
+        float wear=vnoise(wp.xz*6.);
+        float edge=min(q.y,1.-q.y);
+        float grain=vnoise(vec2(q.x*9.,q.y*19.+wear*1.9));
+        float fine=1.-smoothstep(.01,.12,aa);
+        col*=.88+.21*wear+fine*(.39*(grain-.5)-.31*line(edge,.018,.025));
+        if(uSnow>.01 && n.y>.8)
+          col=mix(col,vec3(.864,.912,.987)*light,uSnow*(.531+.419*wear));
+      }else if(id==246.){
+        float r=length(p);
+        if(r>.495)discard;
+        col*=.78+.58*(.5-p.y)-.44*smoothstep(.32,.44,r);
+        col*=1.-.54*line(p.y-.31*p.x,.044,.011)*(1.-step(.288,r));
+      }else if(id==247.){
+        vec3 blue=vec3(.131,.21,.343)*light;
+        if(q.y<.19)col=blue;
+        if(q.y<.137 && q.y>.064 && abs(p.x)<.39)
+          col=mix(col,.91*light,step(.21,fract(q.x*19.)));
+        if(abs(q.y-.22)<.011 || abs(q.y-.905)<.026)col=vec3(.67,.15,.109)*light;
+        if(q.y>.31 && q.y<.84 && abs(p.x)<.391){
+          float rule=fract((q.y-.31)*10.);
+          float cells=max(line(p.x+.11,.009,aa),line(p.x-.18,.009,aa));
+          float entry=step(.35,rule)*step(rule,.63)*step(.32,fract(13.*q.x));
+          col=mix(col,blue,max(cells,max(entry*.64,step(rule,.091)))*(1.-smoothstep(.014,.12,aa)));
+        }
       }else if(id==244.){
         // Scalloped cotton valance, with a double stitched edge. Fade
         // canvas folds once the whole strip occupies fewer than six pixels.

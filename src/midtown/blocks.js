@@ -15,6 +15,7 @@ import {frontSeat} from '../island/front-steps.js';
 import {callSheet} from '../neighbours/places.js';
 import {sidewalk,rooftop} from './blocks-fittings.js';
 import {tile,wallMaps} from './finishes.js';
+import {kerbTrim} from '../island/kerb-craft.js';
 import {stackFinish} from './chimney.js';
 import paving from './maps/tarmac.webp';
 import {soilMap} from '../island/soil.js';
@@ -216,7 +217,8 @@ export function cityBlocks({scene,city,player,study,street,xmas,peds,trees}){
       stands(B,site.roads,site.trees,edge,street,stages,reserved);
       for(const item of pots)if(B.inside(item.x,item.z)){
         if(item.piece==='basket'){wireBin(g,item);slot.stats.baskets++;}
-        else boxwood(g,item);
+        else if(item.piece==='planter'||item.piece==='pairedPlanter')boxwood(g,item);
+        else kerbTrim(g,item);
       }
       B.install();
       peds?.fitStreet(slot.solids);

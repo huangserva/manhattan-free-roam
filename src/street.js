@@ -7,6 +7,9 @@
 // The whole of Midtown would be millions of triangles, so only the ground near the camera exists: the
 // map is cut into squares of CHUNK metres, each square's pieces are listed once (cheap), and its meshes
 // are made when the camera comes within NEAR and thrown away beyond FAR.
+import {newCounter} from './island/news-counter.js';
+import {Parts} from './island/street-part.js';
+import {castHydrant,letterBox,slattedBench} from './island/kerb-craft.js';
 import {basketRim} from './island/wire-bin.js';
 import {clothBay} from './island/cloth.js';
 import {hidesFront} from './island/party-walls.js';
@@ -32,70 +35,6 @@ const hash = (a, b = 0, c = 0) => {
 };
 const NODE_KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10); // (as city.js)
 const chunkKey = (x, z) => Math.floor(x / CHUNK) * 4096 + Math.floor(z / CHUNK);
-
-// Flat-shaded pieces, written in a piece's own frame: +y up, the piece stands on y = 0.
-// flat: lit geometry (position, normal, colour 0..255). lens: things that give light (position, colour 0..1,
-// and what it is: [which way a signal faces, 0 red / 1 amber / 2 green / 3 a lamp]).
-class Parts {
-  constructor() {
-    this.pos = []; this.nor = []; this.col = [];
-    this.lpos = []; this.lcol = []; this.lens = [];
-  }
-
-  // a quad a-b-c-d (any winding): it is turned to face the way `out` points
-  quad(a, b, c, d, col, out) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz) || 1;
-    nx /= l; ny /= l; nz /= l;
-    const flip = nx * out[0] + ny * out[1] + nz * out[2] < 0;
-    if (flip) { nx = -nx; ny = -ny; nz = -nz; }
-    const order = flip ? [a, d, c, a, c, b] : [a, b, c, a, c, d];
-    for (const p of order) {
-      this.pos.push(p[0], p[1], p[2]);
-      this.nor.push(nx, ny, nz);
-      this.col.push(col[0], col[1], col[2]);
-    }
-    return this;
-  }
-
-  // a box: centre (x, z), standing on y, size sx * sy * sz, turned by `turn` radians about y
-  box(x, y, z, sx, sy, sz, col, turn = 0, bottom = false) {
-    const c = Math.cos(turn), s = Math.sin(turn), hx = sx / 2, hz = sz / 2;
-    const P = (lx, ly, lz) => [x + lx * c - lz * s, y + ly, z + lx * s + lz * c];
-    const D = (lx, lz) => [lx * c - lz * s, 0, lx * s + lz * c];
-    const a = P(-hx, 0, -hz), b = P(hx, 0, -hz), e = P(hx, 0, hz), f = P(-hx, 0, hz);
-    const A = P(-hx, sy, -hz), B = P(hx, sy, -hz), E = P(hx, sy, hz), F = P(-hx, sy, hz);
-    this.quad(A, B, E, F, col, [0, 1, 0]);
-    this.quad(a, b, B, A, col, D(0, -1));
-    this.quad(f, e, E, F, col, D(0, 1));
-    this.quad(a, f, F, A, col, D(-1, 0));
-    this.quad(b, e, E, B, col, D(1, 0));
-    if (bottom) this.quad(a, b, e, f, col, [0, -1, 0]);
-    return this;
-  }
-
-  // an upright tube (or cone), closed on top
-  tube(x, z, y0, y1, r0, r1, col, seg = 8) {
-    for (let i = 0; i < seg; i++) {
-      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2, am = (a0 + a1) / 2;
-      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      this.quad([x + c0 * r0, y0, z + s0 * r0], [x + c1 * r0, y0, z + s1 * r0], [x + c1 * r1, y1, z + s1 * r1], [x + c0 * r1, y1, z + s0 * r1], col, [Math.cos(am), 0.0001, Math.sin(am)]);
-      if (r1 > 0.001) this.quad([x, y1, z], [x + c0 * r1, y1, z + s0 * r1], [x + c1 * r1, y1, z + s1 * r1], [x, y1, z], col, [0, 1, 0]);
-    }
-    return this;
-  }
-
-  // something that gives light: a flat patch a-b-c-d
-  glow(a, b, c, d, col, kind, axis = 0) {
-    for (const p of [a, b, c, a, c, d, a, c, b, a, d, c]) {
-      this.lpos.push(p[0], p[1], p[2]);
-      this.lcol.push(col[0], col[1], col[2]);
-      this.lens.push(axis, kind);
-    }
-    return this;
-  }
-}
 
 // Where the parts of one square end up. put(): a piece (a Parts) stood at (x, y, z) with its own +x
 // pointing along (ux, uz); axis replaces the signal direction of its lights when given.
@@ -270,18 +209,10 @@ function makePieces() {
     [-.101,.057,-.143,.008,.026],[-.147,.032,-.173,.096,.024],[-.144,.02,-.081,-.104,.026],
     [-.085,.048,-.085,.169,.022],[-.031,.049,-.031,.207,.022],
     [.025,.047,.025,.185,.023],[.081,.032,.081,.131,.023]],[1,.294,.025],5);
-  // a hydrant
-  const RED = [150, 34, 26];
-  P.hydrant = new Parts()
-    .tube(0, 0, 0, 0.08, 0.17, 0.17, RED).tube(0, 0, 0.08, 0.58, 0.115, 0.105, RED).tube(0, 0, 0.58, 0.66, 0.14, 0.14, RED)
-    .tube(0, 0, 0.66, 0.8, 0.11, 0.03, RED).box(0, 0.36, 0.15, 0.13, 0.13, 0.12, RED).box(0.15, 0.38, 0, 0.1, 0.1, 0.1, RED).box(-0.15, 0.38, 0, 0.1, 0.1, 0.1, RED);
+  P.hydrant = castHydrant(new Parts());
   // a litter basket (the green wire kind)
   P.basket = basketRim(new Parts());
-  // a mailbox (the blue kind, on four short legs)
-  const BLUE = [30, 62, 128];
-  P.mailbox = new Parts().box(0, 0.16, 0, 0.56, 0.9, 0.5, BLUE).box(0, 1.06, 0, 0.56, 0.12, 0.42, BLUE).box(0, 1.18, 0, 0.5, 0.07, 0.28, BLUE)
-    .box(0, 0.86, 0.26, 0.4, 0.14, 0.03, [22, 44, 92]);
-  for (const [x, z] of [[0.22, 0.19], [-0.22, 0.19], [0.22, -0.19], [-0.22, -0.19]]) P.mailbox.box(x, 0, z, 0.06, 0.16, 0.06, BLUE);
+  P.mailbox = letterBox(new Parts());
   // a row of newspaper boxes
   P.newsboxes = newsBoxes(new Parts());
   // The body and trunk persist at distance. Leaf sprays and the metal
@@ -305,15 +236,9 @@ function makePieces() {
       pair.col.push(P.planter.col[i],P.planter.col[i+1],P.planter.col[i+2]);
     }
   }
-  // a bench (its own +z is the way one sits facing)
-  const WOOD = [112, 78, 46];
-  P.bench = new Parts().box(0, 0.42, 0.02, 1.7, 0.06, 0.46, WOOD, 0, true).box(0, 0.5, -0.24, 1.7, 0.42, 0.05, WOOD, 0, true)
-    .box(-0.75, 0, 0, 0.07, 0.42, 0.44, IRON).box(0.75, 0, 0, 0.07, 0.42, 0.44, IRON);
+  P.bench = slattedBench(new Parts());
   // a newsstand (its own +z is the open side, facing the pavement)
-  const GREEN = [36, 66, 50];
-  P.newsstand = new Parts().box(0, 0, 0, 3.2, 2.5, 1.7, GREEN).box(0, 2.5, 0.25, 3.5, 0.1, 2.4, [26, 48, 38], 0, true)
-    .box(0, 0.75, 0.9, 2.9, 0.06, 0.34, [70, 60, 48], 0, true)
-    .glow([-1.35, 0.95, 0.86], [1.35, 0.95, 0.86], [1.35, 2.1, 0.86], [-1.35, 2.1, 0.86], [0.95, 0.78, 0.5], 3);
+  P.newsstand = newCounter(new Parts());
   wreath(P.newsstand, 0, 2.05, -0.9, 0.3);
   return P;
 }
@@ -479,13 +404,14 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     if (!sq) squares.set(k, (sq = { x: (Math.floor(x / CHUNK) + 0.5) * CHUNK, z: (Math.floor(z / CHUNK) + 0.5) * CHUNK, items: [], buildings: [], meshes: null }));
     return sq;
   };
-  const bounds={},racks=[];
+  const bounds={},racks=[],kiosks=[];
   const stand = (item) => {
     if(city.island?.grid.reserved(item.x,item.z,1.2))return;
     if(item.piece==='newsboxes'&&!fitsNewsBoxes(colliders.contacts,item.x,item.z,item.ux,item.uz))return;
     square(item.x, item.z).items.push(item);
     const {piece,x,z,ux,uz}=item, field=colliders.contacts;
     if(piece==='newsboxes')racks.push(item);
+    if(piece==='newsstand')kiosks.push(item);
     if(item.garland){
       const X=x+ux*item.d,Z=z+uz*item.d;
       take(X,Z,.58);
@@ -937,7 +863,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   const last = new THREE.Vector3(1e9, 0, 1e9);
   return {
     group,
-    stats,racks,
+    stats,racks,kiosks,
     // The layer within r metres of (x, z) for the offline renderer (tools/still.mjs --export, tools/blender_xmas.py):
     // triangles as flat lists (game axes, metres), colours 0..255; what gives light with the colour it has when lit
     // (the avenues' signals at green, the cross streets' at red); the lettered panels with their two pictures.
@@ -973,7 +899,8 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         }
         for (const it of sq.items) {
           if (it.kerb || Math.hypot(it.x - x, it.z - z) > r) continue;
-          if(planters&&(it.piece==='planter'||it.piece==='pairedPlanter'||it.piece==='basket'))planters.push(it);
+          if(planters&&(it.piece==='planter'||it.piece==='pairedPlanter'||it.piece==='basket'||
+            it.piece==='bench'||it.piece==='mailbox'||it.piece==='hydrant'))planters.push(it);
           const kind = it.signal ? 'signal' : it.awning ? 'awning' : it.garland ? 'garland' : it.piece;
           out.push({ kind, x: +it.x.toFixed(1), z: +it.z.toFixed(1), ...(it.awning ? { nx: +it.nx.toFixed(2), nz: +it.nz.toFixed(2), ...(it.cloth ? {cloth:{...it.cloth,D:it.D}}:{shop:SHOPS[it.shop][0]}) } : {}), ...(it.signal ? { a: it.a.name, b: it.b.name } : {}) });
         }

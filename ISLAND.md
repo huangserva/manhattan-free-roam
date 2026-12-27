@@ -27,6 +27,16 @@
 - 骑走、下车或转头都不需要退出放映。近处路人会抬头看，过马路的人继续看路。正在跑店的骑手还能沿原有导航继续送货。系统开启减少动态效果时，只放三张静帧，不发射烟花。
 - 这是为游戏虚构的一场街头演出。画面用代码绘制，光线从镜头投向原有石柱和墙面。手摇放映机按部件建模，放映师复用了已有的 Tripo 西装人物骨骼，动作由游戏实时计算。街头的机械声和烟花声由浏览器合成。无需下载影片。
 
+## 摊主的消息
+
+[在东 36 街问路](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&news=1)　·　[Ask the news seller](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&news=1)
+
+- 先在报亭前按 `L`，再按住 `W` 骑行约 38 米。停到气球旁，松开 `W`，按 `L` 给街坊拍照。看到「你的照片上了头版」时按 `I` 打开早报，可以把当天的头版保存为图片。手机点「响铃」，向上推左摇杆，停车后再点「响铃」，最后点「全岛」。
+- 只有这段东 36 街体验会帮你减速停车。你也可以直接掌握方向，或按 `B` 下车。要再次体验，打开全岛地图，选「街坊」，再选「到报亭问路」。计时或送报期间请先结束当前路线。
+- 自由骑行时，遇到有绿色招牌的报亭，停下看向它，按 `L` 问路。摊主会优先推荐相册里还没有的街坊，根据自行车路网导航。沿路需要自己转弯、避让和刹车。靠近正在表演的街坊时，车铃优先和街坊互动。
+- 报架上的《The Manhattan Post》展示你最近拍的照片。每个报亭沿用原来的占地和街道碰撞边界，新增的报刊、出刊牌、黄铜包边和柜台按部件搭建。封面插画由本项目代码绘制。摊主复用现有 Tripo 人物的骨架和服装，朝向和招呼动作由游戏实时控制。
+- 街边的长椅换成独立木条和弯折铁件。邮箱有圆顶、把手、信封和收取时刻牌。消火栓有三个出水口、法兰和两道防丢链。近看出现的装饰件不会改变骑行边界。
+
 ## 街坊相册
 
 试试[西村佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)。第一段大约 350 米，直走就能遇到五个人。等左上角出现名字再按 `L`，车铃每响一次，他们就会做出回应。手机也可以点车铃。留影使用游戏里的第二台相机，骑车的方向始终由你控制。
@@ -172,6 +182,8 @@ python3 tools/midtown/verify.py --more --out /tmp/midtown.json
 ```bash
 python3 tools/island/paper-run-check.py --url 'http://localhost:4173/'
 python3 tools/island/paper-run-check.py --url 'http://localhost:4173/' --touch
+python3 tools/island/kiosk-check.py --url 'http://localhost:4173/'
+python3 tools/island/kiosk-check.py --url 'http://localhost:4173/' --touch
 ```
 
 启动 `npm run preview` 后，在另一个终端运行 `python3 tools/island/routes-check.py --url 'http://localhost:4173/?start=ride'`，端口以实际预览地址为准。这个测试让自行车在游戏内按每秒 30 次的步长通过八条路线，检查转向、轮胎高度、固定物和停放车辆。行人和行驶中的车辆仍需正常试玩检查。

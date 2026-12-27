@@ -186,7 +186,7 @@ export function neighbourhood(ctx,storage,show){
   }
   function update(dt,active){
     if(stands.near.length||list.length)stoops.press.update(album.cover,ctx.env.uNight.value);
-    stands.update(ctx.env.uNight.value);
+    stands.update(ctx.env.uNight.value,dt);
     if(!list.length)return;
     time+=dt;
     const p=player.vehicle||player.pos,h=(p.y||0)>14;

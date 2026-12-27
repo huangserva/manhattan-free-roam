@@ -16,7 +16,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -101,7 +101,8 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     if(!ride)stack.length=0;
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
     passing.hidden=!active||until<=0||!!encounters.journal;
-    path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
+    const firstTip=nav.dest?.placeType==='gazette'&&nav.dest.stop;
+    path.hidden=!active||!!site||!nav.dest||firstTip||!nav.route?.legs?.length;
     bar.hidden=!active||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     chessDiagram(active&&ride&&!trial&&!hunt&&!site&&!book.task&&Math.abs(cycle.speed)<.18&&
@@ -249,6 +250,25 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
             L('移动鼠标看四周　W 出发','Mouse to look    W Ride'));
     }
     const rack=ride&&byRack?.();
+    const kiosk=!rack&&ride&&bySeller?.();
+    if(kiosk){
+      badge='?';
+      label=L('街角报亭','The newsstand');
+      hint=useTouch?L('点「响铃」，问问附近有什么趣事','Tap Bell for a tip'):
+        L('L 向摊主打听街坊的消息','L Ask for a local tip');
+    }else if(ride&&nav.dest?.placeType==='gazette'&&(!artist||nav.dest.stop)){
+      badge='↗';
+      label=title(nav.dest);
+      hint=nav.dest.stop?(useTouch?L('推住摇杆前进，到气球旁会停车','Ride forward to stop by the balloons'):
+        L('按住 W，骑到气球旁会自动停车','Hold W to stop by the balloons')):
+        L('沿地图路线骑过去，见到街坊再响铃','Follow the route, then ring to say hello');
+    }
+    if(news?.issued&&ride&&!site&&!trial&&!route?.active&&!book.task&&(!artist||artist.id===locals.album.cover?.site.id)){
+      label=L('你的照片上了头版','You made the front page');
+      badge='✉';
+      hint=useTouch?L('点「全岛」读早报','Tap Guide to see the paper'):
+        L('按 I 读早报，保存这张照片','I Read and save the paper');
+    }
     if(rack){
       badge='✉';
       label=L('街角报箱 · 你的头版','News box · Your front page');
@@ -261,7 +281,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     if(route?.active&&ride){
       ({badge,label,hint}=route.hud());
     }
-    if(waiting>1.08&&!artist&&!rack){
+    if(waiting>1.08&&!artist&&!rack&&!kiosk){
       if(cycle.reason==='pedestrian'||cycle.reason==='car'){
         hint=cycle.reason==='pedestrian'?L('等行人走过，就能继续骑','Give pedestrians a moment to cross'):
           L('等车通过，或松开前进键转向','Let traffic clear or release forward to turn');

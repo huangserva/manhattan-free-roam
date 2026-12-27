@@ -1,5 +1,6 @@
 // Finding your way: the round minimap, place search, and a route with a light beam at the destination.
 
+import {counterLine} from './island/gazette.js';
 import {toDoor} from './island/turns.js';
 import {Streets} from './island/streets.js';
 import {photoHeightLimit} from './midtown/album-places.js';
@@ -214,7 +215,7 @@ export class Nav {
   get streets(){ return this.paths ??= new Streets(this.city.roads); }
   _route(from,to,driving){
     if(!driving){
-      const direct=toDoor(from,to,this.wall);
+      const direct=this.riding&&counterLine(from,to)||toDoor(from,to,this.wall);
       if(direct)return direct;
     }
     const roads=driving?(this.motor ??= new Streets(this.city.roads,true)):this.streets;
