@@ -1,3 +1,6 @@
+import {plots} from '../midtown/addresses.js';
+import {doorway,entrance,walkOut} from '../midtown/entrances.js';
+
 // One shared, metre-based index for light sources, furniture and awnings.
 // A tag on a footpath may follow the centre of a driveway. Pick the
 // pavement by the rendered widths (and vertical separation) at the point.
@@ -80,13 +83,23 @@ export function lampsAlong(r,toKerb,place){
 // Place the light source and its pole together. A lamp's wreath extends
 // beyond its post. Offset the pair along the same kerb when a tree pit
 // or performer occupies that point. Do not displace the tree or the lane.
-export function lampSites(city,toKerb,residents=[]){
+export function lampSites(city,toKerb,residents=[],fronts=[]){
   const cells=new Map(),size=4;
   const id=(i,j)=>i*16384+j;
   function reserve(x,z,r){
     const key=id(Math.floor(x/size),Math.floor(z/size));
     if(!cells.has(key))cells.set(key,[]);
     cells.get(key).push(x,z,r*r);
+  }
+  // West 50th's furnished rooms have separate doors from the island
+  // shop grid. Keep the entire walk from map arrival to threshold clear
+  // even when a lamp has to shift sideways to get past a tree.
+  for(const face of fronts)for(const plot of plots(face)){
+    const {doorX}=entrance(plot.id,plot.kind);
+    for(let i=0;i<=3;i++){
+      const {x,z}=doorway(plot,doorX,walkOut*i/3,1.7);
+      reserve(x,z,1.16);
+    }
   }
   const trees=city.trees;
   if(trees)for(let i=0;i<trees.length;i+=3)reserve(trees[i],trees[i+1],1.24);

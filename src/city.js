@@ -448,8 +448,6 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   const toKerb=roadEdge(city.roads);
   const layers = [tiles(newRoad),tiles(() => newPath(city.island && toKerb)),tiles(newRoad)];
   const elevated = newRoad(), parkEdges=[];
-  const lampSite=lampSites(city,toKerb,city.island?callSheet():[]);
-  const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
   // How many street ends meet at each point: 3 or more is a junction, where lane paint stops.
   const degree = new Map();
   for (const r of city.roads) {
@@ -482,12 +480,6 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
         start = i;
       }
     }
-    lampsAlong(r,toKerb,(x,y,z,nx,nz)=>{
-      const site=lampSite(x,y,z,nx,nz);
-      if(!site)return;
-      lamps.push(site.x,y,site.z);
-      lampAim.push(nx,nz);
-    });
   }
   decal(layers[1], -46, flatMaterial({ decal: true, doubleSide: true, emissive: [0.008, 0.007, 0.005], surface: 5 }));
   decal(layers[0], -45, flatMaterial({ decal: true, doubleSide: true, marks: true, emissive: [0.012, 0.01, 0.008], surface: 3 }));
@@ -499,15 +491,6 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     scene.add(mesh);
     stats.triangles += elevated.idx.length / 3;
   }
-  const lampGeo = new THREE.BufferGeometry();
-  lampGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lamps), 3));
-  const lights = new THREE.Points(lampGeo, lightsMaterial());
-  lights.frustumCulled = false;
-  lights.visible = false;
-  scene.add(lights);
-  stats.lamps = lamps.length / 3;
-  await tick();
-
   // buildings, grouped into square chunks so the renderer can cull what is off screen
   const chunks = new Map();
   for (const b of city.buildings) {
@@ -535,6 +518,27 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     onProgress(L('建造楼宇', 'Putting up buildings') + ` ${done.toLocaleString()} / ${city.buildings.length.toLocaleString()}`);
     if(performance.now()-lastYield>17){await tick();lastYield=performance.now();}
   }
+
+  // Lay out streetlights after collecting the true West 50th door axes.
+  // The light, pole, collision and hanging wire share this one placement.
+  const lampSite=lampSites(city,toKerb,city.island?callSheet():[],avenueFaces);
+  const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
+  for (const r of city.roads) {
+    lampsAlong(r,toKerb,(x,y,z,nx,nz)=>{
+      const site=lampSite(x,y,z,nx,nz);
+      if(!site)return;
+      lamps.push(site.x,y,site.z);
+      lampAim.push(nx,nz);
+    });
+  }
+  const lampGeo = new THREE.BufferGeometry();
+  lampGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lamps), 3));
+  const lights = new THREE.Points(lampGeo, lightsMaterial());
+  lights.frustumCulled = false;
+  lights.visible = false;
+  scene.add(lights);
+  stats.lamps = lamps.length / 3;
+  await tick();
 
   return { stats, parkEdges, lights, shopFronts, avenueFaces, lamps: { position: lamps, aim: lampAim } };
 }

@@ -1,3 +1,5 @@
+import {east} from './sites.js';
+
 // Local addresses along 50th. Widths are weights, not rounded building dimensions.
 export const directory=[
  // West of the plaza
@@ -42,9 +44,26 @@ export function tenants(s,e){
  if(s==='sixth')return [30,31];
  if(s==='court')return [13,14,15,16,17];
  if(s==='terrace')return e<55?[18,19,20]:[21,22,23];
+ if(s!=='west')return [];
  if(e< -172)return [26,27];
  if(e< -155)return [24,25];
  if(e< -84.73)return [0,1,2,3,4,5,6];
  if(e< -32.7)return [7,8,9,10,11];
  return [12];
+}
+
+// The rooms and the street furniture both need the exact (unrounded)
+// frontages, including short bays and corner entrances.
+export function plots({site,x0,z0,x1,z1}){
+  if(!site||site==='partition'||site==='return')return [];
+  const ids=tenants(site,east((x0+x1)/2,(z0+z1)/2));
+  const length=Math.hypot(x1-x0,z1-z0),heading=Math.atan2(z1-z0,x0-x1);
+  const c=Math.cos(heading),s=Math.sin(heading);
+  const sum=ids.reduce((n,id)=>n+directory[id][5],0);
+  let run=0;
+  return ids.map(id=>{
+    const width=directory[id][5]*length/sum,m=run+.5*width;
+    run+=width;
+    return {id,width,x:x1+c*m,z:z1-s*m,heading,c,s,kind:directory[id][2]};
+  });
 }

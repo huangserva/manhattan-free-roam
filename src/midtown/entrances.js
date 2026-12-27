@@ -61,11 +61,16 @@ export function panels(b,glass,layout,colour){
   return (main,panes)=>[slider(main,solid),slider(panes,clear)].filter(Boolean);
 }
 
+export const walkOut=2.343;
+export function doorway({x,z,c,s,heading},doorX,v,y){
+  return {x:x+c*doorX+s*v,z:z-s*doorX+c*v,y,yaw:-heading};
+}
+
 export function connect(site,ctx,layout,block,movers,time){
   const {doorX,doorW,depth,desk,floor,mission}=layout;
   const {x,z,c,s,heading,seed,width,player,parent}=ctx;
-  const toWorld=(v,y)=>({x:x+c*doorX+s*v,z:z-s*doorX+c*v,y,yaw:-heading});
-  const door=toWorld(0,1.7+floor),spawn=toWorld(2.343,1.7),counter=toWorld(desk+.954,1.7+floor);
+  const toWorld=(v,y)=>doorway(ctx,doorX,v,y);
+  const door=toWorld(0,1.7+floor),spawn=toWorld(walkOut,1.7),counter=toWorld(desk+.954,1.7+floor);
   const range=doorW*.5,half=width*.5-.205;
   function contains(p){
     if(!parent.visible||p.y>3.84||p.y<-.11)return false;

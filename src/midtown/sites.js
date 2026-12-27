@@ -29,7 +29,8 @@ export function address(seed,x0,z0,x1,z1){
   if(Math.abs(across)>.7 || Math.abs(along)<4)return '';
   if(joins[seed]?.some(([u,v,w])=>Math.abs(e-u)<.071&&Math.abs(n-v)<.071&&Math.abs(Math.abs(along)-w)<.071))return 'partition';
   if(Math.abs(n-48.8)<.23 && e>-193 && e<-27 && (seed===959||seed===884||seed===108))return 'west';
-  if(seed===282&&n>28.6&&n<29.45&&e<-32&&e>-173)return 'south';
+  // If the landmark mesh is unavailable, retain its south-side proxy wall.
+  // It has no tenants. Reopening it used to duplicate seven shops opposite.
   if(seed===118&&n>49.95&&n<50.6&&e>25&&e<86)return 'court';
   if(seed===637&&n>30.15&&n<31.25&&e>25&&e<85)return 'terrace';
   return '';
