@@ -69,11 +69,15 @@ export function omitBridgeTowers(city){
   // The map gives the Queensboro Bridge's two towers as thin slabs 110 m high standing across the roadway. Put
   // up as buildings they are two office blocks astride the bridge, which has its own towers (bridges.js): left out.
   city.mapped ??= city.buildings.length;
-  city.buildings = city.buildings.filter((b) => {
+  let earlier=0;
+  city.buildings = city.buildings.filter((b,i) => {
     if (b.h < 100 || b.p.length !== 8) return true;
     const dx = (b.p[0] + b.p[4]) / 2 - 2091, dz = (b.p[1] + b.p[5]) / 2 + 280, along = dx * 0.875 + dz * 0.485, off = Math.abs(dz * 0.875 - dx * 0.485);
-    return !(along > -20 && along < 600 && off < 20);
+    if(!(along > -20 && along < 600 && off < 20))return true;
+    if(i<city.island?.frontShift)earlier++;
+    return false;
   });
+  if(earlier)city.island.frontShift-=earlier;
 }
 
 export function expandCity(city,extra,rows,banks,printRows=[]){
@@ -88,7 +92,14 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
     return s;
   });
   city.mapped=combined.length;
-  city.buildings=combined.filter(b=>!filterIconBuilding(b)&&!buried(b));
+  // Preserve the display seeds on every street beyond the retired Pine
+  // Street slab. Room and photo ids use the original array independently.
+  let frontShift=Infinity,kept=0;
+  city.buildings=combined.filter(b=>{
+    if(b.osm===218675660)frontShift=kept;
+    if(filterIconBuilding(b)||buried(b))return false;
+    kept++;return true;
+  });
   city.roads=city.roads.concat(extra.roads);
   prepareParkDrives(city.roads);
   const grid=new PlaceGrid(shops);
@@ -110,7 +121,7 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   city.meta.name='Manhattan';
   city.meta.bounds=extra.bounds;
   const trade=prepareTradeCenter(city.buildings);
-  city.island={grid,shops,banks,trade,shore:extra.shore,prints:readPrints(printRows)};
+  city.island={frontShift,grid,shops,banks,trade,shore:extra.shore,prints:readPrints(printRows)};
   preparePorches(city,edge);
   city.island.terraces=prepareTerraces(city.buildings);
   return city;

@@ -123,7 +123,8 @@ export function iconMaterial(surfaces='',uniforms={}){
 export function signAtlas(){
   if(typeof document==='undefined')return null;
   const canvas=document.createElement('canvas');
-  canvas.width=1536; canvas.height=1024;
+  const rows=12,w=768,h=102;
+  canvas.width=w*2;canvas.height=h*rows;
   const ctx=canvas.getContext('2d');
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.NoColorSpace;
@@ -152,8 +153,8 @@ export function signAtlas(){
     const key=[text,color,bg,font].join(':');
     if(labels.has(key))return labels.get(key);
     let i=labels.size;
-    if(i>=20)throw new RangeError('Island sign atlas is full');
-    const w=768,h=102,x=w*(i%2),y=h*Math.floor(i/2);
+    if(i>=rows*2)throw new RangeError('Island sign atlas is full');
+    const x=w*(i%2),y=h*Math.floor(i/2);
     ctx.save();
     ctx.fillStyle=bg;ctx.fillRect(x,y,w,h);
     ctx.fillStyle=color;ctx.font=font||'bold 78px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';
@@ -162,7 +163,7 @@ export function signAtlas(){
     ctx.fillText(text,0,0);
     ctx.restore();
     texture.needsUpdate=true;
-    const uv=[(x+4)/1536,1-(y+h-3)/1024,(x+w-4)/1536,1-(y+3)/1024];
+    const uv=[(x+4)/canvas.width,1-(y+h-3)/canvas.height,(x+w-4)/canvas.width,1-(y+3)/canvas.height];
     labels.set(key,uv);return uv;
   }
   return {stamp,material,dispose(){texture.dispose();material.dispose();}};

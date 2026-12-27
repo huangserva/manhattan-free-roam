@@ -1,3 +1,4 @@
+import {arcadeGlass} from '../island/arcade-glass.js';
 import {displayRows} from './blocks-atlas.js';
 import {filigree} from '../island/filigree.js';
 import {porchAtlas,porchSurface} from '../island/porches-material.js';
@@ -40,6 +41,7 @@ export function blockMaterial(map){
     float line(float d,float thickness,float aa){
       return 1.-smoothstep(thickness,thickness+aa,abs(d));
     }
+    ${arcadeGlass(displayRows)}
     vec4 display(vec2 q,float id){
       vec2 cell=vec2(mod(id,4.),floor(id/4.));
       return texture2D(uDisplays,(cell+clamp(q,.014,.986))*vec2(.25,1./${displayRows}.));
@@ -64,7 +66,9 @@ export function blockMaterial(map){
       }
       vec3 col=dye*light;
       float aa=max(fwidth(q.x),fwidth(q.y))+.0001;
-      if(id==250. || id==251.){
+      if(id>=252. && id<=254.){
+        col=hallLight(q,dye,v,n,wp,facing,id,aa,dist);
+      }else if(id==250. || id==251.){
         // Real scanned stone, projected in metres across the stair and
         // the planting border. Keep the lip legible at a rider's angle.
         vec3 stone=texture2D(uStoneScan,wp.xz*.39).rgb;

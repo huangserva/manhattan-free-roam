@@ -52,6 +52,8 @@
 
 ## 沿街看建筑
 
+- **华尔街**　[沿松树街向西骑](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wall)。到拿骚街时，左手边有一排八根石柱。按 `B` 下车，走进柱廊，绕到对面的华尔街，那里有更宽的台阶。两边都能走到门前，室内没有开放。再骑回威廉街，沿途留意拱窗和玻璃墙后面的画、台灯和座椅。[建筑尺寸与测试](tools/island/portico-notes.md)
+
 - **世贸中心**　[从格林尼治街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=wtc)。先停下按 `L`，再按 `T` 看剧院石墙透出的暖光。邮局上方有两处采光院，西街 140 号的砖塔向上逐层收窄。沿格林尼治街往南可以看到世贸中心 4 号楼的折角玻璃。富尔顿街的修理铺和格林尼治街的咖啡店沿用原来的游戏入口，邮局和电话大楼的正门仅供观赏。[楼体分层、资料来源与碰撞检查](tools/island/trade-notes.md)
 - **西村**　从[佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)往前骑，看右手边的 34、36、38 号。34 号紧挨着人行道，36 号门前有三级台阶，38 号有七级。附近窄路上的部分住宅把地块前沿留给了楼梯、铁栏和小院。两侧门牌分单双号，长街分段编号，仅供游戏辨认。
 - **苏荷**　从[斯普林街的摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)身边出发。路口有两种立面，在铸铁柱间能看到窗后的卷帘，在红砖墙上能看到拱券和铁拉杆的锚板。

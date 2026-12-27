@@ -26,6 +26,7 @@ scene.updateMatrixWorld(true);
 // Each row is [standing approach x,z, target x,z, accessible roof x,z,height].
 // Where a spire narrows to a point, use its real lower walking terrace.
 const probes={
+  federal:[-19,2,-8,2,0,0,19.3],
   clinton: [32,10,21,10,20,9,7.55],
   exchange:[27,10,9,10,-9,-20.8,93],
   oculus:[0,22,0,5,0,0,28.94],
@@ -121,6 +122,35 @@ passage('arch',0,9,0,-9);
 passage('cloisters',-8.3,46,-8.3,0);
 passage('clinton',29,-.72,-31,-.11);
 passage('low',0,32,0,26.6);
+// Wall St footpaths run up the ceremonial steps in the OSM data.
+// Exercise a full round trip at the two approaches and both central
+// aisles. Test the actual walking solver, including low frame rates.
+const hall=iconSites.find(s=>s.id==='federal');
+for(const side of [-1,1])for(const aisle of [-10.91,0,10.92]){
+  for(const hz of [20,24,30,60])for(const sprint of [true,false]){
+    const p=spawn(hall,aisle,34*side,1.7,aisle,0);
+    p.toggleMode();p.active=true;
+    for(let j=0;j<hz*.3;j++)p.update(1/hz);
+    if(sprint)p.keys.add('ShiftLeft');
+    p.keys.add('KeyW');
+    let high=0;
+    for(let j=0;j<4*hz;j++){
+      p.update(1/hz);
+      const [u,d]=local(hall,p.pos);
+      high=Math.max(high,p.pos.y-1.7);
+      if(side*d<24.84)break;
+    }
+    const [u,d]=local(hall,p.pos);
+    check(Math.abs(high-(side>0?2.772:.462))<.002&&side*d<25.1&&side*d>23&&Math.abs(u-aisle)<.46,
+      'portico',side,aisle,hz,sprint,round(u),round(d),round(high));
+    p.keys.delete('KeyW');p.keys.add('KeyS');
+    for(let j=0;j<4*hz;j++){
+      p.update(1/hz);
+      if(side*local(hall,p.pos)[1]>34.2)break;
+    }
+    check(side*local(hall,p.pos)[1]>33.9&&Math.abs(p.pos.y-1.7)<.006,'return',side,aisle,hz,sprint);
+  }
+}
 assert.deepEqual(clearIconApproaches(city.trees), city.trees);
 const trees=clearIconApproaches(island.trees);
 const omitted=(island.trees.length-trees.length)/3;
@@ -135,7 +165,15 @@ for(const r of island.roads){
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)*2));
     for(let k=0;k<=steps;k++){
       const t=k/steps, X=x+t*dx,Z=z+t*dz;
-      const y=r.y?r.y[i/2-1]*(1-t)+r.y[i/2]*t:0;
+      let y=r.y?r.y[i/2-1]*(1-t)+r.y[i/2]*t:0;
+      if(r.k===1&&Math.abs(X-hall.x)<40&&Math.abs(Z-hall.z)<40){
+        const [u,d]=local(hall,{x:X,z:Z});
+        // Hand-measured landing and riser schedule. Do not infer a
+        // height from collision: a blocked stair must still fail.
+        if(Math.abs(Math.abs(u)-10.9)<.36&&d>27.51&&d<32.66)
+          // The walking capsule is supported at its front edge, 34 cm ahead.
+          y=.154*Math.min(18,Math.max(0,18-Math.floor((d-.34-27.74)/.254)));
+      }
       const radius=r.k===0?.97:.34;
       const o=contacts.query(X,Z,y+.25,y+1.91,radius);
       if(!r.k)roadProbes++;else footProbes++;

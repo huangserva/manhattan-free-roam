@@ -1,8 +1,9 @@
-// Outside the original Midtown catalogue. The host excludes the 12
+// Outside the original Midtown catalogue. The host excludes the
 // corresponding generic OSM blocks from drawing and from Colliders.
 import { streetUniforms } from '../cycle/street-probe.js';
 import { tradeGlass } from './trade-glass.js';
 import { tradeBuilding } from './trade-building.js';
+import { federal } from './federal-hall.js';
 import { iconSites } from './icons-sites.js';
 import { iconMaterial, signAtlas, Kit } from './icons-kit.js';
 import { oneWorld, oculus, exchange, arch, jefferson, clinton } from './icons-south.js';
@@ -10,7 +11,7 @@ import { low, spiral, apollo, grant, beacon, cloisters } from './icons-uptown.js
 
 export { iconSites, filterIconBuilding, skipIconSolid, clearIconApproaches } from './icons-sites.js';
 
-const build={oneWorld, oculus, exchange, arch, jefferson, clinton, low, spiral, apollo, grant, beacon, cloisters};
+const build={federal,oneWorld, oculus, exchange, arch, jefferson, clinton, low, spiral, apollo, grant, beacon, cloisters};
 
 export function addIslandIcons({scene,contacts,quarter=[]}){
   const material=iconMaterial(), atlas=signAtlas();

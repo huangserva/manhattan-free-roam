@@ -9,6 +9,7 @@ import {hidesFront} from '../island/party-walls.js';
 import {tradeSign} from '../island/hanging-signs.js';
 import {cabinetStyle,mountCabinet} from '../island/shop-lanterns.js';
 import {trades} from './blocks-atlas.js';
+import {courtStyle,court} from '../island/arcades.js';
 import {dressWindow,shopShade} from '../island/window-dress.js';
 
 const iron=0x25282a, brass=0xc9944b;
@@ -231,6 +232,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
     if(!b||b.lm!=null||b.m||b.h<6.4||b.nr)continue;
     const district=districtAt(b.p[0],b.p[1]).id;
     const order=orderOf(b,isRowHome(b),district);
+    const lobby=isRowHome(b)?0:courtStyle(b,district);
     const p=b.p,st=b.st||0,gf=st<2?4.3:5.8;
     const step=WIN[st][0]*(.9+.2*(((b.s/1000)*7.3)%1));
     let area=0,accepted=false;
@@ -266,10 +268,12 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         if(colliders.hitPoint(X+nx*.46,Z+nz*.46,.28,3)||colliders.hitPoint(X+nx*2,Z+nz*2,.28,3))continue;
         const cover=awnings.some(a=>Math.abs((a.x-X)*nx+(a.z-Z)*nz)<.27&&
           Math.abs((a.x-X)*ux+(a.z-Z)*uz)<width/2+1.39&&a.nx*nx+a.nz*nz>.9);
-        const key=(Math.imul(id,7)+i*11+131*b.s+k*19)>>>0;
+        const originalIndex=id+(id>=city.island?.frontShift?1:0);
+        const key=(Math.imul(originalIndex,7)+i*11+131*b.s+k*19)>>>0;
         const shopType=palette[road.name]?.[key%8]??(key%8);
         B.g.frame(X,Z,ux,uz);
-        if(!addPorch(B,b,width,gf,key,road,cover,city,to-from,k))
+        if(lobby&&!cover)court(B,b,width-.012,gf,lobby,k);
+        else if(!addPorch(B,b,width,gf,key,road,cover,city,to-from,k))
           shop(B,width-.012,gf,shopType*4+Math.floor(key/8)%4,cover,key,district,road.gap);
         windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0),order,n);
         accepted=true;

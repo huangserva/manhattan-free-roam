@@ -15,6 +15,7 @@ const sites = [
   ['grant',543844394,'General Grant National Memorial','格兰特将军纪念堂',1766.53,-6297.61,.36624,46.9,[.6,4,37]],
   ['beacon',795357458,'Little Red Lighthouse','小红灯塔',3123.12,-10366.87,.05449,12,[-7,2,17]],
   ['cloisters',12848177,'The Met Cloisters','大都会艺术博物馆修道院分馆',4399.90,-11977.67,.35012,33.4,[62,35,-64]],
+  ['federal',218675660,'Federal Hall National Memorial','联邦大厅',-2213.49,5437.21,.63798,19.3,[-25,9,39]],
 ];
 
 export const iconSites = sites.map(([id,osm,n,zh,x,z,angle,h,view])=>({id,osm,n,zh,x,z,angle,h,view}));
@@ -30,6 +31,7 @@ export const skipIconSolid = filterIconBuilding;
 // Leave planted avenues alone outside a small entrance, plaza, marquee or
 // gate. These local rectangles also keep a tree trunk out of an archway.
 const forecourts = [
+  ['federal',-14.65,14.65,-28.9,32.08],
   ['arch',-5,5,-19,18], ['clinton',26,43,-5,4],
   ['exchange',21,31,-4,22], ['oculus',-65,-51,-8,14],
   ['jefferson',11,21,-27,-20], ['apollo',-17,-2,30,40],

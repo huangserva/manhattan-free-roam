@@ -11,6 +11,7 @@ import {detailLayer} from './island/afternoon.js';
 import {newsBoxes,fitsNewsBoxes} from './island/paper-boxes.js';
 import {notices,inkNotice,kerbNotice,mountNotice,bracket,hangNotice} from './island/kerb-signs.js';
 import { roadEdge, festoonRun } from './island/kerbs.js';
+import { courtStyle } from './island/arcades.js';
 import { isRowHome } from './island/porches.js';
 import { here as atFifth } from './midtown/crossing.js';
 import { address, east, north } from './midtown/sites.js';
@@ -640,7 +641,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   const hung = new Map();
   const dressed=new URLSearchParams(location.search).get('detail')!=='0';
   const awningsOf = (b, out) => {
-    if (isRowHome(b)) return;
+    if (isRowHome(b) || (dressed && courtStyle(b))) return;
     const p = b.p, n = p.length / 2, chance = b.st <= 1 ? 0.62 : 0.3;
     for (let i = 0; i < n; i++) {
       const x0 = p[2 * i], z0 = p[2 * i + 1], x1 = p[2 * ((i + 1) % n)], z1 = p[2 * ((i + 1) % n) + 1];

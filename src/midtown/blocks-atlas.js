@@ -1,5 +1,6 @@
 // One atlas for the whole map. Each trade has a back wall and a closer,
 // transparent display. Their independent parallax is evaluated on the glass.
+import {hallPrints} from '../island/hall-prints.js';
 import {CanvasTexture} from 'three';
 import {shopLetters,shopFascia} from '../island/shop-lanterns.js';
 import {stockRoom} from './window-stock.js';
@@ -35,7 +36,7 @@ const panels=[
 ];
 const css=n=>'#'+n.toString(16).padStart(6,'0');
 const paper=['#f2d391','#893526','#e0a36c','#587261','#cf633f','#264649','#e9d2b4','#546179'];
-export const displayRows=12;
+export const displayRows=13;
 export function displayAtlas(){
   const canvas=document.createElement('canvas');
   // Four rows of room layers, a bank of 128 shallow signs and four
@@ -146,6 +147,7 @@ export function displayAtlas(){
     listeningRoom(objects,undefined,i);
     c.restore();
   }
+  hallPrints(c,(displayRows-2)*256);
   shopLetters(c,(displayRows-1)*256);
   const atlas=new CanvasTexture(canvas);
   atlas.anisotropy=2;atlas.flipY=false;
