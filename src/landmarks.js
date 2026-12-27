@@ -167,6 +167,12 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     geo.computeBoundingSphere();
     mesh.layers.enable(1); // casts sun shadows
     mesh.name = lm.id;
+    // Enclose both LODs. The main view can swap geometries at render time.
+    mesh.userData.portraitBounds=geo.boundingBox.clone();
+    if(farGeo){
+      if(!farGeo.boundingBox)farGeo.computeBoundingBox();
+      mesh.userData.portraitBounds.union(farGeo.boundingBox);
+    }
     scene.add(mesh);
     placed.add(i);
     placed.shapes.push(geo);

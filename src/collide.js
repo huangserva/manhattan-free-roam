@@ -43,6 +43,19 @@ export class Colliders {
     return this.grid.get(Math.floor(x / CELL) * 65536 + Math.floor(z / CELL));
   }
 
+  // Indices into the original building array. Call only for a new street
+  // portrait, never as part of the per-frame collision loop.
+  nearbyBuildings(x,z,radius){
+    const ids=new Set();
+    for(let i=Math.floor((x-radius)/CELL);i<=Math.floor((x+radius)/CELL);i++){
+      for(let j=Math.floor((z-radius)/CELL);j<=Math.floor((z+radius)/CELL);j++){
+        const cell=this.grid.get(i*65536+j);
+        if(cell)for(const index of cell)ids.add(index);
+      }
+    }
+    return ids;
+  }
+
   _inside(it, x, z) {
     if (x < it.x0 || x > it.x1 || z < it.z0 || z > it.z1) return false;
     if (!inRing(x, z, it.p)) return false;

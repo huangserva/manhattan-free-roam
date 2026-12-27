@@ -1,3 +1,4 @@
+import {expose} from './occlusion.js';
 import {PerspectiveCamera,Vector3} from 'three';
 
 const key='manhattan/street-portraits/v1/';
@@ -51,6 +52,29 @@ export function placeLens(lens,s,player,source,peds){
   lens.updateProjectionMatrix();lens.updateMatrixWorld(true);
 }
 
+// Keep the same storage budget and format fallbacks on slow phones. The
+// encoder takes a snapshot of the canvas when toBlob is called. A newer
+// portrait may own it by the time the callback runs.
+function encodePrint(canvas,current,complete,fallback){
+  const encode=(type,quality)=>{
+    try{
+      canvas.toBlob(blob=>{
+        if(!current())return;
+        if(!blob)return fallback();
+        if(blob.type==='image/png'&&type==='image/webp')return encode('image/jpeg',.78);
+        if(blob.size>80232&&quality>.68)return encode('image/jpeg',.68);
+        try{
+          const reader=new FileReader();
+          reader.onload=()=>current()&&(isImage(reader.result)?complete(reader.result):fallback());
+          reader.onabort=reader.onerror=()=>current()&&fallback();
+          reader.readAsDataURL(blob);
+        }catch{fallback();}
+      },type,quality);
+    }catch{fallback();}
+  };
+  encode('image/webp',.842);
+}
+
 // Ringing within sight records a small, local frame of the performance.
 // Only a single candidate canvas is reused. No calls to a device camera,
 // server, animation recorder, or browser screenshot API are involved.
@@ -77,17 +101,34 @@ export function portraits(entries,storage,show){
     cover={site,data};
     show?.(site,data,durable,taken.size);
   }
+  function commit(image){
+    const {site}=pending;
+    pending=null;
+    save(site,image);
+  }
+  // Map, change of district and pagehide can interrupt the async encoder.
+  // Only in this case, or on unsupported browsers, finish synchronously.
   function finish(){
     if(!pending)return;
+    if(pending.read){
+      try{pending.read.now();pending.best=2;}catch{/* Keep the view from the bike. */}
+      pending.read=null;
+    }
     if(pending.best>-1&&work){
       try{
         let image=work.toDataURL('image/webp',.842);
         if(image.startsWith('data:image/png'))image=work.toDataURL('image/jpeg',.78);
         if(image.length>107000)image=work.toDataURL('image/jpeg',.68);
-        save(pending.site,image);
+        commit(image);return;
       }catch{/* Keep the ride playable on a blocked canvas. */}
     }
     pending=null;
+  }
+  function develop(shot){
+    shot.best=2;
+    if(!work.toBlob||typeof FileReader==='undefined')return finish();
+    shot.encoding=true;
+    encodePrint(work,()=>pending===shot,commit,finish);
   }
   const top=new Vector3(),bottom=new Vector3();
   function record(site,time){
@@ -97,6 +138,10 @@ export function portraits(entries,storage,show){
   function frame(time,canvas,camera,visible,capture,ctx,pose){
     if(!pending)return;
     const s=pending.site,t=time-pending.time;
+    if(pending.read||pending.encoding){
+      if(t>3)finish();
+      return;
+    }
     if(!canvas||!camera||t>1.74||!visible||t<0){
       finish();return;
     }
@@ -116,9 +161,17 @@ export function portraits(entries,storage,show){
       try{
         if(root)root.visible=false;
         placeLens(lens,s,ctx.player,camera,ctx.peds);
-        capture(lens,work);
-        pending.best=2;
-        finish();
+        const shot=pending;
+        const read=expose(lens,ctx,()=>capture(lens,work));
+        if(read?.ready){
+          shot.read=read;
+          read.ready.then(paint=>{
+            if(pending!==shot)return;
+            paint();
+            shot.read=null;
+            develop(shot);
+          }).catch(()=>{if(pending===shot)finish();});
+        }else develop(shot);
         return;
       }catch{/* A limited device can still use the view from the bike. */}
       finally{if(root)root.visible=wasVisible;}

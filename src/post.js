@@ -293,6 +293,15 @@ export function createPost(renderer, scene, camera) {
         pixels:new ImageData(w,h)};
     }
     photo.lens=lens;
+    const {out,raw,pixels}=photo;
+    const paint=bytes=>{
+      for(let y=0;y<h;y++)pixels.data.set(bytes.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
+      canvas.getContext('2d',{alpha:false}).putImageData(pixels,0,0);
+    };
+    const now=()=>{
+      renderer.readRenderTargetPixels(out,0,0,w,h,raw);
+      paint(raw);
+    };
     const previous=renderer.getRenderTarget();
     try{
       renderer.setRenderTarget(photo.buffer);
@@ -301,12 +310,22 @@ export function createPost(renderer, scene, camera) {
         gather(photo.buffer.texture,1,true,photo.size);
         finish(photo.buffer.texture,photo);
       });
-      renderer.readRenderTargetPixels(photo.out,0,0,w,h,photo.raw);
+      // Ask for a fenced readback. A map open or reload can still force
+      // this exact frame immediately. Only the album owns the right to
+      // paint: an old response must never overwrite a later photo.
+      if(!renderer.readRenderTargetPixelsAsync)return now();
+      const gl=renderer.getContext();
+      try{
+        const read=renderer.readRenderTargetPixelsAsync(out,0,0,w,h,new Uint8Array(raw.length));
+        return {now,ready:read.then(bytes=>()=>paint(bytes))};
+      }finally{
+        // Three leaves the pack buffer bound until its fence resolves.
+        // An intervening readPixels with typed storage needs it unbound.
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+      }
     }finally{
       renderer.setRenderTarget(previous);
     }
-    for(let y=0;y<h;y++)photo.pixels.data.set(photo.raw.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
-    canvas.getContext('2d',{alpha:false}).putImageData(photo.pixels,0,0);
   }
 
   return {

@@ -21,6 +21,7 @@ export function roomStream({scene,city,contacts,player,xmas,study,grid=city.isla
     room.position.set(site.x,0,site.z);
     room.rotation.y=site.yaw;
     room.updateMatrixWorld(true);
+    room.userData.portraitShop=true;
     room.userData.blocks=[];
     function box(name,u,y,d,w,h,depth){
       const v=site.along(u,d);

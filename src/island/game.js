@@ -323,6 +323,6 @@ export function islandGame(ctx){
     atlas=createAtlas(ctx,api);
     doc.classList.add('has-island');
   }
-  window.addEventListener('pagehide',()=>book.flush());
+  window.addEventListener('pagehide',()=>{locals.album.finish();book.flush();});
   return api;
 }
