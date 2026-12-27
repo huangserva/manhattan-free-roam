@@ -3,6 +3,7 @@
 import {env} from '../shaders.js';
 import {useWallScans} from '../island/masonry.js';
 import {roadEdge} from '../island/kerbs.js';
+import {boxwood} from '../island/boxwood.js';
 import {detailLayer} from '../island/afternoon.js';
 import {BlockBatch} from './blocks-geometry.js';
 import {displayAtlas} from './blocks-atlas.js';
@@ -75,6 +76,13 @@ function context(g,colliders,slot,x0,z0,roads){
     frontSteps(door,run,n,w,seed,street){
       const seat=frontSeat(g,door,run,n,w,seed,street);
       if(seat)(slot.seats??=[]).push({...seat,owner:slot.owner});
+      // A newspaper rests lengthwise on the first 267 mm tread. Never
+      // choose the front steps reserved for a resident or their belongings.
+      else if(n>=3&&w>1.66){
+        const d=run-.134;
+        (slot.landings??=[]).push({x:g.x+g.a*door-g.b*d,z:g.z+g.b*door+g.a*d,
+          y:.171,angle:-Math.atan2(g.b,g.a),owner:slot.owner});
+      }
     },
     inside:(x,z)=>x>=x0&&x<x0+span&&z>=z0&&z<z0+span,
     clear(u,d,r,y,Y){
@@ -183,11 +191,13 @@ export function cityBlocks({scene,city,player,study,street,xmas,peds}){
         const trees=sites.get(code(a,b))?.trees;
         if(trees)B.streetTrees.push(...trees);
       }
-      const awnings=street?.near(x+span/2,z+span/2,66).filter(o=>o.kind==='awning')||[];
+      const pots=[];
+      const awnings=street?.near(x+span/2,z+span/2,66,pots).filter(o=>o.kind==='awning')||[];
       frontages(B,city,colliders,x,z,span,awnings);
       const edge=city.island?roadEdge(city.roads):null;
       sidewalk(B,site.roads,site.trees,edge);
       stands(B,site.roads,site.trees,edge,street,stages,reserved);
+      for(const pot of pots)if(B.inside(pot.x,pot.z))boxwood(g,pot);
       B.install();
       peds?.fitStreet(slot.solids);
     }else rooftop({g,stats:slot.stats,colliders,city},equipment,x,z,k*span,span);

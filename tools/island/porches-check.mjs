@@ -60,6 +60,7 @@ function perryZone(x,z,margin=0){
 }
 // Match the 3 × 3 clearance lookup in the streaming renderer, including
 // trees just over a tile boundary.
+let treads=0,tight=0,worst=Infinity;const nearPerry=[];
 const trees=new Map();
 for(let i=0;i<city.trees.length;i+=3){
   const x=city.trees[i],z=city.trees[i+1];
@@ -113,6 +114,24 @@ for(const [id,roads] of edges){
       counts[name]=(counts[name]||0)+1;
       if(name==='brownstone plinth'&&street(x,z)?.name==='Perry Street')perry++;
       if(name==='brownstone plinth')return;
+      if(name==='stoop tread'&&h<.2){
+        treads++;
+        const normal=d+depth/2,at=P(u,normal);
+        // Include trees belonging to a neighbouring streaming cell. Any
+        // street tree might have the square bed, so bound that too.
+        for(const [tx,tz] of streetTrees){
+          if((tx-at[0])**2+(tz-at[1])**2>15)continue;
+          const road=street(tx,tz);
+          const support=road?.ux==null?1:.706*(Math.abs(road.ux*g.a+road.uz*g.b)+
+            Math.abs(road.ux*g.b-road.uz*g.a));
+          const side=Math.abs((tx-g.x)*g.a+(tz-g.z)*g.b-u);
+          const gap=(tz-g.z)*g.a-(tx-g.x)*g.b-normal-support;
+          if(side>w*.5+support||(tz-g.z)*g.a-(tx-g.x)*g.b<-.1)continue;
+          worst=Math.min(worst,gap);
+          if(gap<.80)tight++;
+          if(road?.name==='Perry Street'&&gap<.98)nearPerry.push({at,tx,tz,gap,side});
+        }
+      }
       const n=Math.ceil(w/.3);
       for(let k=0;k<=n;k++){
         const [X,Z]=P(u+w*(k/n-.5),d+depth*.5),road=street(X,Z);
@@ -172,7 +191,8 @@ for(const r of city.roads){
     }
   }
 }
-console.log(JSON.stringify({sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+console.log(JSON.stringify({treads,tight,worst,nearPerry,sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+assert.equal(tight,0);assert(worst>.80);
 assert.equal(flags,counts['stoop tread']);
 assert.equal(total,counts['brownstone plinth']);
 assert(perry>=15);

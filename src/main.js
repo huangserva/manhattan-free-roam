@@ -777,6 +777,8 @@ function tick(dt, pose, fine = false) {
     // passers-by need to know about moving cars (to wait at the kerb)...
     movers.length = 0;
     for (const c of traffic.cars) movers.push(c);
+    const delivery=island?.messenger.mover;
+    if(delivery)movers.push(delivery);
     if (v) {
       myCar.x = v.x; myCar.y = v.y; myCar.z = v.z; myCar.h = v.h; myCar.v = Math.abs(v.speed);
       movers.push(myCar);
@@ -787,6 +789,7 @@ function tick(dt, pose, fine = false) {
     peds.update(dt, pedFocus, movers);
     // ...and traffic gives way to cars the player has used, the player on foot, and anyone on a crossing
     yieldTo.length = 0;
+    if(delivery)yieldTo.push(delivery);
     for (const c of loose) yieldTo.push(c);
     if (player.mode === 'walk') {
       myFeet.x = player.pos.x; myFeet.y = player.pos.y - 1.7; myFeet.z = player.pos.z;

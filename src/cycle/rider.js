@@ -4,7 +4,7 @@ import { Batch } from '../midtown/batch.js';
 
 const vec=(...args)=>new T.Vector3(...args);
 const quat=()=>new T.Quaternion();
-const X=vec(1,0,0),Y=vec(0,1,0),I=quat();
+const X=vec(1,0,0),Y=vec(0,1,0),Z=vec(0,0,1),I=quat();
 
 function cloth(map,first,guest) {
   return new T.ShaderMaterial({
@@ -212,11 +212,21 @@ export function fitRider(model,bank,finish,guest=false) {
     const brakeFinger=[[-.31,-1.69,-2.89],[-.84,-2.03,-3.17]].map(set=>
       set.map(a=>quat().setFromAxisAngle(X,a).multiply(straight)));
     const turn=quat(),joints=[palm,quat(),quat(),quat()];
+    const lifted=quat(),open=quat(),raised=vec();
+    if(guest&&side<0)open.setFromUnitVectors(reach,vec(-.13,.944,-.31).normalize());
     arms.push((base,tilt,point,state)=>{
       turn.setFromAxisAngle(Y,-state.steer);
       palm.copy(straight).premultiply(turn);
       wrist.copy(dir).multiplyScalar(-.084).applyQuaternion(turn).add(point);
       wrist.y+=.025;
+      const hello=guest&&side<0?state.greet||0:0;
+      if(hello>0){
+        const wave=Math.sin(state.salute*13.5);
+        raised.set(-.454+.043*wave,1.573+.025*wave,-.268);
+        wrist.lerp(raised,hello);
+        lifted.setFromAxisAngle(Z,.18*wave).multiply(open);
+        palm.slerp(lifted,hello);
+      }
       arm(base,tilt,wrist,palm);
       // Curl towards the underside of the bar in the steered frame, not
       // around the model's mirrored left/right finger axes.
@@ -224,6 +234,7 @@ export function fitRider(model,bank,finish,guest=false) {
         const bendsForHand=digit===0?brakeFinger[state.brake?1:0]:bends;
         for(let i=0;i<3;i++){
           joints[i+1].copy(bendsForHand[i]).premultiply(turn);
+          if(hello>0)joints[i+1].slerp(lifted,hello*.976);
           knuckles[digit][i]?.turn(joints[i+1],joints[i]);
         }
       }

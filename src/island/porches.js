@@ -66,9 +66,30 @@ const dirs=[-1,1];
 // Leave two pedestrian widths, a parked mirror and a margin for
 // angled stoops. This matters where adjacent handrails meet.
 const clearWidth=1.75;
+// Measured at the kerb, a generous pavement can still have a tree right
+// in front of a stair. Reserve a through path behind a full iron bed,
+// including one owned by an adjoining tile that has not loaded yet.
+export function pastTrees(B,x,w,depth){
+  if(!B.streetTrees?.length)return depth;
+  const {a,b,x:X,z:Z}=B.g;
+  let limit=depth;
+  for(const [tx,tz] of B.streetTrees){
+    const u=tx-X,v=tz-Z;
+    const along=Math.abs(u*a+v*b-x);
+    if(along>w*.5+1.01)continue;
+    const d=v*a-u*b;
+    if(d<-.1||d>limit+1.85)continue;
+    const lane=B.street(tx,tz);
+    // Project both axes of a 1.412 m tree guard onto the house axes.
+    const r=lane?.ux==null?1:.706*(Math.abs(a*lane.ux+b*lane.uz)+Math.abs(a*lane.uz-b*lane.ux));
+    if(along<w*.5+r+.01)limit=Math.min(limit,d-r-.814);
+  }
+  return limit;
+}
 function space(B,city,x,w,depth,h){
   const g=B.g;
   if(depth<.31)return false;
+  if(pastTrees(B,x,w,depth)<depth)return false;
   const n=Math.max(2,Math.ceil(w/.64));
   for(let i=0;i<=n;i++){
     const u=x+w*(i/n-.5);
@@ -307,15 +328,27 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   const [wall,trim,cap,doorTint,sash,iron]=housePaint(b);
   const paint=s%5===3?[0x652420,0x264039,0x20202b,0x322d22][s%4]:doorTint;
   const w=width-.027,slots=Math.max(2,Math.min(5,openings||Math.round(w/2.716))),bay=w/slots;
-  const side=(s>>>7)&1?1:-1;
-  const centre=(s>>>3)%5===0&&slots%2===1;
-  const door=centre?0:side*(w-bay)/2;
+  let side=(s>>>7)&1?1:-1;
+  let centre=(s>>>3)%5===0&&slots%2===1;
+  let door=centre?0:side*(w-bay)/2;
   const stairW=Math.min(1.941,bay-.282);
   const doorW=Math.min(stairW-.424,1.36);
   const grid=city.island?.grid;
   if(grid&&grid.reserved(g.x,g.z,.3))return true;
   const room=Math.min(2.35,road.gap-clearWidth-.02);
-  let n=Math.min(5+((s>>>6)%3),1+Math.floor((room-.512)/.267));
+  let span=pastTrees(B,door,stairW+.105,room);
+  // Where even three treads do not fit, try the other end of the
+  // frontage. The rest of the house uses the same new door axis.
+  if(span<1.046&&span<room){
+    for(const sign of [-side,side]){
+      const axis=sign*(w-bay)/2;
+      const there=pastTrees(B,axis,stairW+.105,room);
+      if(there>span&&space(B,city,axis,stairW+.105,Math.min(there,1.046),1.5)){
+        centre=false;side=sign;door=axis;span=there;
+      }
+    }
+  }
+  let n=Math.min(5+((s>>>6)%3),1+Math.floor((span-.512)/.267));
   let run=0;
   for(;n>0;n--){
     run=.512+(n-1)*.267;

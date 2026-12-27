@@ -58,12 +58,23 @@ export function printingPress(){
     img.src=edition.data;
   }
   let material;
-  function print(parent){
+  function print(parent,folded=false){
     if(!front){
       front=document.createElement('canvas');front.width=768;front.height=512;
       ink=new T.CanvasTexture(front);ink.colorSpace=T.SRGBColorSpace;ink.anisotropy=4;
       material=new T.MeshBasicMaterial({map:ink,side:T.DoubleSide});
       typeset();
+    }
+    if(folded){
+      // A single folded page on the rack. Share the live newsprint
+      // texture with the full spread in the stoop readers' hands.
+      const sheet=new T.PlaneGeometry(.264,.345);
+      const uv=sheet.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setX(i,.5+.5*uv.getX(i));
+      const page=new T.Mesh(sheet,material);
+      page.name='The Manhattan Post • home delivery';
+      parent.add(page);
+      return page;
     }
     const sheet=new T.PlaneGeometry(.574,.393,22,5),p=sheet.attributes.position;
     for(let i=0;i<p.count;i++){

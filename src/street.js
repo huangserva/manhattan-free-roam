@@ -259,9 +259,15 @@ function makePieces() {
     const x = (i - 1.5) * 0.52;
     P.newsboxes.box(x, 0, 0, 0.1, 0.42, 0.1, IRON).box(x, 0.42, 0, 0.46, 0.62, 0.4, c).box(x, 0.62, 0.21, 0.34, 0.3, 0.02, [20, 22, 24]);
   });
-  // a planter with a clipped evergreen
-  P.planter = new Parts().box(0, 0, 0, 1.1, 0.55, 1.1, [96, 92, 86]).box(0, 0.55, 0, 0.98, 0.05, 0.98, [44, 36, 28])
-    .tube(0, 0, 0.6, 1.5, 0.46, 0.4, [34, 70, 40], 7).tube(0, 0, 1.5, 1.8, 0.4, 0.12, [34, 70, 40], 7);
+  // The body and trunk persist at distance. Leaf sprays and the metal
+  // surround stream with the nearest block, inside the very same bounds.
+  P.planter = new Parts().box(0,0,0,1.026,.074,1.026,[66,62,56])
+    .box(0,.074,0,1.07,.429,1.07,[93,94,83]).box(0,.503,0,1.1,.054,1.1,[135,131,108])
+    .box(0,.557,0,.981,.023,.981,[46,37,30])
+    .tube(0,0,.58,1.05,.061,.042,[75,50,37],6)
+    .tube(0,0,.767,1.143,.117,.323,[37,63,31],8)
+    .tube(0,0,1.143,1.459,.323,.259,[47,85,42],8)
+    .tube(0,0,1.459,1.8,.259,.025,[71,102,45],8);
   // West 50th only has a narrow strip by the kerb. Use a pair of
   // smaller copies of the same planter; derive the collider from the
   // rendered vertices just like the larger planters elsewhere.
@@ -885,7 +891,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       };
     },
     // what stands within r metres of (x, z): for finding things to look at (tools, the console)
-    near(x, z, r = 60) {
+    near(x, z, r = 60, planters) {
       const out = [];
       for (const sq of squares.values()) {
         if (Math.hypot(sq.x - x, sq.z - z) > r + CHUNK) continue;
@@ -896,6 +902,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         }
         for (const it of sq.items) {
           if (it.kerb || Math.hypot(it.x - x, it.z - z) > r) continue;
+          if(planters&&(it.piece==='planter'||it.piece==='pairedPlanter'))planters.push(it);
           const kind = it.signal ? 'signal' : it.awning ? 'awning' : it.garland ? 'garland' : it.piece;
           out.push({ kind, x: +it.x.toFixed(1), z: +it.z.toFixed(1), ...(it.awning ? { nx: +it.nx.toFixed(2), nz: +it.nz.toFixed(2), shop: SHOPS[it.shop][0] } : {}), ...(it.signal ? { a: it.a.name, b: it.b.name } : {}) });
         }
