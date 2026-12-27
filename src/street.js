@@ -7,6 +7,9 @@
 // The whole of Midtown would be millions of triangles, so only the ground near the camera exists: the
 // map is cut into squares of CHUNK metres, each square's pieces are listed once (cheap), and its meshes
 // are made when the camera comes within NEAR and thrown away beyond FAR.
+import {basketRim} from './island/wire-bin.js';
+import {clothBay} from './island/cloth.js';
+import {hidesFront} from './island/party-walls.js';
 import {detailLayer} from './island/afternoon.js';
 import {newsBoxes,fitsNewsBoxes} from './island/paper-boxes.js';
 import {notices,inkNotice,kerbNotice,mountNotice,bracket,hangNotice} from './island/kerb-signs.js';
@@ -273,7 +276,7 @@ function makePieces() {
     .tube(0, 0, 0, 0.08, 0.17, 0.17, RED).tube(0, 0, 0.08, 0.58, 0.115, 0.105, RED).tube(0, 0, 0.58, 0.66, 0.14, 0.14, RED)
     .tube(0, 0, 0.66, 0.8, 0.11, 0.03, RED).box(0, 0.36, 0.15, 0.13, 0.13, 0.12, RED).box(0.15, 0.38, 0, 0.1, 0.1, 0.1, RED).box(-0.15, 0.38, 0, 0.1, 0.1, 0.1, RED);
   // a litter basket (the green wire kind)
-  P.basket = new Parts().tube(0, 0, 0, 0.86, 0.27, 0.33, [38, 84, 56], 10).tube(0, 0, 0.86, 0.9, 0.35, 0.35, [30, 62, 44], 10);
+  P.basket = basketRim(new Parts());
   // a mailbox (the blue kind, on four short legs)
   const BLUE = [30, 62, 128];
   P.mailbox = new Parts().box(0, 0.16, 0, 0.56, 0.9, 0.5, BLUE).box(0, 1.06, 0, 0.56, 0.12, 0.42, BLUE).box(0, 1.18, 0, 0.5, 0.07, 0.28, BLUE)
@@ -634,14 +637,18 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   }
 
   // the buildings whose ground floors may carry awnings: worked out square by square, when first needed
-  for (const b of city.buildings) {
+  for (let id=0;id<city.buildings.length;id++) {
+    const b=city.buildings[id];
     if (b.lm != null || b.ts || b.wtc || b.terrace || b.st === 3 || b.h < 7) continue;
-    square(b.p[0], b.p[1]).buildings.push(b);
+    square(b.p[0], b.p[1]).buildings.push(id);
   }
   const hung = new Map();
   const dressed=new URLSearchParams(location.search).get('detail')!=='0';
-  const awningsOf = (b, out) => {
+  const awningsOf = (id, out) => {
+    const b=city.buildings[id];
     if (isRowHome(b) || (dressed && courtStyle(b))) return;
+    const fitted=dressed&&!!city.island;
+    if(fitted&&(b.m||b.nr))return;
     const p = b.p, n = p.length / 2, chance = b.st <= 1 ? 0.62 : 0.3;
     for (let i = 0; i < n; i++) {
       const x0 = p[2 * i], z0 = p[2 * i + 1], x1 = p[2 * ((i + 1) % n)], z1 = p[2 * ((i + 1) % n) + 1];
@@ -654,13 +661,25 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       if (colliders.hitPoint(mx + nx * 0.7, mz + nz * 0.7, 0.5, 3)) continue; // a party wall
       const gap = toKerb(mx + nx * 2, mz + nz * 2);
       if (gap > 7 || gap < 0.6) continue; // no street in front of it (or the wall stands in one)
+      if(fitted&&hidesFront(b,x0,z0,x1,z1))continue;
       const bays = Math.floor(E / 7.5), bay = E / bays;
       for (let k = 0; k < bays; k++) {
         if (hash(b.s, i, k) > chance) continue;
-        const L = Math.min(5.6, bay * (0.5 + 0.25 * hash(b.s + 1, i, k))), c = (k + 0.5) * bay;
+        const station=(k+.5)*bay;
+        const cloth=fitted?clothBay(b,E,station,tx*nz-tz*nx>0):null;
+        if(fitted&&!cloth)continue;
+        const L=cloth?.L??Math.min(5.6,bay*(.5+.25*hash(b.s+1,i,k))),c=cloth?.u??station;
         const x = x0 + tx * c, z = z0 + tz * c, D = 1.05 + 0.4 * hash(b.s + 2, i, k);
         // (nothing may stand where the awning hangs: the far end of it must be over open pavement)
         if (colliders.hitPoint(x + nx * D, z + nz * D, 2.6, 3.4) || toKerb(x + nx * D, z + nz * D) < 0.3) continue;
+        if(cloth){
+          // Check the sides as well as the middle before extending cloth
+          // around a corner. Keep a small inset from the actual road.
+          const edge=L*.5;
+          const clear=s=>!colliders.hitPoint(x+nx*D+tx*s,z+nz*D+tz*s,cloth.H-.106,cloth.H+.72)&&
+            toKerb(x+nx*D+tx*s,z+nz*D+tz*s)>.26;
+          if(!clear(-edge)||!clear(edge))continue;
+        }
         let clash = false;
         for (let a = -1; a <= 1 && !clash; a++)
           for (let c2 = -1; c2 <= 1 && !clash; c2++) {
@@ -671,7 +690,8 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         const hk = Math.floor(x / 6) * 8192 + Math.floor(z / 6);
         if (!hung.has(hk)) hung.set(hk, []);
         hung.get(hk).push(x, z);
-        out.push({ awning: true, x, z, tx, tz, nx, nz, L, D, H: 2.7 + 0.25 * hash(b.s + 3, i, k), shop: Math.floor(hash(b.s + 4, i, k) * SHOPS.length) });
+        out.push({awning:true,x,z,tx,tz,nx,nz,L,D,H:cloth?.H??(2.7+.25*hash(b.s+3,i,k)),
+          cloth:cloth?{...cloth,owner:id}:null,shop:cloth?null:Math.floor(hash(b.s+4,i,k)*SHOPS.length)});
       }
     }
   };
@@ -754,17 +774,25 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   }
 
   function awning(bin, it) {
-    const { x, z, tx, tz, nx, nz, L, D, H } = it, [label, colour] = SHOPS[it.shop], col = rgb(colour), under = col.map((v) => v * 0.45);
+    const {x,z,tx,tz,nx,nz,L,D,H,cloth}=it;
+    const C=cloth?.colour;
+    const col=cloth?[C>>16,C>>8&255,C&255]:rgb(SHOPS[it.shop][1]);
+    const under=col.map(v=>v*.45);
     const P = (s, y, d) => [x + tx * s + nx * d, y, z + tz * s + nz * d];
-    const part = new Parts(), h = L / 2, yb = H + 1.05, yf = H + 0.34;
+    const part=new Parts(),h=L/2,yf=H+(cloth?.256:.34),yb=yf+(cloth?.fall??.71);
     part.quad(P(-h, yb, 0.02), P(h, yb, 0.02), P(h, yf, D), P(-h, yf, D), col, [nx * 0.3, 1, nz * 0.3]);
     part.quad(P(-h, yb - 0.03, 0.02), P(h, yb - 0.03, 0.02), P(h, yf - 0.03, D), P(-h, yf - 0.03, D), under, [0, -1, 0]);
     part.quad(P(-h, yf, D), P(h, yf, D), P(h, H, D), P(-h, H, D), col, [nx, 0, nz]);
     part.quad(P(-h, yf, D - 0.02), P(h, yf, D - 0.02), P(h, H, D - 0.02), P(-h, H, D - 0.02), under, [-nx, 0, -nz]);
     for (const s of [-h, h]) {
       const out = [tx * Math.sign(s), 0, tz * Math.sign(s)];
-      part.quad(P(s, yb, 0.02), P(s, yf, D), P(s, H, D), P(s, H + 0.6, 0.02), col, out);
-      part.quad(P(s, yb, 0.02), P(s, yf, D), P(s, H, D), P(s, H + 0.6, 0.02), under, out.map((v) => -v));
+      part.quad(P(s, yb, 0.02), P(s, yf, D), P(s, H, D), P(s, H + (cloth?.294:.6), 0.02), col, out);
+      part.quad(P(s, yb, 0.02), P(s, yf, D), P(s, H, D), P(s, H + (cloth?.294:.6), 0.02), under, out.map((v) => -v));
+    }
+    if(cloth){
+      // The detailed facade supplies the matching sign, lamps and badge.
+      bin.put(part,0,0,0,1,0);
+      return;
     }
     const BULBS = [[1, 0.2, 0.15], [0.2, 1, 0.4], [1, 0.75, 0.25], [0.3, 0.55, 1], [1, 0.9, 0.7]];
     for (let s = -h + 0.12, i = 0; s <= h - 0.1; s += 0.34, i++) {
@@ -773,7 +801,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     }
     bin.put(part, 0, 0, 0, 1, 0);
     const w = Math.min(L - 0.3, 0.27 * (512 / 72));
-    bin.panel(bin.shops, x + nx * D, H + 0.17, z + nz * D, nx, nz, w, 0.27, shopAtlas.cells.get(label));
+    bin.panel(bin.shops, x + nx * D, H + 0.17, z + nz * D, nx, nz, w, 0.27, shopAtlas.cells.get(SHOPS[it.shop][0]));
   }
 
   // Lights over the road: a wire from the lamp post to a plain pole on the far pavement, a bulb every half
@@ -853,7 +881,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   function fill(sq, bin = new Bin()) {
     if (!sq.listed) {
       sq.listed = true;
-      for (const b of sq.buildings) awningsOf(b, sq.items);
+      for (const id of sq.buildings) awningsOf(id,sq.items);
       sq.buildings = null;
     }
     for (const it of sq.items) {
@@ -940,14 +968,14 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         if (Math.hypot(sq.x - x, sq.z - z) > r + CHUNK) continue;
         if (!sq.listed) {
           sq.listed = true;
-          for (const b of sq.buildings) awningsOf(b, sq.items);
+          for (const id of sq.buildings) awningsOf(id,sq.items);
           sq.buildings = null;
         }
         for (const it of sq.items) {
           if (it.kerb || Math.hypot(it.x - x, it.z - z) > r) continue;
-          if(planters&&(it.piece==='planter'||it.piece==='pairedPlanter'))planters.push(it);
+          if(planters&&(it.piece==='planter'||it.piece==='pairedPlanter'||it.piece==='basket'))planters.push(it);
           const kind = it.signal ? 'signal' : it.awning ? 'awning' : it.garland ? 'garland' : it.piece;
-          out.push({ kind, x: +it.x.toFixed(1), z: +it.z.toFixed(1), ...(it.awning ? { nx: +it.nx.toFixed(2), nz: +it.nz.toFixed(2), shop: SHOPS[it.shop][0] } : {}), ...(it.signal ? { a: it.a.name, b: it.b.name } : {}) });
+          out.push({ kind, x: +it.x.toFixed(1), z: +it.z.toFixed(1), ...(it.awning ? { nx: +it.nx.toFixed(2), nz: +it.nz.toFixed(2), ...(it.cloth ? {cloth:{...it.cloth,D:it.D}}:{shop:SHOPS[it.shop][0]}) } : {}), ...(it.signal ? { a: it.a.name, b: it.b.name } : {}) });
         }
       }
       return out;

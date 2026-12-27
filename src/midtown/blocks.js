@@ -3,12 +3,13 @@
 import {env} from '../shaders.js';
 import {useWallScans} from '../island/masonry.js';
 import {roadEdge} from '../island/kerbs.js';
+import {wireBin} from '../island/wire-bin.js';
 import {boxwood} from '../island/boxwood.js';
 import {detailLayer} from '../island/afternoon.js';
 import {BlockBatch} from './blocks-geometry.js';
 import {displayAtlas} from './blocks-atlas.js';
 import {blockMaterial} from './blocks-material.js';
-import {frontages,reserved} from './blocks-fronts.js';
+import {frontages,districtPlates,reserved} from './blocks-fronts.js';
 import {stands} from '../island/cycle-stands.js';
 import {frontSeat} from '../island/front-steps.js';
 import {callSheet} from '../neighbours/places.js';
@@ -28,7 +29,7 @@ const span=58,reach=76;
 const cell=v=>Math.floor(v/span);
 const code=(a,b)=>a*65536+b;
 const gap=(v,j)=>Math.max(j*span-v,0,v-(j+1)*span);
-const stats=()=>({shops:0,halls:0,signs:0,cabinets:0,balconies:0,porches:0,parlours:0,oriels:0,returns:0,hoods:0,archedParlours:0,archedSashes:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,stands:0,locked:0,canopies:0,covers:0,grates:0,guards:0,lofts:0,units:0,tanks:0,copings:0});
+const stats=()=>({shops:0,halls:0,signs:0,cabinets:0,balconies:0,porches:0,parlours:0,oriels:0,returns:0,hoods:0,archedParlours:0,archedSashes:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,stands:0,locked:0,canopies:0,cloth:0,baskets:0,covers:0,grates:0,guards:0,lofts:0,units:0,tanks:0,copings:0});
 
 function siteGrid(city){
   const cells=new Map();
@@ -175,10 +176,15 @@ export function cityBlocks({scene,city,player,study,street,xmas,peds,trees}){
   const clearance=stackClearance(equipment,targets);
   const stages=city.island?callSheet():[];
   const tiles=new Map(),g=new BlockBatch(),chimneys=additionalChimneys(xmas);
-  let sites,mat,enabled=true,loaded=false,active=false,queue=[],last={x:Infinity,z:0,y:0};
+  let sites,mat,nameplate,enabled=true,loaded=false,active=false,queue=[],last={x:Infinity,z:0,y:0};
   let targetCount=0,pavingSettled=false;
   function initialize(){
     sites=siteGrid(city);
+    if(city.island)nameplate=districtPlates(city,colliders,span,(i,j)=>{
+      const site=sites.get(code(i,j));
+      if(!site?.roads.length)return;
+      return {street:(...args)=>nearest(site.roads,...args)};
+    });
     mat=blockMaterial(displayAtlas());
     wallMaps().then(useWallScans).catch(e=>console.warn('Facade scans',e));
     tile(paving).then(t=>{env.uPaving.value=t.value;loaded=true;})
@@ -203,11 +209,15 @@ export function cityBlocks({scene,city,player,study,street,xmas,peds,trees}){
       }
       const pots=[];
       const awnings=street?.near(x+span/2,z+span/2,66,pots).filter(o=>o.kind==='awning')||[];
+      B.nameplate=nameplate;
       frontages(B,city,colliders,x,z,span,awnings);
       const edge=city.island?roadEdge(city.roads):null;
       sidewalk(B,site.roads,site.trees,edge);
       stands(B,site.roads,site.trees,edge,street,stages,reserved);
-      for(const pot of pots)if(B.inside(pot.x,pot.z))boxwood(g,pot);
+      for(const item of pots)if(B.inside(item.x,item.z)){
+        if(item.piece==='basket'){wireBin(g,item);slot.stats.baskets++;}
+        else boxwood(g,item);
+      }
       B.install();
       peds?.fitStreet(slot.solids);
     }else rooftop({g,stats:slot.stats,colliders,city},equipment,x,z,k*span,span);

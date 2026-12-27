@@ -1,5 +1,6 @@
 // One atlas for the whole map. Each trade has a back wall and a closer,
 // transparent display. Their independent parallax is evaluated on the glass.
+import {teaStock} from '../island/teahouse.js';
 import {hallPrints} from '../island/hall-prints.js';
 import {CanvasTexture} from 'three';
 import {shopLetters,shopFascia} from '../island/shop-lanterns.js';
@@ -26,7 +27,7 @@ const panels=[
   null, // hand-lettered Mott Street fascia
   ['FOLD EDITIONS','COPPER BEAN','STEM No. 6','WHITE BRICK','CUT & SEW','BÂTON','NEEDLE ROOM','PATINA'],
   ['PERRY PRESS','ORANGE CUP','LILAC & IVY','STUDIO 12','VILLAGE WEAVE','BROWN BUTTER','GROVE JAZZ','OCTOBER'],
-  ['EASTSIDE BOOKS','CORNER DELI','THE CUT STEM','OPEN PRINTS','NEW STITCH','GRAIN','AVENUE B SOUL','DECO'],
+  ['EASTSIDE BOOKS','CORNER DELI','THE CUT STEM','OPEN PRINTS','NEW STITCH','GRAIN','EAST SIDE SOUL','DECO'],
   null, // West 32nd Street lightbox
   ['MARQUEE','LATE SHOW','BACKSTAGE','FOOTLIGHTS','COSTUME CO.','NIGHT KITCHEN','ENCORE','ROYAL TIME'],
   ['MADISON PRESS','CAFÉ BLANC','LILY PARLOUR','EASEL','MATIN','PETIT FOUR','CHAMBER','ATELIER V'],
@@ -36,7 +37,13 @@ const panels=[
 ];
 const css=n=>'#'+n.toString(16).padStart(6,'0');
 const paper=['#f2d391','#893526','#e0a36c','#587261','#cf633f','#264649','#e9d2b4','#546179'];
-export const displayRows=13;
+const studios=[
+  ['TWO PAGES','CAFE LARK','DAISY & FIG','STUDIO 21','WARP & WEFT','BISCUIT CLUB','LP EXCHANGE','SILVER BIRCH'],
+  ['BRIAR BOOKS','GOLDEN CUP','CLOVER','LITHO HOUSE','HEM & HUE','TARTINE WORKS','HI-FI LANE','LAPIS'],
+  ['RIVER EDITIONS','DAWN ROAST','BLUE PETAL','CANVAS NINE','FINE THREAD','LITTLE ROLL','NIGHT VINYL','TIMEKEEPERS'],
+  ['CHAPTER WEST','STONE MUG','THE FERNERY','RELATED ARTS','SATIN ROW','WARM CRUST','NEON GROOVE','SABLE & PEARL']
+];
+export const displayRows=16;
 export function displayAtlas(){
   const canvas=document.createElement('canvas');
   // Four rows of room layers, a bank of 128 shallow signs and four
@@ -118,15 +125,22 @@ export function displayAtlas(){
     caseLighting(c);
     c.restore();
   }
-  for(let i=0;i<128;i++){
-    c.save();c.translate((i%4)*256,1024+32*Math.floor(i/4));
-    const family=Math.floor((i-32)/8),trade=i<32?i>>2:i%8;
+  c.save();c.translate(512,2560);
+  teaStock(c);
+  c.restore();
+  // Rows 4–7 and 11–13 share 224 nameplates. The room atlas in
+  // between them keeps its original UVs and full display resolution.
+  for(let i=0;i<224;i++){
+    c.save();c.translate((i%4)*256,(i<128?1024:1792)+32*Math.floor(i/4));
+    const family=i>=160?(i<192?2:6):Math.floor((i-32)/8),trade=i<32?i>>2:i%8;
     if(family===2||family===6){
-      shopFascia(c,family,trade);c.restore();continue;
+      shopFascia(c,family,trade,i<160?0:1+((i-160)>>3)%4);c.restore();continue;
     }
-    const row=trades[trade],text=i<32?row[i%4]:panels[family][trade];
+    const row=trades[trade],text=i<32?row[i%4]:(i>=128?studios[family-12]:panels[family])[trade];
     const style=i<32?0:(family*3+trade)%5;
-    const bg=style===2?'#ecdfbf':css(row[4]),col=style===2?'#231d1b':css(row[5]);
+    const alt=i>=128;
+    const bg=style===2?'#ecdfbf':alt?['#592422','#273637','#142839','#2e242b'][family%4]:css(row[4]);
+    const col=style===2?'#231d1b':alt?'#f8e5c1':css(row[5]);
     rect(0,0,256,32,bg);
     if(style!==1&&style!==3){
       for(const y of [2,29])rect(5,y,246,1,col);

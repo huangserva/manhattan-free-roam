@@ -1,3 +1,6 @@
+import {teaLight} from '../island/teahouse.js';
+import {shopDirectory,firstChoice} from '../island/shop-directory.js';
+import {WIN,windowPitch,glassHeight,finishCloth} from '../island/cloth.js';
 import {fireStairs} from '../island/fire-stairs.js';
 import {apertures,orderOf,loftLevels,loftBay} from '../island/lofts.js';
 import {districtAt} from '../island/boroughs.js';
@@ -15,12 +18,6 @@ import {courtStyle,court} from '../island/arcades.js';
 import {dressWindow,shopShade} from '../island/window-dress.js';
 
 const iron=0x25282a, brass=0xc9944b;
-const WIN=[
-  // Width, floor height, jamb, sill and lintel from the city's window shader.
-  [3.2,3.3,.27,.20,.80],[2.7,3,.30,.22,.78],[3,3.5,.24,.30,1.02],
-  [1.6,4,.035,.03,.985],[3,3.6,.03,.36,.86],[1.8,3.8,.10,.22,.96]
-];
-
 export function reserved(x,z){
   const e=east(x,z),n=north(x,z);
   return e>-201&&e<104&&n>-38&&n<64;
@@ -81,20 +78,38 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top,order,last,venue=false){
   }
 }
 
-function planter(B,x,foliage){
+function planter(B,x,variant,flowers){
   if(!B.clear(x,.48,.44,0,1.8))return;
   const g=B.g;
   g.box(x,.32,.797,.68,.64,.68,0x474043,0,true);
   g.box(x,.59,.83,.75,.105,.75,0x796550,0,true);
   g.top(x,.647,.46,.62,.62,0x312a26);
   for(let i=0;i<6;i++)g.face(x-.265+i*.104,.305,.802,.038,.51,0x62574e);
-  // Tiny evergreen sprays arranged around the rim. No opaque flat tree.
-  for(let j=0;j<13;j++){
-    const a=2.4*j,r=(j%6)*.049;
-    const X=x+Math.cos(a)*r,Z=.46+Math.sin(a)*r;
-    const h=.38+(5-j%6)*.045;
-    g.lathe(X,Z,5,[[.64,.138,foliage[j%3]],[.64+h,.004,0]]);
+  // Vary the profile independently of the trade and keep every spray
+  // inside the planter's existing 75 cm footprint.
+  const lips=variant&16?0x8b6d56:0x9a815a;
+  for(const s of [-1,1]){
+    g.box(x+s*.351,.339,.817,.036,.48,.704,0x554539,0,true);
+    g.face(x+s*.351,.527,.819,.026,.026,lips,1);
   }
+  g.box(x,.075,.81,.71,.052,.71,lips,1,true);
+  g.box(x,.625,.835,.75,.024,.75,lips,1,true);
+  g.lathe(x,.46,8,[[.643,.123,0x223723],[.858,.185,0x2b4324],[1.012,.025,0]]);
+  const {x:X,z:Z,a,b}=g,key=mixSeed(variant);
+  const u=X+a*x-b*.46,v=Z+b*x+a*.46;
+  for(let j=0;j<23;j++){
+    const t=mixSeed(key+217*j),angle=(key%54)*.113+j*2.39996;
+    const c=Math.cos(angle),s=Math.sin(angle),tier=j<11?0:j<19?1:2;
+    const r=[.228,.171,.076][tier],h=[.25,.315,.264][tier]+((t>>>12)%29)*.001;
+    const width=[.235,.278,.217][tier];
+    const start=[.63,.715,.821][tier],tip=[.06,-.008,-.05][tier];
+    const tone=key&4?0x378800:0x995f00;
+    g.frame(u-r*s,v+r*c,c,s);
+    g.quad(-width/2,start,0,width,0,0,0,h,tip,tone,108+(t%4));
+    if(flowers&&j%2===0)
+      g.face(0,start+h*.9,tip+.021,.108,.092,j%3?0x633000:0xe00000,14);
+  }
+  g.frame(X,Z,a,b);
   B.solid('shop planter',x,0,.46,.75,1.12,.75);
   B.stats.planters++;
 }
@@ -112,21 +127,15 @@ function rail(B,x,w){
   B.stats.rails++;
 }
 
-const localFamily=[
-  'battery seaport yards','wall wtc tribeca','chinatown','soho flatiron chelsea union',
-  'village greenwich','east les murray','korea','times kitchen lincoln fifty',
-  'ues mile turtle york','uws park valley columbia','harlem sugar hamilton',
-  'spanish washington fort inwood'
-].reduce((lookup,group,i)=>{
-  for(const id of group.split(' '))lookup[id]=i;
-  return lookup;
-},{});
 function shop(B,w,H,k,cover,variant,district,depth){
   const {g}=B,room=k>>2,[,,,,colour,trim]=trades[room];
   const cabinet=cover?null:cabinetStyle(district,room,variant);
   const pier=H>4.5?0xbdb3a0:0x987e68;
-  const glassTop=H>4.5?3.6:3.18;
-  const glow=[0xffeede,0xfff8eb,0xdecfc0,0xdfedff][variant%4];
+  const glassTop=glassHeight(H);
+  const first=firstChoice(district,room,variant,cover?.cloth||cabinet);
+  const ink=B.nameplate?.(g.x,g.z,variant,room,first)??first;
+  const tea=district==='chinatown'&&room===1&&(ink===49||ink>=160&&ink<192);
+  const glow=tea?(ink===49?0x020101:0x261712):[0xffeede,0xfff8eb,0xdecfc0,0xdfedff][(variant+ink)%4];
   const signY=glassTop+.49, doorWidth=Math.min(w*.32,1.63);
   const inner=w/2-.36;
   const door=w<6.4?0:(variant%3-1)*(inner-doorWidth/2-.19);
@@ -171,16 +180,20 @@ function shop(B,w,H,k,cover,variant,district,depth){
   if(variant%3===2)for(const y of [.98,1.53,2.08])g.face(door,y,.064,doorWidth,.028,trim,1);
   const signWidth=Math.min(w-.76,5.77);
   g.box(0,signY,.101,w-.584,.86,.081,colour);
-  if(!cover)g.face(0,signY,.111,signWidth,Math.min(.75,signWidth/7.8),0xffffff,
-    cabinet||variant%5<3?112+localFamily[district]*8+room:20+k);
-  else g.face(0,signY,.111,w-.64,.042,trim,1);
+  if(!cover||cover.cloth){
+    const panel=first<32?20+first:80+first;
+    const faceStart=g.count;
+    g.face(0,signY,.111,signWidth,Math.min(.75,signWidth/7.8),ink*65536+0xffff,panel);
+    if(cover?.cloth)finishCloth(B,cover.cloth,room,faceStart);
+  }else g.face(0,signY,.111,w-.64,.042,trim,1);
   if(H>4.5){
     g.face(0,5.11,.056,w-.63,.82,0x3d4b53,3);
     const n=Math.ceil(w/1.44);
     for(let i=1;i<n;i++)g.face((i/n-.5)*(w-.62),5.11,.071,.093,.85,pier);
   }
   const patio=room===1||room===2||room===5;
-  if(!cover&&!mountCabinet(B,w,H,depth,cabinet)){
+  const accent=!cover&&tea&&teaLight(B,w,glassTop,depth,variant);
+  if(!cover&&!mountCabinet(B,w,H,depth,cabinet)&&!accent){
     const shade=depth>1.67&&(patio?variant%5!==1:variant%6===1)&&
       shopShade(B,w,glassTop+.018,colour,trim,variant);
     if(!shade&&!cabinet)tradeSign(B,w,glassTop,room,variant,depth);
@@ -188,7 +201,7 @@ function shop(B,w,H,k,cover,variant,district,depth){
   B.solid('shop front',0,0,.069,w,H,.138);
   if(w>=6.4&&variant%3!==0){
     const side=door>0?-1:1;
-    if(room===2||variant%5===1)planter(B,side*(inner-.53),[0x264c36,0x435938,0x356452]);
+    if(room===2||variant%5===1)planter(B,side*(inner-.53),variant,room===2);
     else if(variant%4===0)rail(B,side*(inner-.37)/2,inner-.89);
   }
   B.stats.shops++;
@@ -199,6 +212,16 @@ const palette={
   'West 48th Street':[6,5,0,1,6,2,7,6],
   Broadway:[6,3,1,6,5,7,0,4],
 };
+export function districtPlates(city,colliders,span,siteAt){
+  return shopDirectory((i,j,register)=>{
+    const area=siteAt(i,j);
+    if(!area)return;
+    const x=i*span,z=j*span;
+    const B={stats:{},register,street:area.street,
+      inside:(X,Z)=>X>=x&&X<x+span&&Z>=z&&Z<z+span};
+    frontages(B,city,colliders,x,z,span,[]);
+  },span);
+}
 export function frontages(B,city,colliders,x0,z0,span,awnings){
   const ids=new Set();
   for(let x=Math.floor(x0/40)*40;x<x0+span;x+=40)for(let z=Math.floor(z0/40)*40;z<z0+span;z+=40){
@@ -213,7 +236,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
     const order=orderOf(b,isRowHome(b),district);
     const lobby=isRowHome(b)?0:courtStyle(b,district);
     const p=b.p,st=b.st||0,gf=st<2?4.3:5.8;
-    const step=WIN[st][0]*(.9+.2*(((b.s/1000)*7.3)%1));
+    const step=windowPitch(b);
     let area=0,accepted=false;
     for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)area+=p[j]*p[i+1]-p[i]*p[j+1];
     const delta=area<0?2:-2;
@@ -233,7 +256,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         if(v&&Math.abs(v.d(X,Z))<.36&&Math.abs(v.u(X,Z))<width/2+3.73){
           // The opening and its interaction volume end at 4.16 m. Keep
           // the exterior above it continuous, including on streamed shops.
-          if(order&&v.matches(x,z,p[j],p[j+1])){
+          if(!B.register&&order&&v.matches(x,z,p[j],p[j+1])){
             B.g.frame(X,Z,ux,uz);
             windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0),order,n,true);
             accepted=true;
@@ -245,11 +268,22 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         const road=B.street(X,Z,nx,nz)||(b.ts?{name:'Broadway',gap:7}:null);
         if(!road||road.gap<.65||(!b.ts&&road.gap>14))continue;
         if(colliders.hitPoint(X+nx*.46,Z+nz*.46,.28,3)||colliders.hitPoint(X+nx*2,Z+nz*2,.28,3))continue;
-        const cover=awnings.some(a=>Math.abs((a.x-X)*nx+(a.z-Z)*nz)<.27&&
-          Math.abs((a.x-X)*ux+(a.z-Z)*uz)<width/2+1.39&&a.nx*nx+a.nz*nz>.9);
+        // Two ground-floor footprints can have the same centre to within
+        // the 10 cm street index. Give only one of them the actual frame.
+        const cover=awnings.find(a=>(!a.cloth||a.cloth.owner===id)&&Math.abs((a.x-X)*nx+(a.z-Z)*nz)<.27&&
+          Math.abs((a.x-X)*ux+(a.z-Z)*uz)<(a.cloth?.095:width/2+1.39)&&a.nx*nx+a.nz*nz>.9);
         const originalIndex=id+(id>=city.island?.frontShift?1:0);
         const key=(Math.imul(originalIndex,7)+i*11+131*b.s+k*19)>>>0;
         const shopType=palette[road.name]?.[key%8]??(key%8);
+        if(B.register){
+          // A canvas shell can depend on which road was streamed first.
+          // Shop identities depend only on static sites and street styles.
+          if(!isRowHome(b)&&!lobby){
+            const first=firstChoice(district,shopType,key,district==='chinatown'||district==='korea');
+            B.register(X,Z,key,shopType,district,first);
+          }
+          continue;
+        }
         B.g.frame(X,Z,ux,uz);
         if(lobby&&!cover)court(B,b,width-.012,gf,lobby,k);
         else if(!addPorch(B,b,width,gf,key,road,cover,city,to-from,k))

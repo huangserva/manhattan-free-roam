@@ -11,29 +11,44 @@ const glass=['#12566e','#62342f','#ac4458','#303747','#6f3645','#995030','#23326
 const mott=['墨林書房','蘭亭茶室','春華花店','明月畫廊','華埠綢莊','金杏餅家','南音唱片','古玉珠寶'];
 const west32=['달빛서점','마루커피','나래꽃집','여울화랑','모아의류','서울제과','별빛음반','하늘보석'];
 const business=['BOOKSHOP','COFFEE HOUSE','FLOWERS','GALLERY','FABRICS','BAKERY','RECORDS','JEWELRY'];
-export function shopFascia(c,family,k){
-  const red=family===2,local=(red?mott:west32)[k];
-  const bg=(red?lacquer:glass)[k],ink=red?'#ffdf93':'#fff9df';
+const hanzi=[mott,
+  ['松風書局','和記茶舍','如意花坊','青藤畫社','錦興布行','玉樓餅家','港灣唱片','永順金行'],
+  ['長樂書屋','金泉茶樓','映月花藝','海棠畫廊','新華絲綢','桂芳餅店','行雲音像','福星珠寶'],
+  ['小橋書局','晨光茶館','翠園花店','華光畫苑','霞彩綢緞','金桃西餅','明珠唱片','寶和金行'],
+  ['雲山書店','竹園茶莊','東方花室','松柏藝廊','彩雲布莊','福記餅家','玉泉唱片','玉蘭珠寶']];
+const hangul=[west32,
+  ['산길서점','구름커피','가을꽃집','다온화랑','소담의류','달빛제과','마을음반','고운보석'],
+  ['노을서점','바다커피','수풀꽃집','새벽화랑','반달의류','한별제과','봄날음반','한빛보석'],
+  ['솔잎서점','소리커피','모래꽃집','하늘화랑','아침의류','나무제과','우리음반','은빛보석'],
+  ['정원서점','하루커피','이슬꽃집','언덕화랑','봄날의류','고운제과','해솔음반','솔잎보석']];
+const paper=['#f9d409','#eedbb5','#80a68d','#fbedd1','#debea3'];
+const jade=['#b11d13','#1a3129','#8d271f','#2b4554','#4f2422'];
+export function shopFascia(c,family,k,version=0){
+  const red=family===2,local=(red?hanzi:hangul)[version][k];
+  const lit=version===1||version===3;
+  const bg=version?(lit?paper[version]:jade[(k+version)%5]):(red?lacquer:glass)[k];
+  const ink=lit?jade[(k+version)%5]:red?'#ffdf93':'#fff9df';
   c.fillStyle=bg;c.fillRect(0,0,256,32);
   c.textBaseline='middle';c.textAlign='center';
   c.fillStyle=ink;
   if(red){
-    for(const y of [2,29])c.fillRect(3,y,249,1);
+    if(version%2===0)for(const y of [2,29])c.fillRect(3,y,249,1);
     for(const x of [11,245]){
+      if(lit){c.fillRect(x-2,5,4,22);continue;}
       c.save();c.translate(x,16);c.rotate(.7854);
       c.fillRect(-5,-5,10,10);c.fillStyle=bg;c.fillRect(-3,-3,6,6);c.restore();
     }
-    c.font='bold 22px "Songti TC", "Noto Serif TC", serif';
+    c.font=version%2?'bold 21px sans-serif':'bold 22px "Songti TC", "Noto Serif TC", serif';
     for(let i=0;i<4;i++)c.fillText(local[i],40+i*27,16.5,23);
     c.fillRect(136,7,1,18);
   }else{
-    c.fillStyle='#fff8e8';c.fillRect(123,0,133,32);
+    c.fillStyle=ink;c.fillRect(123,0,133,32);
     c.fillRect(0,0,10,32);
     c.font='bold 22px "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
     c.fillText(local,66,17,98);
     c.fillStyle=bg;
     c.beginPath();c.arc(235,16,8,0,2*Math.PI);c.fill();
-    c.fillStyle='#fff8e8';c.beginPath();c.arc(235,16,3,0,2*Math.PI);c.fill();
+    c.fillStyle=ink;c.beginPath();c.arc(235,16,3,0,2*Math.PI);c.fill();
     c.fillStyle=bg;
   }
   c.font=red?'bold 13px Georgia':'bold 14px Arial';

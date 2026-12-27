@@ -104,6 +104,27 @@ export function blockMaterial(map){
           col*=1.-.39*line(wall-.366,.006,aa);
           col=mix(col,light*vec3(.82,.88,.98),uSnow*.66);
         }
+      }else if(id==242.){
+        vec2 r=q*vec2(4.,15.);
+        vec2 wire=abs(fract(vec2(r.x+r.y,r.y-r.x))-.5);
+        float ink=min(wire.x,wire.y);
+        float cover=1.-smoothstep(.039,.089+aa*2.,ink);
+        float high=1.-smoothstep(.012,.065,aa);
+        float fade=mix(.27,cover,high);
+        col=mix(vec3(.079,.128,.103),col*(1.33-.39*q.y)+.075,fade);
+      }else if(id==243.){
+        float rib=.74+.26*sin(q.x*3.142);
+        float band=sin(wp.y*120.)*(1.-smoothstep(.01,.073,aa));
+        col=(col+.08*dye+uNight*vec3(.82,.19,.04))*(rib+.073*band);
+      }else if(id==244.){
+        // Scalloped cotton valance, with a double stitched edge. Fade
+        // canvas folds once the whole strip occupies fewer than six pixels.
+        float lobe=sqrt(max(.0,1.-4.*p.x*p.x));
+        float edge=.792+.204*lobe-q.y;
+        if(edge<.0)discard;
+        float rib=1.-smoothstep(.023,.151,aa);
+        col*=.94+rib*(.108*lobe-.11*line(p.x-.44,.017,aa));
+        col=mix(col,vec3(.86,.693,.419)*(light+.09),rib*line(edge-.057,.022,aa*.46));
       }else if(id==249.){
         // An index in the red byte selects the two-sided sign above the
         // walk. Diffuse lacquer picks up sun, acrylic lights at dusk.
@@ -130,8 +151,9 @@ export function blockMaterial(map){
         vec3 enamel=texture2D(uPorch,(at+clamp(q,.016,.984))*.25).rgb;
         col=enamel*(.46+.7*light+.45*uNight);
       }else if((id>=20.&&id<60.)||id>=112.){
-        float k=id>=112.?id-80.:id-20.;
-        vec2 at=vec2(mod(k,4.),floor(k*.25));
+        float k=floor(dye.r*255.+.5);
+        if(k>223.)k=id>=112.?id-80.:id-20.;
+        vec2 at=vec2(mod(k,4.),floor(k*.25)+24.*step(127.5,k));
         vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.25,1./${displayRows*8}.)+vec2(0.,4./${displayRows}.)).rgb;
         col=sign*(.58+.5*light+.42*uNight);
       }else if(id==18.){
@@ -171,16 +193,31 @@ export function blockMaterial(map){
           shelf=variant==3.?kind:(variant==5.?3.:32.+variant-step(3.5,variant));
           wall=p*vec2(.89,.86)+.50+parallax*.054;
         }
+        // Slot 42 is divided into two tea room walls and a lower,
+        // transparent strip. Keep the pot on the moving foreground plane.
+        bool tea=kind==1.&&dye.r<.21;
+        if(tea){
+          shelf=42.;
+          float scroll=variant==(dye.r>.09?5.:1.)?1.:0.;
+          wall=vec2(.5*(scroll+clamp(wall.x,.03,.97)),.656*clamp(wall.y,.03,.97));
+        }
         vec3 room=display(wall,shelf).rgb;
         vec2 pane=vec2(.90,.93)*p+.50+parallax*.026;
         if(variant==5.)pane.x=.69+.51*p.x+parallax.x*.025;
         if(hifi)pane=p*.96+.50+parallax*.021;
-        vec4 objects=display(pane,kind+8.);
+        float counter=kind+8.;
+        if(tea){
+          counter=42.;
+          pane=vec2(pane.x,clamp(.704+.63*(pane.y-.413),.698,.98));
+        }
+        vec4 objects=display(pane,counter);
         float onShow=variant==3.||(!hifi&&variant==5.)?1.:0.;
+        if(tea)onShow=variant==3.||variant==1.?1.:0.;
         objects.a*=onShow;
         float reveal=.55+.45*smoothstep(0.,.132,min(min(q.y,1.-q.y),min(q.x,1.-q.x)));
         float recess=.62+.38*clamp(facing+.14,0.,1.);
-        vec3 interior=mix(room*recess,objects.rgb,objects.a)*dye*reveal;
+        vec3 tint=tea?(dye.r>.09?vec3(1.,.9,.83):vec3(.87,.94,.98)):dye;
+        vec3 interior=mix(room*recess,objects.rgb,objects.a)*tint*reveal;
         interior*=mix(vec3(.76,.78,.84),vec3(1.,.977,.948),.63*onShow+.37*hero);
         // The shade sits behind the glass, so street reflections cross it.
         float roll=.082+.082*step(1.5,variant)+.12*(1.-onShow)*(1.-hero);
