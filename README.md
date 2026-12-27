@@ -4,15 +4,29 @@
 
 [![曼哈顿西村，秋天。第一人称骑行实机画面，沿佩里街穿过树影和褐石住宅](src/island/perry.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride)
 
-出发前先按一下 `L`。左边的街坊会吹出一串泡泡，二楼浇花的人也会抬手。按住 `W` 沿佩里街往前骑，碰到转篮球、拍照、画画、抛橘子的街坊，再响一次铃，记得回头看看台阶上那份报纸。
+[从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)，先停在原地按一下 `L`，手机轻点车铃。穿橙色外套的送报员把早报抛向左边的台阶。等住户坐下读报，再响一次铃。按 `I` 看看这期《The Manhattan Post》的头版。
 
-- **集齐五张照片**　左上角出现街坊的名字时按 `L`，手机点车铃。按 `I` 打开「街坊相册」，选择「我的相册」，打开照片即可查看和保存纪念卡。[怎么玩](ISLAND.md#街坊相册)
-- **去苏荷看街角**　从[斯普林街](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)出发，在默瑟街的路口抬头看。浅色铸铁柱把宽窗一扇扇隔开，街对面是红砖拱窗。转过车把，看看对街的倒影。
-- **让摄影师给你拍张照**　骑到[佩里街摄影师面前](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-snap&lang=zh)，停稳、松开刹车，再按 `L`。她举起相机时，你会抬手入镜。在「我的相册」选她的照片，点「看骑行照」，再点「展出骑行照」就能在橱窗里看到骑车的自己。
-- **让画家画下你**　拍完照沿佩里街往前骑约 70 米，到[画架](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-ink&lang=zh)旁再按一次 `L`。画家会把刚拍的骑行照画成版画。在「我的相册」选画家，点「看画作」就能保存或展出。
-- **把照片挂进橱窗**　在「我的相册」里选一张照片，点「去照相馆看展」。走进店里，柜台后面的晾晒线上也有你的作品。照片保存在当前浏览器里。
-- **和送报员打个招呼**　佩里街出发时按 `L`，注意右前方骑自行车的人。台阶前没有人车挡路时，他会把报纸扔上台阶。停车看一会儿，等住户坐下看报，再按一次 `L` 拍下他挥手的样子。按 `I` 读早报，把这张头版存下来，或者照着提示骑去找下一位街坊。
-- **在路边发现你的照片**　沿街找一排彩色报箱。拍过街坊后，骑车停在报箱前，看到「街角报箱」时按 `L`，就能读到印着自己照片的早报。
+按住 `W` 往前骑。沿途会遇见吹泡泡、转篮球、拍照、画画和抛橘子的五个人。左上角出现街坊的名字时，响铃就能给他们留影。在「街坊相册」里切换到「我的相册」，打开照片就能保存这条街的纪念卡。路上遇到一排彩色报箱，停下看向蓝色的那只，出现「街角报箱」时按 `L` 也能读报。[街坊相册玩法](ISLAND.md#街坊相册)
+
+### 从摄影师到画家，沿街骑 70 米
+
+| 摄影师拍下的骑行照 | 下一站，画家做的版画 |
+| :---: | :---: |
+| [![摄影师拍到骑手驶过佩里街的红砖住宅](docs/island/perry-portrait.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-snap&lang=zh) | [![同一趟游戏里的限色版画](docs/island/perry-print.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-ink&lang=zh) |
+
+1. 在[摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-snap&lang=zh)身旁响铃。骑着经过可以拍到上图那样的动态照片。停稳后放开刹车再响铃，骑手会抬手入镜。
+2. 继续往前骑约 70 米，在画架旁再响一次铃。打开「我的相册」，选画家，点「看画作」。画面取自刚才那张骑行照。
+3. 点「展出画作」，你就会来到照相馆的橱窗前。想换成骑行照，在摄影师的照片里点「看骑行照」和「展出骑行照」。想展出一张街坊照，选中后点「去照相馆看展」。往右走到店门口，进去看看柜台后的晾晒线。相册保存在当前浏览器中。
+
+### 在苏荷，抬头看看消防梯
+
+[![斯普林街的铸铁立柱、宽窗和沿街店面，游戏内实机截图](docs/island/spring-street.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)
+
+[从斯普林街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)，在路口向左上方看。铸铁立柱从店面上方一直排到屋檐。转过身，对面红砖楼的窗户上有一道道浅拱。沿街骑过去，玻璃里的倒影跟着视角移动。
+
+### 换条路线
+
+
 - **约人骑一段**　进[中央公园](https://huangserva.github.io/manhattan-free-roam/?start=park&lang=zh)先响铃，等骑友回应后一起骑 200 米。
 
 - **想边骑边看风景**　在「全岛地图 → 骑行」中选择「轻松跟骑」，按住 `W` 踩踏板，自行车沿路线转弯。按 `A` 或 `D` 可以随时自己掌握方向，遇到行人或来车请用 `Space` 刹车。这一模式不计入个人最佳成绩。
