@@ -12,6 +12,7 @@ import { localLightMap } from './island/lighting.js';
 import { addIslandIcons, iconSites } from './island/icons.js';
 import { streetContacts } from './cycle/contact.js';
 import { installCycle } from './cycle/index.js';
+import { RideResolution } from './cycle/resolution.js';
 import { islandGame } from './island/game.js';
 import { Colliders, Tops } from './collide.js';
 import { SolidField } from './contacts.js';
@@ -649,12 +650,30 @@ const quality = {
     this.wait = 4;
   },
   // ms: how long the last frame took, as the screen saw it
+  ride: new RideResolution(),
+  riding: false,
   frame(ms) {
+    const riding = !!(player?.active && player.cycling);
+    if (this.riding !== riding) {
+      this.riding = riding;
+      this.times.length = 0;
+      this.ride.reset();
+      this.calm = 0;
+      this.tried = -1;
+    }
     if (this.wait > 0) return this.wait--;
     this.times.push(ms);
     if (this.times.length < 30) return;
     const sorted = this.times.slice().sort((x, y) => x - y), typical = sorted[15];
     this.times.length = 0;
+    if (riding) {
+      const next = this.ride.sample(this.step, sorted, this.steps.length - 1);
+      if (next !== this.step) {
+        this.step = next;
+        this.apply();
+      }
+      return;
+    }
     const seconds = (typical * 30) / 1000;
     if (typical > 21.5 && this.step < this.steps.length - 1) {
       // under about 47 frames a second: one step down (two if far under)
