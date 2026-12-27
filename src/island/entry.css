@@ -27,3 +27,18 @@ body.has-island:not(.paused,[data-ride]) #overlay.ready #ride-now:hover{backgrou
   .has-island #overlay .card h1{font-size:40px;margin:9px 0}
   .has-island #overlay #overlay-text{margin-top:10px}
 }
+#overlay #browse-shops{display:none}
+body.has-island:not([data-shop="shops"]) #overlay.ready #browse-shops{
+  display:inline-block;color:#ffda84;font-weight:650;
+  text-decoration-color:#ffda84a6
+}
+body[data-shop="shop"] #overlay .card h1{
+  font-size:clamp(36px,5.2vw,86px);letter-spacing:0;overflow-wrap:anywhere
+}
+@media(max-width:700px),(max-height:520px){
+  body[data-shop="shop"] #overlay .card h1{font-size:clamp(26px,7vw,35px)}
+  #overlay #entrances{column-gap:14px}
+}
+body[data-shop] #overlay:not(.ready){
+  background:var(--shade),#161c1d url('./books.webp') center / cover no-repeat
+}

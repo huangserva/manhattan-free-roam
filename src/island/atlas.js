@@ -1,4 +1,5 @@
-import {L} from '../lang.js';
+import {L,EN} from '../lang.js';
+import {doorLink} from './shop-link.js';
 import {districtAt,districtHere,shopKinds,distance,metres} from './boroughs.js';
 import {courses,timeLabel} from './courses.js';
 import {streetMap} from './cartography.js';
@@ -72,6 +73,16 @@ export function createAtlas(ctx,api){
   canvas.tabIndex=0;canvas.setAttribute('aria-label',L('拖动地图，点选街道。方向键移动，回车选点。','Pan or tap a street. Arrow keys to pan. Enter to select.'));
   const deck=element('div',pane,'mh-zoom');
   const legend=element('div',pane,'mh-legend');
+  const area=element('select',pane,'mh-district');
+  area.setAttribute('aria-label',L('按街区查找门店','Filter shops by neighborhood'));
+  area.hidden=true;
+  function refreshDistricts(){
+    area.replaceChildren(new Option(L('全岛门店','All shops')+' · '+book.locations.length,''));
+    for(const d of book.districts){
+      const earned=d.shops.filter(s=>book.wins.has(keyOf(s))).length;
+      area.add(new Option(name(d)+' · '+earned+'/'+d.shops.length,d.id));
+    }
+  }
   const note=element('div',pane,'mh-credits','© OpenStreetMap contributors');
   const detail=element('section',dlg,'mh-detail');
   detail.setAttribute('aria-live','polite');
@@ -143,6 +154,7 @@ export function createAtlas(ctx,api){
     const q=clean(search.value),kind=tab==='shops'?types.value:'';
     const items=byTab[tab].filter(o=>{
       if(kind&&o.kind!==kind)return false;
+      if(tab==='shops'&&area.value&&o.district.id!==area.value)return false;
       if(tab==='events'){
         const cat=gallery.value;
         if((cat==='artworks')===isPrint(o))return false;
@@ -171,6 +183,8 @@ export function createAtlas(ctx,api){
     tab=key;
     for(const [id,b] of markers)b.setAttribute('aria-pressed',id===key?'true':'false');
     dlg.dataset.view=key;
+    area.hidden=key!=='shops';area.value='';
+    legend.hidden=!area.hidden;
     search.value='';types.value='';types.hidden=key!=='shops';search.placeholder=inputLabel[key];
     gallery.hidden=key!=='events'||!prints.length;
     gallery.value='artworks';
@@ -207,7 +221,7 @@ export function createAtlas(ctx,api){
       const j=book.jobs.find(j=>j.id===o.id);
       if(j)button(quick,'',L('看看委托','Errand'),()=>select('jobs',j));
       button(quick,'',L('附近店铺','Shops'),()=>{
-        switchTab('shops',false);search.value=o.n;refresh();
+        switchTab('shops',false);area.value=o.id;refresh();
         const s=matches.find(s=>s.district.id===o.id);if(s)select('shops',s);
       });
       trailButton(o);
@@ -284,6 +298,7 @@ export function createAtlas(ctx,api){
     if(titleNumber)element('span',heading,'',titleNumber);
     element('h3',heading,'',title);
     element('small',heading,'',subtitle);
+    if(type==='shops')doorLink(heading,o,EN);
     element('p',block,'',line);
     map.queue();
   }
@@ -308,7 +323,7 @@ export function createAtlas(ctx,api){
     const p=player.vehicle||player.pos;
     origin={x:p.x,z:p.z};
     dlg.showModal();
-    galleryChoices();
+    galleryChoices();refreshDistricts();
     progress.replaceChildren();
     for(const [text,total] of [
       [L('街区','Districts'),book.stops.size+'/'+book.districts.length],
@@ -336,7 +351,7 @@ export function createAtlas(ctx,api){
     if(e.target!==search&&e.code==='KeyI'&&!e.repeat){e.preventDefault();close();}
     e.stopPropagation();
   });
-  search.oninput=types.onchange=()=>{refresh();if(matches.length)select(tab,matches[0]);else{quick.replaceChildren();detail.replaceChildren();plan=job=point=null;}};
+  area.onchange=search.oninput=types.onchange=()=>{refresh();if(matches.length)select(tab,matches[0]);else{quick.replaceChildren();detail.replaceChildren();plan=job=point=null;}};
   gallery.onchange=()=>{search.value='';search.oninput();};
   search.onkeydown=e=>{if(e.key==='Enter'&&matches.length){select(tab,matches[0]);search.blur();}};
   window.addEventListener('resize',()=>{if(dlg.open){map.resize();map.queue();}});

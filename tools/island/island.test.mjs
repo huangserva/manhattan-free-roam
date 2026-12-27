@@ -13,6 +13,7 @@ import {rideJournal,themes} from '../../src/island/journal.js';
 import {perry,courses,layout,onRoad,timeTrial,timeLabel} from '../../src/island/courses.js';
 import {sample,nextTurn,toDoor} from '../../src/island/turns.js';
 import {directory} from '../../src/midtown/addresses.js';
+import {shareDoor,resolveDoor} from '../../src/island/shop-link.js';
 import {crossingTest} from '../../src/island/crosswalks.js';
 const read=n=>JSON.parse(readFileSync(new URL('../../public/'+n+'.json',import.meta.url),'utf8'));
 const city=expandCity(read('city'),read('island/island'),read('island/shops'),read('island/banks'),read('island/prints'));
@@ -22,6 +23,28 @@ const streets=new Streets(city.roads);
 const points=opt=>p=>streets.closest(p,{...opt,ground:true});
 const street=points({prefer:'ride',filter:onRoad});
 const book=(store=null)=>fieldBook(shops,[],store,prints);
+
+test('A shop invitation keeps only the official entrance, its own door and language',()=>{
+  const b=book();
+  const west=directory.map(([name],id)=>({id,name}));
+  for(const s of west)b.sites.set(keyOf(s),s);
+  const all=[...shops,...west],seen=new Set();
+  for(const s of all) {
+    const target=new URL(shareDoor('https://game.example/manhattan/?touch=0&start=park&x=200#old',s,false));
+    assert.equal(target.pathname,'/manhattan/');
+    assert.equal(target.hash,'');
+    assert.equal(target.search,'?start=shop&door='+keyOf(s)+'&lang=zh');
+    assert.equal(resolveDoor(b,target.searchParams.get('door')),s);
+    seen.add(target.href);
+  }
+  assert.equal(seen.size,2987);
+  assert.equal(resolveDoor(b,null).name,'Fountain Dock');
+  assert.equal(resolveDoor(b,'iikr3y2'),resolveDoor(b,null));
+  assert.equal(shareDoor('https://game.example/',west[1],true),'https://game.example/?start=shop&door=w1&lang=en');
+  for(const id of ['','west','w33','__proto__','1','400,100','https://game.example/'])assert.equal(resolveDoor(b,id),null);
+  assert.equal(b.wins.size,0);
+  assert.equal(b.task,null);
+});
 
 test('Every open address uses a separate host, a stable ID and a street-level doorway',()=>{
   assert.equal(shops.length,2955);

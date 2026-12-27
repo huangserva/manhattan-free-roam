@@ -1,5 +1,6 @@
-import { L } from './lang.js'; // (first: it puts the page into the visitor's language)
+import { L, EN } from './lang.js'; // (first: it puts the page into the visitor's language)
 import * as THREE from 'three';
+import {shopEntrance} from './island/shop-link.js';
 import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shaders.js';
 import { buildCity, buildingsMesh } from './city.js';
 import { buildingMaterial } from './shaders.js';
@@ -57,6 +58,7 @@ const overlayTitle = $('overlay-title');
 const overlayText = $('overlay-text');
 
 const entry = document.body.dataset.entry;
+const shopEntry = document.body.dataset.shop;
 const winterMode = entry === 'winter';
 const packs = $('overlay-packs');
 let failed = false;
@@ -103,7 +105,7 @@ if (useTouch) {
   document.body.classList.add('touch');
   if (document.body.dataset.ride === 'park') document.querySelector('.quarter-script').textContent =
     L('向上推住左侧摇杆，沿着林荫路跟骑。遇到行人请点按刹车让行。','Hold the left stick forward to follow the loop. Tap Brake to let walkers cross.');
-  if (entry === 'winter' && !document.body.dataset.ride) document.querySelector('.quarter-script').textContent =
+  if (entry === 'winter' && !document.body.dataset.ride && !shopEntry) document.querySelector('.quarter-script').textContent =
     L('在西 50 街寄出雪夜明信片，或从西村出发骑行。点按「全岛」就能查找店铺和委托。','Send a postcard on West 50th or ride from the Village. Tap Guide for shops and errands.');
   if (entry === 'xmas') document.querySelector('.quarter-script').textContent =
     L('穿过天使长廊。从 ••• 乘坐雪橇，向烟囱投递礼物。','Walk the Channel Gardens. Ride the sleigh via ••• to deliver gifts.');
@@ -338,7 +340,8 @@ function pause(showMenu=true) {
   if (locked()) document.exitPointerLock?.();
 }
 let rideStart = !!document.body.dataset.ride;
-function start() {
+let browseStart=false;
+function start(view) {
   if (!player || !overlay.classList.contains('ready') || nav?.searching) return;
   if (paused) {
     paused = false;
@@ -346,12 +349,21 @@ function start() {
     document.body.classList.remove('paused');
     clock.getDelta();
   }
-  if(rideStart){if(!player.cycling)island?.perry();rideStart=false;}
+  if(rideStart){
+    browseStart=false;
+    if(!player.cycling)island?.perry();
+    rideStart=false;
+  }
   player.active = true;
   audio.unlock();
   overlay.classList.add('hidden');
   overlayText.blur();
   overlay.inert = true;
+  if((browseStart||view==='shops')&&island?.atlas) {
+    browseStart=false;
+    island.atlas.open('shops');
+    return;
+  }
   if (touch?.enabled) return;
   // Some embedded browsers refuse pointer lock; dragging with the mouse button held still works there.
   try {
@@ -361,6 +373,11 @@ function start() {
   }
 }
 overlay.addEventListener('click', e => {
+  if(e.target.closest('#browse-shops') && island?.atlas && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey){
+    e.preventDefault();
+    start('shops');
+    return;
+  }
   if(e.target.closest('#ride-now'))rideStart=true;
   if (!e.target.closest('a') && (!paused || e.target.closest('#overlay-text'))) start();
 });
@@ -1033,7 +1050,8 @@ async function boot() {
       throw new Error(L('街区资源没有下载完整，请重新加载或选择自由飞行。', 'District assets are missing. Retry or choose Free flight.'));
     }
     nightNow(1);
-    winter = route.winterTour({player, study, scene, camera, toast, xmas, audio, leaveCar});
+    winter = route.winterTour({player, study, scene, camera, toast, xmas, audio, leaveCar,
+      showOpening:!city.island||(!rideStart&&!shopEntry)});
   }
   nav.places = city.places.concat(districtPlaces(winter ? study.avenue.mesh.userData.sites : []));
   album = souvenirAlbum({
@@ -1066,6 +1084,7 @@ async function boot() {
     const {touchInput} = await touchModule;
     touch = touchInput({player,winter,encounters,canvas,down:command,up:keyOff,island});
   }
+  browseStart=shopEntrance(island,shopEntry,new URLSearchParams(location.search),EN,useTouch);
   if(rideStart&&city.island){
     if(document.body.dataset.ride!=='park'||!island.park())island.perry();
   }
@@ -1073,9 +1092,10 @@ async function boot() {
   frame();
   const s = world.stats;
   $('counts').textContent = L(`${s.buildings.toLocaleString()} 栋楼 · ${s.roads.toLocaleString()} 段路 · ${s.trees.toLocaleString()} 棵树 · ${cars.parkedCount.toLocaleString()} 辆停着的车`, `${s.buildings.toLocaleString()} buildings · ${s.roads.toLocaleString()} road segments · ${s.trees.toLocaleString()} trees · ${cars.parkedCount.toLocaleString()} parked cars`);
-  if(rideStart&&!city.island){
+  if((rideStart||shopEntry)&&!city.island){
     rideStart=false;
     delete document.body.dataset.ride;
+    delete document.body.dataset.shop;
     $('district-name').textContent='MANHATTAN   /   WEST 50TH';
     overlayTitle.textContent=L('西 50 街','West 50th Street');
     document.querySelector('.quarter-script').textContent=L(
@@ -1085,7 +1105,9 @@ async function boot() {
       'W A S D 移动　B 骑行　Q 柜台互动　Esc 暂停',
       'W A S D  Move　B  Ride　Q  Shop counter　Esc  Pause');
   }
-  overlayText.textContent = rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :
+  overlayText.textContent = browseStart?L('选一家店','Choose a shop'):
+    shopEntry&&city.island?L('到店门口','Start at the door'):
+    rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :
     entry === 'xmas' ? L('走进广场','Enter the gardens') : L('开始飞行','Start flying');
   overlayText.disabled = false;
   overlay.classList.add('ready');

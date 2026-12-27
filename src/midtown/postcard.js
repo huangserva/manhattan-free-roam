@@ -85,14 +85,14 @@ function wish(scene,sign){
 
 // This entry point is optional. Starting a normal roam never adds prompts,
 // changes spawn, intercepts keys, or reserves a space outside a shop.
-export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCar}){
+export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCar,showOpening=true}){
   const touch=document.body.classList.contains('touch');
   const {q,marks,lead,tip}=playHUD();
   const shops=stops.map(id=>study.avenue.mesh?.userData.sites.find(o=>o.id===id)).filter(Boolean);
   const stamp=new Set(),panels=new Map(),showCounter=counterHUD(q);
   let game=null;
   const hero=grid(-124.1,37.72,2.41),focus=grid(-87,49.3,5.4);
-  let cameraCut=null,first=true,lastText='',lastTip='',posted=false,updateSpark=null;
+  let cameraCut=null,first=showOpening,lastText='',lastTip='',posted=false,updateSpark=null;
   function move(pos,heading,pitch=.036,third=false){
     cameraCut=null;cancel();
     if(s.mode==='drive' && !leaveCar())return;

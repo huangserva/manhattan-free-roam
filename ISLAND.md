@@ -1,10 +1,16 @@
 # 骑过曼哈顿
 
-[从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride)　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[西 50 街的雪夜](MIDTOWN.md)
+[选择门店](https://huangserva.github.io/manhattan-free-roam/?start=shops)　·　[从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride)　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[西 50 街的雪夜](MIDTOWN.md)
 
 佩里街随时可以下车。按 `B` 收起自行车，穿过街道进门。出来后在人行道或车道上找块空地，按 `B` 继续骑。按 `C` 看骑手和后架上的包，或换回车把视角。
 
 ![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
+
+## 第一次进店
+
+[到西村 Fountain Dock 书店门口](https://huangserva.github.io/manhattan-free-roam/?start=shop&door=iikr3y2)。按住 `W` 朝前走，到柜台按 `Q`。在触屏设备上，向前推动左侧摇杆，靠近柜台时点「挑战」。书脊上印着出版年份，点选两本书交换位置，把最早的一本放在左边。
+
+想去别处时，在首页点「逛全岛」或在地图中选「进店」。地图左上角的街区列表会显示该区已收集的印章数和全部门店数。选好街区后还可以按店面类型或街名筛选。点「复制链接」会得到这家店的门牌链接。链接只携带门牌和界面语言，不包含存档或玩家信息。对方打开后在自己的游戏里到达同一地点，双方无法看到彼此。
 
 ## 三种起步方式
 

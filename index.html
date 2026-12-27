@@ -106,6 +106,7 @@
           <p id="overlay-packs"></p>
         </div>
         <nav id="entrances" aria-label="Manhattan">
+          <a href="?start=shops" id="browse-shops" data-en="Browse shops">逛全岛</a>
           <a href="?start=winter" data-route="winter" data-en="West 50th St">西 50 街</a>
           <a href="?start=xmas" data-route="xmas" data-en="Christmas tree">圣诞树广场</a>
           <a href="?start=fly" data-route="fly" data-en="Free flight">自由飞行</a>
@@ -131,6 +132,14 @@
         el.dataset.en = english;
       };
       const rideEntry = (entry === 'ride' || entry === 'park') && routeName === 'winter';
+      const atShop = (entry === 'shop' || entry === 'shops') && routeName === 'winter';
+      if (atShop) {
+        document.body.dataset.shop = entry;
+        document.getElementById('district-name').textContent = 'MANHATTAN   /   CITY GUIDE';
+        setCopy('#overlay-title',entry === 'shop'?'街角小店':'逛遍曼哈顿',entry === 'shop'?'Around the corner':'Shop Manhattan');
+        setCopy('.quarter-script','挑一个街区，走进街边的店铺。完成柜台挑战，收集每家店的印章。','Pick a neighborhood and walk into a shop. Complete a challenge at the counter for a stamp.');
+        setCopy('.quarter-help','W 往前走　Q 柜台互动　I 全岛地图　B 骑车','W Walk　Q Counter　I Map　B Bike');
+      }
       if (rideEntry) {
         document.body.dataset.ride = '1';
         document.getElementById('district-name').textContent = 'MANHATTAN   /   PERRY ST';
@@ -163,7 +172,8 @@
       }
       const changeLang = document.getElementById('switch-language');
       changeLang.lang = en ? 'zh' : 'en';
-      const translated = new URLSearchParams({start:rideEntry ? entry : routeName,lang:en ? 'zh' : 'en'});
+      const translated = new URLSearchParams({start:rideEntry || atShop ? entry : routeName,lang:en ? 'zh' : 'en'});
+      if(atShop && entry==='shop' && params.has('door'))translated.set('door',params.get('door'));
       for (const key of ['island', 'touch']) {
         if (params.get(key) === '0' || params.get(key) === '1') translated.set(key, params.get(key));
       }

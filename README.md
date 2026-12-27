@@ -1,6 +1,6 @@
 # 曼哈顿漫游 · manhattan-free-roam
 
-**[从西村出发骑行](https://huangserva.github.io/manhattan-free-roam/?start=ride)**　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
+**[逛全岛的店](https://huangserva.github.io/manhattan-free-roam/?start=shops)　·　[从西村出发骑行](https://huangserva.github.io/manhattan-free-roam/?start=ride)**　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
 
 [![曼哈顿西村，秋天。第一人称骑行实机画面，沿佩里街穿过树影和褐石住宅](src/island/perry.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride)
 
@@ -8,7 +8,8 @@
 
 - **想边骑边看风景**　在「全岛地图 → 骑行」中选择「轻松跟骑」，按住 `W` 踩踏板，自行车沿路线转弯。按 `A` 或 `D` 可以随时自己掌握方向，遇到行人或来车请用 `Space` 刹车。这一模式不计入个人最佳成绩。
 - **第一次骑车**　`A`、`D` 转向，`Shift` 加速，`Space` 刹车，`B` 上下自行车，`C` 换视角。按 `I` 看全岛地图。选「街区 → 漫骑集章」，骑过第一个紫色圆章，下一站就会出现在路线上。
-- **下车进店**　在地图里选「进店」，按店名、类型或街道找店。选「前往门口」，走到柜台按 `Q`。想带着任务逛，试试「委托」里的博物馆大道，先在画廊拼好画，再去下一家店。
+- **下车进店**　在首页点「逛全岛」，或在全岛地图选「进店」。地图左上角能切换 36 个街区，按店名、类型或街道找店。试试[哈德孙街的旧书店](https://huangserva.github.io/manhattan-free-roam/?start=shop&door=iikr3y2)，按住 `W` 进门，靠近柜台按 `Q`，把旧书按出版年份排好。
+- **约朋友逛同一家店**　在地图里选店，点「复制链接」。打开链接的人从这家店门外开始。双方各自游玩、单独存档。想带着任务逛，试试「委托」里的博物馆大道，先在画廊拼好画，再去下一家店。
 - **西 50 街的平安夜**　[从雪夜入口开始](https://huangserva.github.io/manhattan-free-roam/)。按 `2` 去下一家任务店，挑书、给小火车上发条、印明信片。拿到三枚邮戳后按 `6` 去寄信。按 `5` 上楼顶，`R` 驾驶雪橇，`X` 投向烟囱。
 - **留下纪念**　按 `P` 拍明信片。在「发现」里翻看骑过的地点，保存图鉴。浏览器允许本地存储时，里程、委托、图鉴和店内印章会留在当前设备。
 - **触屏试玩**　用左侧摇杆移动，滑动画面转向，点 `•••` 选择操作。建议先用电脑 Chrome 体验。
