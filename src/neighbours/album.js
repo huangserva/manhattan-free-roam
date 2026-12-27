@@ -1,3 +1,4 @@
+import {hourKeys,hourFront,hourLens} from '../island/iron-lens.js';
 import {railFront,bridgeLens,special} from '../valley/shutter.js';
 import {riderPrint} from './keepsake.js';
 import {readers,byReader} from './readers.js';
@@ -9,6 +10,7 @@ const riderKey='manhattan/photographers/v1/';
 const sketchKey='manhattan/linocuts/v1/';
 const lastKey='manhattan/last-ride/v1';
 const coverKey='manhattan/front-page/v1';
+const hourKey='manhattan/23-street/v1/';
 const railKey='manhattan/125-street/v1';
 const passKey='manhattan/125-crossing/v1';
 const readerKey='manhattan/stoop-portrait/v1';
@@ -148,6 +150,14 @@ export function portraits(entries,storage,show){
       if(isImage(pass))train={site:railFront(2),data:pass};
     }
   }catch{/* A partial railway print must not affect a street portrait. */}
+  const hours=[null,null];
+  for(const [i,id] of hourKeys.entries())try{
+    const data=storage?.getItem(hourKey+id);
+    if(isImage(data)){
+      hours[i]={site:hourFront(i===1),data};
+      if(headline===id)cover=hours[i];
+    }
+  }catch{/* One damaged print does not affect the second exposure. */}
   const old=entries.find(e=>e.id===headline&&taken.has(e.id))||entries.find(e=>taken.has(e.id));
   if(!cover&&old)cover={site:old,data:saved(old.id)};
   function latest(id){
@@ -163,6 +173,19 @@ export function portraits(entries,storage,show){
   }
   function save(site,data,ride){
     if(!isImage(data))return;
+    if(site.kind==='clock'&&site.id===hourKeys[Number(site.night)]){
+      cover={site,data,session:true};
+      hours[Number(site.night)]=cover;
+      try{
+        if(storage){
+          storage.setItem(hourKey+site.id,data);
+          storage.setItem(coverKey,site.id);
+          cover.session=false;
+        }
+      }catch{/* The two photographs can be combined in memory. */}
+      show?.(site,data,!cover.session,taken.size);
+      return;
+    }
     if(site.kind==='rail'&&site.id===special){
       // Preserve a successful meet when the next bell catches a single
       // train. Avoid storing the same print twice in limited local storage.
@@ -209,7 +232,7 @@ export function portraits(entries,storage,show){
       }else ride=undefined;
     }
     taken.add(site.id);
-    if(durable&&(taken.size>1||headline||cover?.site.kind==='reader'||cover?.site.kind==='rail')){
+    if(durable&&(taken.size>1||headline||cover?.site.kind==='reader'||cover?.site.kind==='rail'||cover?.site.kind==='clock')){
       try{storage.setItem(coverKey,site.id);}catch{/* The print itself is still saved. */}
     }
     cover={site,data,session:!durable};
@@ -290,7 +313,7 @@ export function portraits(entries,storage,show){
     // Use the same instant and pose, with a second lens at the kerb.
     // A short, fast pass can end before the gesture. In that case keep
     // the best real frame seen so far instead of making up a later one.
-    const delay=s.kind==='rail'?0:s.poseWidth?(pose?.shot?0:limit-.21):s.kind==='diabolo'?.806:s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
+    const delay=s.kind==='rail'||s.kind==='clock'?0:s.poseWidth?(pose?.shot?0:limit-.21):s.kind==='diabolo'?.806:s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
     if(capture&&ctx&&t>=delay&&!pending.tried){
       pending.tried=true;
       pending.reverse?.drain();
@@ -298,6 +321,7 @@ export function portraits(entries,storage,show){
       try{
         if(root)root.visible=false;
         if(s.kind==='rail')bridgeLens(lens,camera);
+        else if(s.kind==='clock')hourLens(lens,s,camera);
         else placeLens(lens,s,ctx.player,camera,ctx.peds);
         const shot=pending;
         const read=expose(lens,ctx,()=>capture(lens,work));
@@ -328,5 +352,5 @@ export function portraits(entries,storage,show){
       pending.best=score;
     }
   }
-  return {taken,saved,record,recordReader,clippings,frame,finish,get negative(){return negative;},get cover(){return cover;},get train(){return train;},get active(){return !!pending;}};
+  return {taken,saved,record,recordReader,clippings,hours,frame,finish,get negative(){return negative;},get cover(){return cover;},get train(){return train;},get active(){return !!pending;}};
 }

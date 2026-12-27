@@ -10,6 +10,18 @@
 | :---: | :---: | :---: |
 | ![骑手拿着头版印有上一站故事的卷报](docs/island/perry-delivery.webp) | ![住户从门厅出来，沿着台阶走下来](docs/island/perry-reader.webp) | ![收到早报的住户举手向你致意](docs/island/perry-door.webp) |
 
+### [给熨斗大厦的橱窗上发条](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=hour)
+
+在 23 街按 `L` 响铃。橱窗里那辆红色单车开始飞转，车轮下升起一座小城。等两根指针重合、照片出现，按 `T` 切换昼夜，再响一次车铃。按 `I` 看昼夜合刊，下一站去百老汇找放纸飞机的街坊。
+
+| 第五大道与百老汇的转角 | 午夜的发条单车 |
+| :---: | :---: |
+| ![街角的弧形窗、石柱和玻璃展柜](docs/island/flatiron-bow.webp) | ![骑手响铃后，两座钟同时指向十二点](docs/island/flatiron-moon.webp) |
+
+[Wind the window clock in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=hour) · Ring with **L**. Wait for the print, press **T**, then ring again. Open the double issue with **I**. On touchscreens, use **Bell**, **••• → Day / night**, **Bell**, then **Guide**.
+
+全岛版按地图地块重建了熨斗大厦的转角、窗洞、柱廊和屋檐。报时钟和临街陈列是游戏里的设计，这些橱窗只能从街上看。原地标模型仍保留在仓库里。
+
 ### [最后一杯 · 从咖啡车骑到榆树剧院](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=coffee)
 
 西 42 街的条纹伞下，咖啡摊主想请你帮个忙。剧院就要开场了，检票员丹尼还没来得及喝口热咖啡。

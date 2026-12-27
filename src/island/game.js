@@ -1,4 +1,5 @@
 import {L} from '../lang.js';
+import {watchmaker} from './iron-hour.js';
 import {matinee} from '../matinee/run.js';
 import {theatreRow} from '../matinee/theatres.js';
 import {createTrades} from '../trades/index.js';
@@ -65,7 +66,7 @@ export function islandGame(ctx){
     (guest??=buildCycle(ctx.scene,{rider:ctx.people.buddy},null,true)):null;
   const partner=parkRider(ctx,borrow);
   const locals=neighbourhood(ctx,storage,(...args)=>{
-    if(args[0].kind!=='rail')lab?.select(args[0]);
+    if(args[0].kind!=='rail'&&args[0].kind!=='clock')lab?.select(args[0]);
     panel.portrait(...args);
   });
   const subscriber=subscribers(ctx,locals.stoops.press);
@@ -94,10 +95,11 @@ export function islandGame(ctx){
   // printed headline doubles as a reading shortcut when stopped.
   const asking=()=>!!atlas&&!coffee?.active&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
     !locals.subject&&!paperView.stage&&!locals.album.active;
+  const clock=ctx.prow&&watchmaker(ctx,locals,asking);
   const byRack=()=>asking()&&!!locals.album.cover&&atPaperBox(player,cycle,locals.stands.near,sight);
   const bySeller=()=>asking()&&!!locals.list.length&&!lantern?.visible&&news.at();
   const trainCount=()=>railway&&asking()?railway.count():-1;
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee);
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee,clock);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -157,7 +159,7 @@ export function islandGame(ctx){
     for(const n of ['near','mid','far'])xmas.snow[n].visible=!!v;
   }
   function go(dest,bike=false){
-    locals.album.finish();
+    locals.album.finish();clock?.cancel();
     if(!dest||!Number.isFinite(dest.x)||!Number.isFinite(dest.z))return false;
     if(player.mode==='drive'&&!leaveCar())return false;
     if(player.mode==='sleigh')player.dismount();
@@ -323,7 +325,7 @@ export function islandGame(ctx){
     if(code==='KeyI'&&atlas){
       if(coffee?.fresh){atlas.open('ticket');return true;}
       const rail=railway?.fresh&&locals.album.cover?.site.kind==='rail';
-      atlas.open(rail||route.issued||news.read()||paperView.issued(locals.album.cover)?'morning':undefined);
+      atlas.open(rail||clock?.fresh||route.issued||news.read()||paperView.issued(locals.album.cover)?'morning':undefined);
       return true;
     }
     if(code==='KeyB'&&player.mode==='walk'){
@@ -342,6 +344,7 @@ export function islandGame(ctx){
       if(player.ringBell()){
         if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
         if(railway&&asking()&&railway.ring(locals))return true;
+        if(clock?.ring())return true;
         const wave=subscriber.ring();
         const visit=wave&&paperView.stage==='hello'&&!trial&&!hunt&&!book.task;
         if(visit)paperView.greeting(locals.album.cover);
@@ -399,6 +402,7 @@ export function islandGame(ctx){
     route.update(dt,valid);
     if(delivering&&!route.active&&book.target&&!nav.dest&&!nav.searching)guide(book.target);
     paperView.update(dt,valid&&!trial&&!hunt&&!route.active);
+    clock?.update(dt,valid);
     buskerView.update(dt,valid&&!trial&&!route.active&&!hunt&&!book.task&&!paperView.busy);
     printMarks(player.pos,valid&&player.cycling&&!trial&&!route.active&&!doc.classList.contains('no-hud'));
     panel.update(dt,hidden,trial,hunt);
@@ -414,10 +418,17 @@ export function islandGame(ctx){
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
     },
-    route,cinema,news,railway,stages,coffee,
+    route,cinema,news,railway,stages,coffee,clock,
     matinee(){
       if(!coffee||book.task||route.active||trial||hunt||!coffee.start())return false;
       nightNow(0);weather(false,true);
+      return true;
+    },
+    hour(){
+      if(!clock||book.task||route.active||trial||hunt||!go(clock.origin(),true))return false;
+      cycle.pitch=clock.origin().pitch;cycle.lookAge=0;
+      nightNow(locals.album.hours[1]&&!locals.album.hours[0]?0:1);
+      weather(false,true);
       return true;
     },
     express(){

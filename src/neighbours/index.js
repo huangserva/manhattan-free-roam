@@ -209,7 +209,7 @@ export function neighbourhood(ctx,storage,show){
   }
   function ring(visitor){
     if(playing){crowd.hear();stoops.hear();}
-    railPrint=false;
+    streetPrint=false;
     if(playing&&visitor){
       focus=null;reader=visitor.home;
       album.recordReader(visitor,time);
@@ -226,14 +226,14 @@ export function neighbourhood(ctx,storage,show){
     album.record(focus.site,time);
     return true;
   }
-  let railPrint=false;
+  let streetPrint=false;
   function shutter(site){
-    reader=null;focus=null;railPrint=true;
+    reader=null;focus=null;streetPrint=true;
     album.record(site,time);
   }
   function afterFrame(canvas,camera,capture){
-    if(!album.active){reader=null;railPrint=false;return;}
-    if(railPrint){
+    if(!album.active){reader=null;streetPrint=false;return;}
+    if(streetPrint){
       album.frame(time,canvas,camera,playing,capture,ctx);
       return;
     }

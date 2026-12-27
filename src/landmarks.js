@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { loadModel, modelManifest } from './web-models.js';
 import { landmarkMaterial } from './shaders.js';
 import { bake } from './cars.js';
+import { buildFlatiron } from './island/iron-building.js';
+import { wedge } from './island/iron-plan.js';
 
 // The fit puts a model's longer side along the landmark's longer side, which leaves its front facing
 // one of two ways (or one of four for a square footprint). To settle it we need to know which way the
@@ -56,8 +58,17 @@ const PLAIN_WINDOWS = new Set([
 const FAR_MAX_HEIGHT_PX = 240;
 const FAR_HYSTERESIS = 0.1;
 
+// The full island can build the curved prow directly from the parcel.
+function prowBody(city){
+  if(!city?.island)return null;
+  const i=city.landmarks?.findIndex(l=>l.id==='flatiron');
+  if(i==null||i<0)return null;
+  const body=city.buildings.find(b=>b.lm===i);
+  return body&&wedge(body.p)?body:null;
+}
+
 // Returns Map id -> { geo, map, farGeo? } from public/models/landmarks/manifest.json.
-export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/landmarks/', progress = () => {}) {
+export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/landmarks/', progress = () => {},city) {
   const models = new Map();
   let manifest;
   try {
@@ -65,7 +76,8 @@ export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/
   } catch {
     return models;
   }
-  const entries = Object.entries(manifest);
+  const replace=prowBody(city);
+  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron'));
   let done = 0;
   const modelsById = await Promise.all(entries.map(async ([id, cfg]) => {
     try {
@@ -136,13 +148,33 @@ export function fitMatrix(lm, box, turns = TURNS) {
   return m;
 }
 
+export function streetBodies(buildings,prow){
+  if(!prow)return buildings;
+  // Preserve the rest of the building indices for the streamed streets.
+  const out=buildings.slice(),slot=out.indexOf(prow.body);
+  if(slot<0)return buildings;
+  out[slot]={...prow.body,p:prow.foot,h:84.66};
+  out.push(prow.display);
+  return out;
+}
+
 // Stands each loaded model on its spot. Returns the set of landmark numbers that now have a model,
 // so the city builder can leave out the pieces they replace.
 export function placeLandmarks(scene, city, models, turns = TURNS) {
   const placed = new Set();
   placed.shapes = []; // each model's full geometry where it stands (collide.js: Tops)
   const lods = [];
+  const body=prowBody(city);
   (city.landmarks || []).forEach((lm, i) => {
+    if(body&&lm.id==='flatiron'){
+      const building=buildFlatiron(body.p);
+      // Street, low projection and top each have their own clearance.
+      building.body=body;
+      placed.prow=building;
+      placed.add(i);placed.shapes.push(building.shape);
+      scene.add(building.root);
+      return;
+    }
     const model = models.get(lm.id);
     if (!model) return;
     const geo = model.geo;

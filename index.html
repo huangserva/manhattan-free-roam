@@ -159,6 +159,12 @@
         setCopy('#overlay-title','高架桥下的相遇','Under the El');
         setCopy('.quarter-script','听见车轮声，抬头看看高架桥。等红色和银色列车一起经过，按 L 拍下它们，再按 I 看街坊特刊。','Look up as the tracks begin to rumble. Press L when the red and silver trains pass together. Open the special edition with I.');
         setCopy('.quarter-help','L 拍照　I 特刊　W 骑行　B 下车','L Photo　I Special edition　W Pedal　B Dismount');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='hour') {
+        document.body.dataset.ride = 'hour';
+        document.getElementById('district-name').textContent = 'FLATIRON   /   23RD STREET';
+        setCopy('#overlay-title','橱窗里的报时钟','The Flatiron Clock');
+        setCopy('.quarter-script','朝橱窗按 L 响铃，等两根指针重合。拍到第一张照片后，按 T 切换昼夜，再响一次车铃。','Ring your bell with L and watch the hands meet. After the first photograph, press T to change the time of day and ring again.');
+        setCopy('.quarter-help','L 响铃　T 切换昼夜　I 读特刊　B 下车','L Bell　T Day or night　I Newspaper　B Dismount');
       } else if (rideEntry && entry === 'ride' && params.get('show')==='coffee') {
         document.body.dataset.ride = 'coffee';
         document.getElementById('district-name').textContent = 'ELM THEATRE   /   WEST 42ND ST';
@@ -208,6 +214,7 @@
       if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');
       if(document.body.dataset.ride==='train')translated.set('show','train');
+      if(document.body.dataset.ride==='hour')translated.set('show','hour');
       if(document.body.dataset.ride==='coffee')translated.set('show','coffee');
       if(document.body.dataset.ride==='cinema')translated.set('show','wall');
       for (const key of ['island', 'touch']) {

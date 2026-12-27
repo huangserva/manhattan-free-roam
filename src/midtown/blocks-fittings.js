@@ -126,7 +126,11 @@ function coping(B,x0,z0,y0,size){
     if(found)for(const i of found)ids.add(i);
   }
   for(const i of ids){
-    const b=B.city.buildings[i],y=b.h,p=b.p;
+    // Separate projections (e.g. the low bow on 23rd) are colliders
+    // with no corresponding ordinary roof.
+    const b=B.city.buildings[i];
+    if(!b)continue;
+    const y=b.h,p=b.p;
     if(y<Math.max(y0,11)||y>=y0+size||b.r||b.nr||b.lm!=null||b.cr)continue;
     let area=0;
     for(let j=0,l=p.length-2;j<p.length;l=j,j+=2)area+=p[l]*p[j+1]-p[j]*p[l+1];

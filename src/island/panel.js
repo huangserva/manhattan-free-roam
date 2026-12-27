@@ -16,7 +16,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee,timepiece){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -32,7 +32,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
   const turn=create(directions,'span'),remaining=create(directions,'small');
   const clock=create(hud,'div','mh-race');
   const owned=s=>book.wins.has(keyOf(s));
-  let until=0,last=-1,road='',x=Infinity,z=Infinity,step=0,entry=0,mounted=false,waypoint=null,waiting=0;
+  let until=0,last=-1,road='',x=Infinity,z=Infinity,step=0,entry=0,mounted=false,waypoint=null,waiting=0,framed=false;
   const roadCache=p=>{
     if(Math.hypot(p.x-x,p.z-z)<6)return road;
     x=p.x;z=p.z;
@@ -53,12 +53,14 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     passing.classList.add('ink');
   }
   function portrait(site,data,durable,total,ride){
-    if(site.kind==='rail'){
+    if(site.kind==='rail'||site.kind==='clock'){
       instant.hidden=false;instant.src=data;instant.alt=title(site);
       b.hidden=true;badgeInk.hidden=true;
       put(work,title(site));
-      put(story,durable?(useTouch?L('点「全岛」读高架桥特刊','Guide · Read the special edition'):
-        L('按 I 读高架桥特刊','I  Read the special edition')):L('这张照片只在本次游戏中保留。','Photo available during this visit.'));
+      const read=useTouch?L('点「全岛」','Guide · '):L('按 I ','I  ');
+      const caption=site.kind==='rail'?L('读高架桥特刊','Read the special edition'):
+        locals.album.hours.every(Boolean)?L('读昼夜合刊','Read the double issue'):L('读钟表特刊','Read the clock edition');
+      put(story,durable?read+caption:L('这张照片只在本次游戏中保留。','Photo available during this visit.'));
       until=3.97;
       passing.classList.remove('ink');
       void passing.offsetWidth;
@@ -115,7 +117,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     passing.hidden=!active||until<=0||!!encounters.journal||!!coffee?.active;
     const firstTip=nav.dest?.placeType==='gazette'&&nav.dest.stop;
     path.hidden=!active||!!site||!nav.dest||firstTip||!nav.route?.legs?.length;
-    bar.hidden=!active||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||coffee?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
+    bar.hidden=!active||framed||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||coffee?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     chessDiagram(active&&ride&&!trial&&!hunt&&!site&&!book.task&&Math.abs(cycle.speed)<.18&&
       !encounters.journal&&path.hidden?locals?.study:null);
@@ -291,6 +293,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
       ({badge,label,hint}=locals.lantern.hud(L));
     }
     const trains=ride&&!artist&&!rack&&!kiosk?trainCount?.():-1;
+    framed=trains>=0;
     if(trains>=0){
       badge='1';
       label=trains===2?L('双车同框','Two trains in view'):trains?L('列车过桥','Train on the bridge'):L('西 125 街高架站','125 Street Station');
@@ -305,6 +308,8 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
       else hint=ringing+L('，试试让两列车同框',' · Try for two trains');
       bar.hidden=true;
     }
+    const hour=ride&&!artist&&!rack&&!kiosk&&timepiece?.hud();
+    if(hour){({badge,label,hint}=hour);bar.hidden=framed=true;}
     const visit=ride&&coffee?.hud();
     if(visit)({badge,label,hint}=visit);
     if(route?.active&&ride){

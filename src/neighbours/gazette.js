@@ -25,13 +25,25 @@ function typeset(sheet,site,photo,count,group){
   bar(37,3);
   type('S U N D A Y',48,73,'bold 20px '+body,155,seal);
   type('MANHATTAN  /  NEW YORK',432,73,'bold 19px '+body,396,ink,'center');
-  type(group||site.kind==='rail'?'SPECIAL':site.no?'NO.  '+site.no:'NO.  01',816,73,'bold 20px '+body,155,seal,'right');
+  type(group||site.kind==='rail'||site.kind==='clock'?'SPECIAL':site.no?'NO.  '+site.no:'NO.  01',816,73,'bold 20px '+body,155,seal,'right');
   bar(89);
   type('The Manhattan Post',432,181,'bold 94px '+serif,768,ink,'center');
   bar(205,5);bar(215);
   type(site.street||'Manhattan',48,257,'italic 32px '+serif,543);
-  type(group?'WEST  VILLAGE':site.kind==='rail'?'BROADWAY  EDITION':'STREET  EDITION',816,256,'bold 21px '+body,219,seal,'right');
-  if(group){
+  type(site.kind==='clock'?'FLATIRON  EXTRA':group?'WEST  VILLAGE':site.kind==='rail'?'BROADWAY  EDITION':'STREET  EDITION',816,256,'bold 21px '+body,219,seal,'right');
+  if(group&&site.kind==='clock'){
+    // Stack a strip from each negative, keeping the same scale across
+    // the gutter. The day and night prints can still be opened in full.
+    for(let i=0;i<2;i++){
+      const p=group[i],h=p.width*259/768,top=280+i*269;
+      c.drawImage(p,0,(p.height-h)*.45,p.width,h,48,top,768,259);
+      c.fillStyle=i?ink:'#fcf5e4';
+      c.fillRect(60,top+212,93,35);
+      type(i?'12 AM':'12 PM',106,top+236,'bold 20px '+body,74,i?'#fcf5e4':ink,'center');
+    }
+    type(L('同一扇橱窗的正午与午夜','Two turns of the clock'),48,880,'bold 54px '+serif,768);
+    type(L('“你白天看见的太阳，夜里换成了月亮。”','“Two bells on Broadway, twelve hours apart.”'),48,932,'italic 35px '+serif,768);
+  }else if(group){
     // Match the three front steps like a strip of contact prints. Centre
     // each developing plate on its own portrait without stretching it.
     for(let i=0;i<group.length;i++){
@@ -54,7 +66,7 @@ function typeset(sheet,site,photo,count,group){
   }
   bar(961,2);
   type('S T R E E T S   &   P E O P L E',48,997,'bold 19px '+body,422,seal);
-  const caption=site.kind==='rail'?L('高架桥特刊','The El'):(site.no?L('佩里街早班','Paper route'):L('街坊相册','Street portraits'))+'    '+count;
+  const caption=site.kind==='clock'?(group?L('昼夜合刊','Double issue'):L('钟表特刊','On the hour')):site.kind==='rail'?L('高架桥特刊','The El'):(site.no?L('佩里街早班','Paper route'):L('街坊相册','Street portraits'))+'    '+count;
   type(caption,816,997,'bold 22px '+body,318,ink,'right');
 }
 
@@ -93,13 +105,14 @@ export function openPaper(host,list,album,meet,guide,leave,direct,post,edition=a
     status.textContent=L('这张照片未能冲印。下次遇见街坊时，再按一次车铃。','Print unavailable. Ring again when you pass a neighbour.');
   }
   const photo=new Image();
-  const complete=site.no&&readers.every(r=>album.clippings.has(r.no));
+  const clock=site.kind==='clock';
+  const complete=clock?album.hours.every(Boolean):site.no&&readers.every(r=>album.clippings.has(r.no));
   const count=site.no?album.clippings.size+' / '+readers.length:album.taken.size+' / '+list.length;
   function print(group){
     if(!box.isConnected)return;
     try{
       typeset(sheet,site,photo,count,group);
-      file.download='The-Manhattan-Post-'+(group?'perry':site.no||site.key)+'.jpg';
+      file.download='The-Manhattan-Post-'+(group?(clock?'flatiron-duet':'perry'):site.no||site.key)+'.jpg';
       file.href=sheet.toDataURL('image/jpeg',.95);
       file.hidden=false;
     }catch{missing();}
@@ -109,7 +122,13 @@ export function openPaper(host,list,album,meet,guide,leave,direct,post,edition=a
     print();
     if(!complete)return;
     try{
-      const group=await Promise.all(readers.map(async r=>{
+      const group=await Promise.all((clock?album.hours:readers).map(async r=>{
+        if(clock){
+          if(r.site.id===site.id)return photo;
+          const pic=new Image();pic.src=r.data;
+          await pic.decode();
+          return pic;
+        }
         if(r.no===site.no)return photo;
         const pic=new Image();pic.src=album.clippings.get(r.no);
         await pic.decode();
@@ -122,6 +141,11 @@ export function openPaper(host,list,album,meet,guide,leave,direct,post,edition=a
       (toggle.onclick=()=>{
         special=!special;
         print(special?group:null);
+        if(clock){
+          toggle.textContent=special?L('查看单张','Single exposure'):L('昼夜合刊','Double issue');
+          sheet.setAttribute('aria-label',special?L('熨斗大厦的正午和午夜合刊','The clock at noon and midnight'):title(site));
+          return;
+        }
         toggle.textContent=special?L('单人头版','Single portrait'):L('三户合刊','Sunday special');
         sheet.setAttribute('aria-label',special?L('佩里街三位街坊合刊','Sunday on Perry Street, three portraits'):title(site));
       })();

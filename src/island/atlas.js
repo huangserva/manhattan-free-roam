@@ -170,6 +170,9 @@ export function createAtlas(ctx,api){
         if(api.coffee)button(results,'mh-read mh-coffee',L('送咖啡 · 西 42 街','The Last Cup · West 42nd'),()=>{
           if(api.matinee())close();
         });
+        if(api.clock)button(results,'mh-read mh-hour',L('给橱窗上发条 · 东 23 街','Wind the clock · East 23rd'),()=>{
+          if(api.hour())close();
+        });
         if(api.railway)button(results,'mh-read mh-train',L('拍高架列车 · 西 125 街','Photograph the El · West 125th'),()=>{
           if(api.express())close();
         });
@@ -184,6 +187,8 @@ export function createAtlas(ctx,api){
           element('span',read,'',text);
         };
         if(album.cover)edition(album.cover,L('读早报','Read the paper'));
+        for(const h of album.hours||[])if(h&&h!==album.cover)
+          edition(h,name(h.site));
         if(album.train&&album.train!==album.cover)
           edition(album.train,L('高架桥特刊','125 Street special'));
       }

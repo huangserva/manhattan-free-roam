@@ -25,6 +25,10 @@ export function totals(album){
 // The paper sends you on to the missing people on the same sheet first.
 // A doorstep greeting is a bonus photograph outside the numbered set.
 export function nextPortrait(list,album,site){
+  if(site.kind==='clock'){
+    const rightTurn=list.find(s=>s.key==='flatiron');
+    if(rightTurn)return rightTurn;
+  }
   if(site.kind==='rail'){
     const corner=list.find(s=>s.key==='harlem-rope');
     if(corner)return corner;
