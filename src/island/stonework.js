@@ -1,0 +1,125 @@
+// A whole house shares one set of materials, even when its street edge
+// crosses two streaming tiles. Keys describe styles, not real addresses.
+// Bed brick or field stone, trim, stair stone, door paint, sash, iron.
+const finishes = [
+  [0x9b503c,0xceb295,0x9b8370,0x29443c,0x23211e,0x23252a],
+  [0x904d3e,0x9f775f,0x846457,0x342420,0xe7ded1,0x212425],
+  [0xa25643,0xdac4a5,0xae9380,0x162f36,0xefe5cd,0x1a2124],
+  [0x824939,0xc2a788,0x956f58,0x782f24,0x2c231d,0x1e2122],
+  [0x864431,0x925f48,0x916a54,0x181d25,0x241f1d,0x191f1f],
+  [0x784135,0xa58871,0x826858,0x473127,0xede2c8,0x272325],
+  [0x844737,0xb18b74,0x9b806e,0x214444,0x282223,0x172727],
+  [0x754333,0xe9dfce,0x9f9182,0x233437,0xe1d4bd,0x1b2425],
+  [0xbab1a2,0xe2d5bf,0xb3a18f,0x29444e,0x222827,0x232724],
+  [0x9c5846,0xb38a6d,0x896c5e,0x3f2421,0x272727,0x281d18],
+  [0x884b39,0xd8cdbd,0x937865,0x2a4e48,0xece0d1,0x152422],
+  [0x744232,0xae8669,0x877064,0x752e2b,0x1e232a,0x171d23]
+];
+export function mixSeed(n){
+  n=Math.imul(n^(n>>>16),0x7feb352d);
+  n=Math.imul(n^(n>>>15),0x846ca68b);
+  return (n^(n>>>16))>>>0;
+}
+export function houseKey(b){return mixSeed((b.osm||b.s)^946);}
+export function housePaint(b){return finishes[houseKey(b)%finishes.length];}
+
+// Draw a wedge between two concentric ellipses. Angled faces are in the
+// batch's local frame; the ring has two separate radii and a real intrados.
+function wedge(g,x,y,z,h,rx,ry,th,a,b,colour,block){
+  const u=Math.cos(a),v=Math.sin(a),U=Math.cos(b),V=Math.sin(b);
+  const X=x+rx*u,Y=y+ry*v,A=x+rx*U,B=y+ry*V;
+  const dx=th*u,dy=th*v;
+  g.quad(X,Y,z,dx,dy,0,A-X,B-Y,0,colour,block?15:0);
+  const k=(g.count-2)*3;
+  g.p[k]+=g.a*(U-u)*th;
+  g.p[k+1]+=(V-v)*th;
+  g.p[k+2]+=g.b*(U-u)*th;
+  if(!h)return;
+  g.quad(X,Y,z,A-X,B-Y,0,0,0,-h,colour);
+  const w=rx+th,t=ry+th;
+  g.quad(x+w*u,y+t*v,z,0,0,-h,w*(U-u),t*(V-v),0,colour);
+}
+export function fan(g,x,y,w,paint,trim,seed){
+  const a=.5*w+.024, b=.464, step=Math.PI/14;
+  for(let i=0;i<14;i++){
+    const t=i*step,ca=Math.cos(t),sa=Math.sin(t),cb=Math.cos(t+step),sb=Math.sin(t+step);
+    const glass=i%4===0?0x705641:0x4a4240;
+    g.quad(x,y,.096,ca*a,sa*b,0,cb*a,sb*b,0,glass,2);
+    // Collapse one corner on the outer arc to form a triangle.
+    const k=(g.count-2)*3;
+    g.p.copyWithin(k,k+3,k+6);
+    wedge(g,x,y,.168,.062,a-.051,b-.047,.057,t,t+step,paint);
+    if(i%2)g.beam(x,y,.14,x+a*ca,y+b*sa,.018,paint);
+  }
+  for(let i=0;i<11;i++){
+    const t=i*Math.PI/11,keystone=i===5;
+    const lip=keystone?.308:.256;
+    wedge(g,x,y,lip,.183,a+.002,b,.136+(keystone?.066:0),t+.003,t+Math.PI/11-.003,i%2||keystone?trim:muted(trim),true);
+  }
+  g.box(x,y+.015,.206,w+.15,.082,.116,paint);
+  g.face(x,y+.165,.149,.309,.156,((18+seed%79)<<16),13);
+}
+export function muted(col,t=.82){
+  return (Math.round((col>>16)*t)<<16)|(Math.round(((col>>8)&255)*t)<<8)|Math.round((col&255)*t);
+}
+// Profiles articulated at real storey heights. Shortening one of these
+// pieces must not move a window, the fire escape, or any collision.
+export function cornice(g,span,h,seed,trim,iron){
+  const lip=(seed>>5)&1?0x45423a:muted(trim,.76);
+  const fascia=seed%3?lip:iron;
+  g.box(0,h-.36,.172,span,.321,.171,fascia,15);
+  g.box(0,h-.58,.105,span,.092,.11,muted(lip,.65),15);
+  g.box(0,h-.211,.294,span+.016,.104,.291,lip,15);
+  g.box(0,h-.114,.415,span+.029,.087,.414,fascia,15);
+  g.box(0,h-.048,.459,span+.022,.069,.463,lip,1);
+  const n=Math.max(3,Math.round(span/.526));
+  for(let i=0;i<n;i++){
+    const x=span*((i+.5)/n-.5),flank=i===0||i===n-1;
+    g.box(x,h-.364,flank?.358:.27,flank?.19:.106,.257,flank?.212:.121,lip,15);
+    if(flank)g.box(x,h-.56,.264,.222,.14,.238,fascia,15);
+  }
+}
+
+// Wet downpipes wrap past the string course; the shoe discharges into
+// the stone heel. Use a folded three-sided section instead of a round tube.
+export function downpipe(g,x,h,tint){
+  const metal=0x473d35;
+  g.box(x,h*.5,.141,.077,h-.24,.097,tint,1);
+  g.face(x-.026,h*.5,.143,.011,h-.24,0x887565,1);
+  g.box(x,.22,.173,.117,.296,.139,metal,1);
+  for(let y=.47;y<h-.22;y+=2.86){
+    g.box(x,y,.167,.114,.054,.155,metal,1);
+    g.face(x,y,.168,.164,.021,tint);
+  }
+  g.box(x,h-.078,.186,.121,.125,.185,metal,1);
+}
+
+
+// Real wall-hugging stems. Drooping sprays have unequal lengths and
+// slightly different planes so a changing camera can see the separation.
+export function climber(g,s,w,bay,h,gf,side){
+  if(h<5.6 || (s>>>9)%9>=3 || bay<2.18)return;
+  const right=(s>>>4)&1?side:-side;
+  const X=right*(w*.5-.238),tall=Math.min(h-.89,4.62+((s>>>10)%65)*.119);
+  let x=X,y=.234;
+  const k=Math.ceil(tall/.694),step=(tall-y)/k;
+  for(let i=0;i<k;i++){
+    const seed=mixSeed(s+8405*i),t=(seed&255)/255,yn=y+step;
+    const xn=X+right*(.12-.252*t);
+    g.beam(x,y,.147,xn,yn,.054-i/k*.033,0x513729);
+    const fall=Math.min(1.54,yn,.77+t*.81),spread=.79+.77*t;
+    const tint=((((s>>>8)%121)+48+(seed>>>7)%85)&255)<<16|(seed&0xffff);
+    const width=Math.min(bay*.59,spread);
+    g.quad(xn-(.5+right*.10)*width,yn-fall+.058,.196+(.023*t),width,-.09*right,.039*(t-.55),0,fall,-.029,tint,108+seed%4);
+    if(i>1&&(yn>gf-.25&&y<gf+.35||i===k-1)){
+      const d=Math.min(w*.45,bay*((seed>>>12)%7+2)/7);
+      const height=i===k-1?yn:gf+.16;
+      g.beam(xn,yn,.205,xn-d*right,height,.028,0x392721);
+      for(let u=.37;u<d;u+=.509){
+        const a=mixSeed(seed+Math.round(u*100)),f=.572+(a%140)*.006;
+        g.face(xn-u*right,yn+u/d*(height-yn)-f*.44,.254+(a%13)*.003,1.28,f,tint,108+(a>>>7)%4);
+      }
+    }
+    x=xn;y=yn;
+  }
+}

@@ -6,6 +6,9 @@ import {streetMap} from './cartography.js';
 import {themes} from './journal.js';
 import {inkBadge,inkCaption,fieldCard} from './ink.js';
 import {keyOf} from './passport.js';
+import {directions,isLocal,openPrint,peopleView} from '../neighbours/pages.js';
+import {voice} from '../neighbours/voices.js';
+import {edition,totals} from '../neighbours/editions.js';
 import './atlas.css';
 
 const name=a=>L(a.zh||a.n,a.n);
@@ -32,6 +35,7 @@ const initials={areas:'M',shops:'+',jobs:'↗',rides:'R',events:'✦',landmarks:
 export function createAtlas(ctx,api){
   const {player,nav,pause,start}=ctx;
   const {book,stories,landmarks}=api,events=stories.entries;
+  const {list:locals,album}=api.locals;
   const dlg=element('dialog',document.body,'mh-atlas');
   dlg.id='island-map';dlg.setAttribute('aria-labelledby','island-title');
   const head=element('header',dlg);
@@ -58,6 +62,8 @@ export function createAtlas(ctx,api){
     const value=gallery.value;
     gallery.replaceChildren();
     for(const [k,v] of [['artworks',L('动态街景','Kinetic art')+' '+events.length],
+      ['people',L('街坊','People')+' '+album.taken.size+'/'+locals.length],
+      ['portraits',L('我的相册','My photos')+' '+album.taken.size],
       ['pages',L('骑行图鉴','Field notes')+' '+prints.length],
       ['saved',L('已收集','Collected')+' '+book.ink.size],['new',L('未收集','Uncollected')],
       ...Object.entries(themes).map(([key,val])=>[key,L(...val)])]){
@@ -88,14 +94,14 @@ export function createAtlas(ctx,api){
   detail.setAttribute('aria-live','polite');
   const quick=element('div',dlg,'mh-quick');
   const map=streetMap(canvas,ctx,book,()=>{
-    return {tab,matches,events:tab==='events'?matches:events,landmarks,plan,job,point};
+    return {tab,matches,events:tab==='events'?matches:events,album,landmarks,plan,job,point};
   },select);
   const markers=new Map();
-  const byTab={areas:book.districts,shops:book.locations,jobs:book.jobs,rides:courses,events:[...events,...prints],landmarks};
+  const byTab={areas:book.districts,shops:book.locations,jobs:book.jobs,rides:courses,events:[...events,...locals,...prints],landmarks};
   const inputLabel={
     areas:L('查找街区','Find a neighborhood'),shops:L('店名、街道、街区','Shop, street, district'),
     jobs:L('委托或街区','Errand or district'),rides:L('路线名称','Route name'),
-    events:L('作品或街区','Piece or district'),landmarks:L('查找地标','Find a sight')
+    events:L('作品、街坊或街区','Art, people or place'),landmarks:L('查找地标','Find a sight')
   };
   let tab='areas',selected=null,selectedTab=null,job=null,plan=null,point=null,matches=[],limit=48,origin,wasOpen=false;
   for(const [key,zh,en] of tabs){
@@ -124,10 +130,12 @@ export function createAtlas(ctx,api){
       return (p?metres(p.length):'')+'  ·  '+(best?L('最佳 ','Best ')+timeLabel(best):L((o.points.length-1)+' 个计时点',(o.points.length-1)+' checkpoints'));
     }
     const d=nearest(type,o);
+    if(isLocal(o))return o.street+'  ·  '+metres(distance(origin,o));
     if(isPrint(o))return name(d)+'  ·  '+L(...themes[o.kind])+'  ·  '+metres(distance(origin,o));
     return (type==='shops'?label(o):name(d))+'  ·  '+metres(distance(origin,address(type,o)));
   }
   function won(type,o){
+    if(isLocal(o))return album.taken.has(o.id);
     return type==='areas'?book.stops.has(o.id):
       type==='shops'?book.wins.has(keyOf(o)):type==='jobs'?book.done.has(o.id):
       type==='rides'?book.record.has(o.id):type==='events'?(isPrint(o)?book.ink:book.found).has(o.id):false;
@@ -136,7 +144,10 @@ export function createAtlas(ctx,api){
     const b=button(results,'mh-place',null,()=>select(tab,o));
     b.classList.toggle('chosen',selected===o);
     const icon=tab==='areas'||tab==='rides'?pad(o.index+1):isPrint(o)?'◈':initials[tab];
-    element('i',b,won(tab,o)?'mh-won':'',won(tab,o)?'✓':icon);
+    const photo=isLocal(o)&&album.saved(o.id);
+    if(photo){
+      const img=element('img',b,'mh-thumb');img.alt=L('已留影','Saved');img.src=photo;
+    }else element('i',b,won(tab,o)?'mh-won':'',won(tab,o)?'✓':isLocal(o)?'◇':icon);
     const col=element('div',b);
     element('b',col,'',tab==='shops'?o.name:name(o));
     element('small',col,'',describe(tab,o));
@@ -157,9 +168,13 @@ export function createAtlas(ctx,api){
       if(tab==='shops'&&area.value&&o.district.id!==area.value)return false;
       if(tab==='events'){
         const cat=gallery.value;
-        if((cat==='artworks')===isPrint(o))return false;
-        if(cat==='saved'&&!book.ink.has(o.id)||cat==='new'&&book.ink.has(o.id))return false;
-        if(themes[cat]&&o.kind!==cat)return false;
+        if(peopleView(cat)){
+          if(!isLocal(o)||cat==='portraits'&&!album.taken.has(o.id))return false;
+        }else{
+          if(isLocal(o)||(cat==='artworks')===isPrint(o))return false;
+          if(cat==='saved'&&!book.ink.has(o.id)||cat==='new'&&book.ink.has(o.id))return false;
+          if(themes[cat]&&o.kind!==cat)return false;
+        }
       }
       if(!q)return true;
       const d=nearest(tab,o);
@@ -170,8 +185,12 @@ export function createAtlas(ctx,api){
     matches=items;batch();
     info.textContent=L('找到 '+items.length+' 项',items.length+' results')+
       (metric?L('　按距离排列','  ·  Nearest first'):tab==='areas'?L('　从南到北','  ·  South to north'):L('　可重试','  ·  Replayable'));
-    if(tab==='events'&&gallery.value!=='artworks')info.textContent=L('骑行图鉴 ','Field notes  ')+book.ink.size+'/'+prints.length+'   ·   '+L('街区 ','Districts  ')+book.printed.size+'/'+book.districts.length;
-    if(!matches.length)element('p',results,'mh-empty',tab==='events'&&gallery.value==='saved'&&!book.ink.size?
+    if(tab==='events'&&peopleView(gallery.value)){
+      info.textContent=L('纪念卡 ','Prints ')+totals(album).join('/')+'  ·  '+L('每人保留最近一张','Latest photo per person');
+    }else if(tab==='events'&&gallery.value!=='artworks')info.textContent=L('骑行图鉴 ','Field notes  ')+book.ink.size+'/'+prints.length+'   ·   '+L('街区 ','Districts  ')+book.printed.size+'/'+book.districts.length;
+    if(!matches.length)element('p',results,'mh-empty',tab==='events'&&gallery.value==='portraits'&&!album.taken.size?
+      L('先选择「街坊」，骑近时响铃，就能拍下第一张照片。','Select People. Ride up and ring your bell to take a photo.'):
+      tab==='events'&&gallery.value==='saved'&&!book.ink.size?
       L('选择骑行图鉴，骑过紫色圆章就能收集。','Choose Field notes and ride through a violet stamp.'):
       L('没有匹配项。试试街区名或英文街名。','Try another neighborhood or street name.'));
     map.queue();
@@ -259,6 +278,22 @@ export function createAtlas(ctx,api){
         act(L('自由骑行','Free ride'),()=>api.travel(plan.gates[0],true));
         if(!keep)map.fit(plan.gates);
       }
+    }else if(type==='events'&&isLocal(o)){
+      point=o;titleNumber=pad(o.index+1);
+      const run=edition(o,album);
+      subtitle=o.street+'  ·  '+(run.complete?name(run)+L('纪念卡 ✓',' print ✓'):
+        name(run)+L('纪念卡 ',' print ')+run.count+'/5');
+      const photo=album.saved(o.id);
+      line=photo?voice(o):directions(o,ctx.useTouch);
+      if(photo){
+        const view=()=>openPrint(dlg,locals,album,o);
+        const thumb=button(detail,'mh-print',null,view,L('放大照片','Enlarge photo'));
+        const image=element('img',thumb);image.alt=title;image.src=photo;
+        button(quick,'mh-primary',L('查看照片','View photo'),view);
+      }
+      act(L('骑去看看','Ride there'),()=>api.meet(o),!photo);
+      guideTo(o);
+      if(!keep)map.focus(o,.82);
     }else if(type==='events'&&isPrint(o)){
       point=o;titleNumber='Nº '+String(o.index+1).padStart(3,'0');
       subtitle=name(o.district)+(o.street?'  /  '+o.street:'');
@@ -323,7 +358,7 @@ export function createAtlas(ctx,api){
     const p=player.vehicle||player.pos;
     origin={x:p.x,z:p.z};
     dlg.showModal();
-    galleryChoices();refreshDistricts();
+    album.finish();galleryChoices();refreshDistricts();
     progress.replaceChildren();
     for(const [text,total] of [
       [L('街区','Districts'),book.stops.size+'/'+book.districts.length],
@@ -334,9 +369,17 @@ export function createAtlas(ctx,api){
       const p=element('span',progress);
       element('b',p,'',total);element('small',p,'',text);
     }
+    const browse=()=>{
+      switchTab('events',false);
+      gallery.value='people';gallery.onchange();
+    };
+    const people=button(progress,'mh-people',null,browse,L('街坊相册','Street album'));
+    element('b',people,'',album.taken.size+'/'+locals.length);
+    element('small',people,'',L('街坊 ›','People ›'));
     if(!book.saved)element('small',progress,'',L('仅本次','Session only'));
     footer();map.resize();
-    if(key)switchTab(key);
+    if(key==='people')browse();
+    else if(key)switchTab(key);
     else if(api.trial)select('rides',api.trial.plan.course);
     else if(book.task)select('jobs',book.task);
     else {

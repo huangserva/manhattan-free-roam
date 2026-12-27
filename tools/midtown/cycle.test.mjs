@@ -8,6 +8,8 @@ import { Surfaces } from '../../src/surfaces.js';
 import { Colliders } from '../../src/collide.js';
 import { SolidField } from '../../src/contacts.js';
 import { Cycle, AXLE, CRANK } from '../../src/cycle/motion.js';
+import { walkingGap } from '../../src/cycle/clearance.js';
+import { steerWalker } from '../../src/midtown/walkways.js';
 import { installCycle } from '../../src/cycle/index.js';
 
 function world({buildings=[],roads=[],visitors=[],people=[],cars=[]}={}) {
@@ -33,6 +35,26 @@ function ride(p) {
   assert.equal(p.visibleFigure,null);
 }
 const sprint=['KeyW','ShiftLeft'];
+
+test('look up at a balcony from the saddle without steering or sinking the chase camera',()=>{
+  const p=world();ride(p);
+  const ray=new T.Vector3();
+  p.thirdPerson=false;
+  p.look(-1400,-700);move(p,.5);
+  p.camera.getWorldDirection(ray);
+  assert.ok(ray.y>.82 && ray.x<0);
+  assert.equal(p.yaw,0);
+  assert.equal(p.cycle.orbit,-1.45);
+  p.look(18,0);move(p,1.6);
+  assert.ok(p.cycle.orbit>-1.45 && p.cycle.orbit<-1.36);
+  assert.ok(p.cycle.pitch < -1);
+  p.thirdPerson=true;move(p,.1);
+  assert.ok(p.camera.position.y>.8 && p.cycle.pitch>=-.12);
+  p.thirdPerson=false;
+  p.look(0,-400);move(p,4,['KeyW']);
+  assert.ok(Math.abs(p.cycle.pitch-.185)<.09 && Math.abs(p.cycle.orbit)<.001);
+  assert.equal(p.yaw,0);
+});
 
 test('starts on foot, mounts once, rings without key repeat, dismounts to walk or flight',()=>{
   const p=world();
@@ -198,4 +220,62 @@ test('both tyres touch the deck when steered, banked and pitched, pedals counter
   }
   p.stopCycle();assert.equal(rig.root.visible,false);
   ride(p);assert.equal(k.rig,rig);
+});
+
+test('a rider who stops for a pedestrian leaves the same clearance the walker needs',()=>{
+  for(const fps of [15,30,60,120]){
+    const person={x:.21,y:0,z:-5.7};
+    const p=world({people:[person]});
+    ride(p);
+    move(p,2.2,sprint,fps);
+    assert.equal(p.cycle.reason,'pedestrian');
+    assert.ok(p.cycle.wait);
+    assert.ok(walkingGap(person.x-p.pos.x,person.z-p.pos.z,0,1)>=0);
+    person.x=1.44;
+    move(p,1.05,sprint,fps);
+    assert.ok(p.pos.z<person.z&&!p.cycle.wait);
+  }
+});
+
+test('the Perry St pedestrian at 74.45 m can finish crossing next to the front wheel',()=>{
+  // Reproduce the blocked 0.99/-0.44 offset, with both route orientations.
+  for(const fps of [15,30,60,120])for(const [x,z,h] of [[.99,-.44,-.206],[-.99,.44,Math.PI-.206]]){
+    const person={x,y:0,z,crossing:true},p=world();
+    p.yaw=1.3811;ride(p);
+    const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
+    let gap=walkingGap(x,z,s,c);
+    assert.ok(gap<0);
+    const dt=1/fps,m={s:0,pace:1.49,route:{edge:{kind:2}}};
+    for(let i=0;i<2*fps;i++){
+      m.s+=m.pace*dt;
+      const pose={x:x+m.s*Math.sin(h),y:0,z:z-m.s*Math.cos(h),h};
+      steerWalker(p.colliders,p,person,m,pose,dt,1-Math.exp(-13*dt));
+      assert.ok(Math.hypot(pose.x-person.x,pose.z-person.z)<=dt*2.30);
+      const next=walkingGap(pose.x,pose.z,s,c);
+      assert.ok(next>=0||next>gap);
+      Object.assign(person,pose);gap=next;
+    }
+    assert.ok(Math.abs(person.z-z)>1.85);
+  }
+});
+
+test('a Bleecker car waiting in the crosswalk still has room to start',()=>{
+  // Offsets measured at a sudden stop with a north-going sedan at rest.
+  const heading=1.3811,h=2.921;
+  const car={x:1.43+9*Math.sin(heading),z:-2.68-9*Math.cos(heading),
+    v:0,type:'sedan',h,de:{},half:2.3,y:0};
+  const p=world({cars:[car]});
+  p.yaw=heading;
+  ride(p);
+  move(p,2.6,sprint,30);
+  const lateral=a=>Math.abs((a.x-car.x)*Math.cos(h)+(a.z-car.z)*Math.sin(h));
+  assert.ok(p.cycle.wait&&p.cycle.reason==='car');
+  assert.ok(Math.min(...p.cycle.wheels.map(lateral))>2.1);
+  const d=p.cycle.distance;
+  car.v=3;
+  for(let i=0;i<145;i++){
+    car.x+=.1*Math.sin(h);car.z-=.1*Math.cos(h);
+    move(p,1/30,sprint,30);
+  }
+  assert.ok(!p.cycle.wait&&p.cycle.distance>d+11);
 });

@@ -6,9 +6,9 @@ const vec=(...args)=>new T.Vector3(...args);
 const quat=()=>new T.Quaternion();
 const X=vec(1,0,0),Y=vec(0,1,0),I=quat();
 
-function cloth(map,first) {
+function cloth(map,first,guest) {
   return new T.ShaderMaterial({
-    uniforms:{...env,riderMap:{value:map},first}, side:T.DoubleSide,
+    uniforms:{...env,riderMap:{value:map},first,guest:{value:guest}}, side:T.DoubleSide,
     vertexShader:`
       #include <common>
       #include <skinning_pars_vertex>
@@ -37,6 +37,7 @@ function cloth(map,first) {
     fragmentShader:`
       ${COMMON}
       uniform sampler2D riderMap;
+      uniform bool guest;
       uniform bool first;
       varying vec3 wp, wn, rest;
       varying vec2 texcoord;
@@ -78,6 +79,10 @@ function cloth(map,first) {
           hide+=vec3(.055,.285,.264)*(1.-smoothstep(.0018,.003,stripe));
           float mark=abs(abs(u+.001)+abs(v)-.011);
           hide+=vec3(.57,.31,.092)*(1.-smoothstep(.0012,.0024,mark));
+        }
+        if(guest && rest.y>1.025 && rest.y<1.536 && side<.617){
+          float value=dot(rgb,vec3(.24,.61,.15));
+          rgb=mix(rgb,vec3(1.,.431,.082)*(.433+1.46*value),.953);
         }
         rgb=mix(rgb,hide,glove);
         float chevron=abs(rest.y-1.27-side*.45);
@@ -135,7 +140,7 @@ function helmet(bank,finish) {
 // The VAT crowd never evaluates this skeleton. One detached Tripo player
 // gets a live pose. Solve in bike metres, avoiding precision loss in a far
 // uptown block, then convert world-space joint deltas back into each parent.
-export function fitRider(model,bank,finish) {
+export function fitRider(model,bank,finish,guest=false) {
   if(!model)return null;
   const skins=[];
   model.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);});
@@ -227,7 +232,7 @@ export function fitRider(model,bank,finish) {
   for(const skin of skins) {
     const mat=Array.isArray(skin.material)?skin.material[0]:skin.material;
     if(!mat.map)return null;
-    skin.material=cloth(mat.map,first);skin.frustumCulled=false;skin.layers.enable(6);
+    skin.material=cloth(mat.map,first,guest);skin.frustumCulled=false;skin.layers.enable(6);
   }
   bank.add(model);
   const lid=helmet(bank,finish);
@@ -243,8 +248,8 @@ export function fitRider(model,bank,finish) {
         .966-.062*state.parked+.008*bob,.218-.025*state.impact);
       tilt.setFromAxisAngle(X,-.73-.067*power-.037*state.impact);
       tilt.premultiply(sway.setFromAxisAngle(Y,-state.steer*.49));
-      gaze.setFromAxisAngle(X,-.08-.017*bob);
-      gaze.premultiply(sway.setFromAxisAngle(Y,-state.steer*.78));
+      gaze.setFromAxisAngle(X,-.08-.017*bob+(state.nod||0));
+      gaze.premultiply(sway.setFromAxisAngle(Y,-state.steer*.78+(state.glance||0)));
       model.position.copy(base).sub(hip.p);
       hip.turn(tilt,I);
       neck.turn(gaze,tilt);

@@ -209,16 +209,16 @@ export function createPost(renderer, scene, camera) {
   };
 
   // the bright parts of one render, into the first glow level (added to what is there if not `first`)
-  const gather = (texture, weight, first) => {
+  const gather = (texture, weight, first, src=drawn) => {
     bright.uniforms.tMap.value = texture;
-    bright.uniforms.uTexel.value.set(1 / drawn.x, 1 / drawn.y);
+    bright.uniforms.uTexel.value.set(1 / src.x, 1 / src.y);
     // glow: gentle by day (sun on glass and pale stone), generous at night (windows, signs, screens)
     bright.uniforms.uThreshold.value = 0.97 - 0.17 * env.uNight.value;
     bright.uniforms.uWeight.value = weight;
     pass(bright, levels[0], !first);
   };
   // from the gathered bright parts and the scene to the finished picture on screen
-  const finish = (texture) => {
+  const finish = (texture,photo=null) => {
     for (let i = 1; i < LEVELS; i++) {
       shrink.uniforms.tMap.value = levels[i - 1].texture;
       shrink.uniforms.uTexel.value.set(1 / levels[i - 1].width, 1 / levels[i - 1].height);
@@ -231,17 +231,18 @@ export function createPost(renderer, scene, camera) {
       grow.uniforms.uKeep.value = WEIGHTS[i];
       pass(grow, levels[i]);
     }
-    const pr=camera.projectionMatrix.elements;
-    grade.uniforms.uEye.value.set(camera.near,camera.far,pr[0],pr[5]);
-    grade.uniforms.uLocalContact.value=scale>=.69?(scene.userData.contactShade||0):0;
-    grade.uniforms.tDepth.value=(texture===sceneRT.texture?sceneRT:plainRT).depthTexture;
+    const lens=photo?.lens||camera, pixels=photo?.size||drawn;
+    const pr=lens.projectionMatrix.elements;
+    grade.uniforms.uEye.value.set(lens.near,lens.far,pr[0],pr[5]);
+    grade.uniforms.uLocalContact.value=(photo||scale>=.69)?(scene.userData.contactShade||0):0;
+    grade.uniforms.tDepth.value=(photo?.buffer||(texture===sceneRT.texture?sceneRT:plainRT)).depthTexture;
     grade.uniforms.tScene.value = texture;
     grade.uniforms.tGlow.value = levels[0].texture;
-    grade.uniforms.uTexel.value.set(1 / drawn.x, 1 / drawn.y);
+    grade.uniforms.uTexel.value.set(1 / pixels.x, 1 / pixels.y);
     grade.uniforms.uStrength.value = 0.15 + 0.24 * env.uNight.value;
-    grade.uniforms.uSharp.value = scale < 0.99 ? 0.6 * Math.min(1, (1 - scale) * 4) : 0;
-    grade.uniforms.uAspect.value = size.x / Math.max(size.y, 1);
-    pass(grade, null);
+    grade.uniforms.uSharp.value = photo ? .08 : scale < 0.99 ? 0.6 * Math.min(1, (1 - scale) * 4) : 0;
+    grade.uniforms.uAspect.value = photo ? pixels.x/pixels.y : size.x / Math.max(size.y, 1);
+    pass(grade, photo?.out||null);
   };
   // the passes above must not clear, whatever the renderer is set to
   const quietly = (work) => {
@@ -257,11 +258,11 @@ export function createPost(renderer, scene, camera) {
 
   // Keep main-view culling out of reflections, shadow maps and gameplay.
   // Exposure samples have their own view offsets and must be tested separately.
-  const drawScene = () => {
+  const drawScene = (lens=camera) => {
     const view = scene.userData.winterView;
     try {
-      view?.apply(camera);
-      renderer.render(scene, camera);
+      view?.apply(lens);
+      renderer.render(scene, lens);
     } finally {
       view?.restore();
     }
@@ -277,7 +278,39 @@ export function createPost(renderer, scene, camera) {
     return r;
   };
 
+  // One extra exposure when the street performer reacts. Draw from the
+  // live scene with the same film response but a separate, fixed print
+  // resolution, even if a phone has dialled back the window quality.
+  let photo;
+  function portrait(lens,canvas) {
+    const w=canvas.width,h=canvas.height;
+    if(!photo||photo.size.x!==w||photo.size.y!==h){
+      photo?.buffer.dispose();photo?.out.dispose();
+      const buffer=target(w,h,{samples:Math.min(4,renderer.capabilities.maxSamples),depthBuffer:true,
+        depthTexture:new THREE.DepthTexture(w,h,THREE.UnsignedIntType)});
+      const out=target(w,h,{type:THREE.UnsignedByteType});
+      photo={buffer,out,size:new THREE.Vector2(w,h),raw:new Uint8Array(w*h*4),
+        pixels:new ImageData(w,h)};
+    }
+    photo.lens=lens;
+    const previous=renderer.getRenderTarget();
+    try{
+      renderer.setRenderTarget(photo.buffer);
+      drawScene(lens);
+      quietly(()=>{
+        gather(photo.buffer.texture,1,true,photo.size);
+        finish(photo.buffer.texture,photo);
+      });
+      renderer.readRenderTargetPixels(photo.out,0,0,w,h,photo.raw);
+    }finally{
+      renderer.setRenderTarget(previous);
+    }
+    for(let y=0;y<h;y++)photo.pixels.data.set(photo.raw.subarray(y*w*4,(y+1)*w*4),(h-1-y)*w*4);
+    canvas.getContext('2d',{alpha:false}).putImageData(photo.pixels,0,0);
+  }
+
   return {
+    portrait,
     enabled: true,
     // w, h: the size of the picture in real pixels. The scene is drawn at `scale` times that.
     setSize(w, h, s = scale) {

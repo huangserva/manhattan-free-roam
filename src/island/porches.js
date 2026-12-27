@@ -1,5 +1,7 @@
 // A reversible layer over the OSM shells. Use the same BlockBatch, shadow
 // model, material and collision owner as the other street frontages.
+import {mixSeed as hash,houseKey,housePaint,fan,muted,cornice,downpipe,climber} from './stonework.js';
+import {parlour,bayDepth,frontGarden} from './parlour.js';
 const rows=new WeakSet();
 export const isRowHome=b=>rows.has(b)&&!b.gameShop;
 
@@ -56,26 +58,8 @@ export function preparePorches(city){
   return total;
 }
 
-// Brownstone, brick and limestone. Each palette has its own mouldings,
-// stone nosings, door lacquer, sash paint and ironwork.
-const palette=[
-  [0x9d6850,0xb48264,0xbd9376,0x2b433d,0xe0d0af,0x26282b],
-  [0xb5795a,0xd6b18a,0xc09776,0x3b2520,0x322827,0x2b2525],
-  [0x995241,0xdab894,0xb68a68,0x172f36,0xe1ceaa,0x1d292a],
-  [0xb0755c,0xb88f76,0xad8871,0x762f29,0xe7d3b3,0x282725],
-  [0xb3a089,0xe2caa8,0xcab090,0x303441,0x383940,0x2b2c31],
-  [0x915942,0xc7a282,0x917261,0x59362d,0xe9dbbc,0x292528],
-  [0x976955,0xa97657,0xba9374,0x224a46,0x534036,0x203333],
-  [0xc47c60,0xe1c5a4,0xbca589,0x382e35,0xffefd9,0x272931],
-];
-const brass=0xd7aa5e,soot=0x382a26;
+const brass=0xc29855,soot=0x382a26;
 const dirs=[-1,1];
-function hash(n){
-  n=Math.imul(n^(n>>>16),0x7feb352d);
-  n=Math.imul(n^(n>>>15),0x846ca68b);
-  return (n^(n>>>16))>>>0;
-}
-
 // Reject a stair/areaway when it would narrow the pavement or overlap a
 // shop approach. Sample the whole front edge, not just the centre line.
 // Leave two pedestrian widths, a parked mirror and a margin for
@@ -142,7 +126,7 @@ function stairs(B,x,width,n,run,stone,cap,iron){
   B.stats.rails+=2;
 }
 
-function frontFence(B,x,w,d,col,cap,seed){
+function frontFence(B,x,w,d,col,cap,seed,projecting){
   const {g}=B;
   const start=x-w/2,k=Math.max(1,Math.round(w/1.54)),bay=w/k;
   g.box(x,.089,d+.047,w,.178,d+.01,cap,15,true);
@@ -161,6 +145,7 @@ function frontFence(B,x,w,d,col,cap,seed){
     for(const sign of dirs)
       g.quad(X+sign*.008,.212,sign===1?d-.03:.1,0,0,-sign*(d-.13),0,.788,0,col,12);
   }
+  if(!projecting||d>1.117)frontGarden(g,x,w,d,seed);
   B.solid('areaway',x,0,(d+.05)*.5,w+.09,1.06,d+.05);
   B.stats.rails++;
 }
@@ -187,28 +172,32 @@ function boxOfFlowers(B,x,y,w,s,iron){
   B.solid('flower box',x,y-.283,.255,w+.033,.52,.39);
   B.stats.planters++;
 }
-function windowBay(B,x,base,w,s,trim,sash,iron,bloom){
+function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style){
   const {g}=B;
   const y=base+1.027;
   const high=y+1.027;
-  g.face(x,y,.055,w+.24,2.335,soot);
+  const simple=style===0||style===2;
+  const dark=style===2?0x2c2521:0x37332c;
+  g.face(x,y,.055,w+(simple?.18:.24),simple?2.185:2.335,0x231e1d);
   // The tint encodes two curtain/light choices. The back wall is sampled
   // from the existing book & gallery atlas, with separate glass parallax.
   g.face(x,y,.077,w,2.054,s&0xffffff,11);
   for(const side of dirs){
-    g.box(x+side*(.5*w+.043),y,.133,.092,2.114,.093,sash);
-    g.box(x+side*(.5*w+.139),y,.183,.115,2.15,.14,trim,15);
+    g.box(x+side*(.5*w+.038),y,.136,.082,2.114,.093,sash);
+    if(!simple)g.box(x+side*(.5*w+.124),y,.178,.097,2.15,.14,trim,15);
+    else g.box(x+side*(.5*w+.081),y,.153,.027,2.15,.125,dark);
   }
   g.face(x,y-.033,.121,w,.071,sash);
-  const panes=(s>>>9)%3;
+  const panes=style===0?2:style===1?1:style===2?0:((s>>>8)%2);
   if(panes>0)for(let i=1;i<=panes;i++)g.face(x+((i/(panes+1))-.5)*w,y,.11,.023,2.042,sash);
-  if((s>>>6)%3)for(const side of dirs)g.face(x,y+side*.485,.109,w,.022,sash);
-  g.box(x,high+.046,.191,w+.45,.13,.174,trim,15);
-  g.box(x,high+.141,.271,w+.56,.067,.25,trim,15);
-  if(s&1)g.box(x,high+.084,.238,.166,.226,.144,trim);
-  g.box(x,base-.068,.255,w+.509,.138,.221,trim,15);
-  g.face(x,base-.189,.06,w+.306,.099,soot,15);
-  if(base>1.179){
+  if(style===0 || style===3)for(const side of dirs)g.face(x,y+side*.485,.109,w,.022,sash);
+  const head=simple?w+.294:w+.452;
+  g.box(x,high+.053,.185,head,.157,.17,trim,15);
+  if(!simple)g.box(x,high+.151,.242,w+.55,.065,.235,trim,15);
+  if(style===2||style===3)g.box(x,high+.079,.207,.145,.221,.152,trim,15);
+  g.box(x,base-.068,.247,head+.03,.138,.213,trim,15);
+  g.face(x,base-.17,.06,head-.061,.065,muted(trim,.42),15);
+  if(base>1.179&&(s%7!==2)){
     const h=base-.637;
     g.face(x,.236+h*.5,.067,w-.089,h,0x493c33,3);
     g.face(x,.236+h*.5,.119,w-.089,h,iron,12);
@@ -219,10 +208,22 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom){
   if(bloom)boxOfFlowers(B,x,base-.089,w+.055,s,iron);
 }
 
-function frontDoor(g,x,s,y,w,trim,paint,iron){
+function frontDoor(g,x,s,y,w,trim,paint,iron,style){
+  const arch=style===2&&y<1.26;
+  const plain=style===0;
   const h=2.218,top=y+h+.415,wide=w+.395;
-  g.face(x,y+1.294,.061,wide+.214,2.6,0x241e1d);
+  g.face(x,y+(arch?1.11:1.294),.061,wide+.097,arch?2.22:2.6,0x241e1d);
   g.face(x,y+1.11,.088,w,h,paint,19);
+  if(arch){
+    fan(g,x,y+h,w,paint,trim,s);
+    for(const side of dirs){
+      const X=x+side*(w*.5+.092);
+      g.box(X,y+1.116,.216,.167,2.232,.172,trim,15);
+      g.box(X,y+.178,.26,.234,.39,.219,trim,15);
+      g.box(X,y+h-.029,.27,.23,.12,.23,trim,15);
+      g.face(X,y+1.242,.219,.028,1.663,muted(trim,.63),15);
+    }
+  }else{
   // Transom and slim side jambs. A projecting cornice casts a strong line.
   g.face(x,y+h+.18,.093,w,.358,(s&1)?0xd68a4a:0x95603f,2);
   g.box(x,y+h,.135,w,.083,.075,paint);
@@ -236,12 +237,18 @@ function frontDoor(g,x,s,y,w,trim,paint,iron){
     g.face(X,y+1.307,.222,.071,1.857,0x79604e,15);
   }
   g.box(x,top+.035,.279,wide+.214,.137,.226,trim,15);
-  g.box(x,top+.149,.384,wide+.38,.096,.339,trim,15);
+  if(!plain)g.box(x,top+.149,.384,wide+.38,.096,.339,trim,15);
+  g.face(x,y+h+.175,.138,.373,.228,((21+s%77)<<16),13);
+  }
   g.face(x,y+.909,.107,w*.294,.061,brass,1);
   g.box(x+w*.403,y+.98,.153,.079,.214,.059,brass,1,true);
   g.box(x+w*.403,y+.98,.209,.079,.069,.06,brass,1,true);
-  if(s%3)g.face(x,y+1.584,.116,.516,.516,0x264b34,17);
-  g.face(x,y+h+.175,.138,.373,.228,((21+s%77)<<16),13);
+  if(s%7===0)g.face(x,y+1.584,.116,.516,.516,0x264b34,17);
+  else if(s%3!==0){
+    g.box(x,y+1.536,.127,.103,.152,.039,0x735327,1);
+    g.face(x,y+1.54,.136,.054,.047,0xeac37a,1);
+    g.box(x,y+1.496,.17,.085,.075,.042,brass,1);
+  }
   // Wall-mounted lantern. Its bracket touches the jamb.
   const side=s&1?-1:1,X=x+side*(w*.5+.11),Y=y+1.912;
   g.box(X,Y+.172,.443,.052,.057,.258,iron);
@@ -252,12 +259,14 @@ function frontDoor(g,x,s,y,w,trim,paint,iron){
   g.face(X,Y,.539,.176,.159,0xffedb3,2);
 }
 
-export function addPorch(B,b,width,gf,key,road,cover,city){
+export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   if(!isRowHome(b))return false;
   if(width<4.11||cover||gf>4.31)return true;
   const {g}=B;
-  const s=hash(key^b.osm),[wall,trim,cap,paint,sash,iron]=palette[s%palette.length];
-  const w=width-.027,slots=Math.max(2,Math.min(5,Math.round(w/2.716))),bay=w/slots;
+  const s=hash(key^b.osm),look=houseKey(b),style=(look>>>8)%4;
+  const [wall,trim,cap,doorTint,sash,iron]=housePaint(b);
+  const paint=s%5===3?[0x652420,0x264039,0x20202b,0x322d22][s%4]:doorTint;
+  const w=width-.027,slots=Math.max(2,Math.min(5,openings||Math.round(w/2.716))),bay=w/slots;
   const side=(s>>>7)&1?1:-1;
   const centre=(s>>>3)%5===0&&slots%2===1;
   const door=centre?0:side*(w-bay)/2;
@@ -274,29 +283,51 @@ export function addPorch(B,b,width,gf,key,road,cover,city){
   }
   n=Math.max(0,n);
   const rise=n*.171;
-  const band=.241+.05*((s>>>4)%4);
-  g.face(0,gf*.5,.039,w,gf,wall,s%4===2?16:10);
+  const band=.243+.075*((look>>>4)%4);
+  const ashlar=look%12===8||style===3;
+  g.face(0,gf*.5,.039,w,gf,ashlar?cap:wall,ashlar?10:16);
   g.box(0,band*.5,.109,w,band,.104,cap,15);
-  g.face(0,gf-.268,.052,w,.137,soot,15);
-  g.box(0,gf-.119,.216,w,.177,.214,trim,15);
-  g.box(0,gf-.011,.268,w,.074,.266,trim,15);
-  for(const j of dirs)g.box(j*(w/2-.073),gf/2,.1,.133,gf-.13,.085,cap,7);
+  if(style===1||style===3){
+    g.face(0,gf-.249,.052,w,.105,muted(cap,.52),15);
+    g.box(0,gf-.119,.216,w,.177,.214,trim,15);
+    g.box(0,gf-.011,.268,w,.074,.266,trim,15);
+  }else if(s%3){
+    g.box(0,gf-.021,.112,w,.081,.11,muted(trim,.78),15);
+  }
+  if(style===3)for(const j of dirs)g.box(j*(w/2-.073),gf/2,.1,.133,gf-.13,.085,cap,7);
+  const h=b.h-(b.r||0);
+  if(h>6.7&&h<28){
+    cornice(g,w,h-.035,look,trim,iron);
+    if(s%4===2)downpipe(g,-side*(w/2-.104),h-.53,iron);
+  }
+  climber(g,s,w,bay,h,gf,side);
   B.solid('brownstone plinth',0,0,.079,w,gf,.158);
   if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron);
-  frontDoor(g,door,s,rise,doorW,trim,paint,iron);
+  if(n>=3&&stairW>1.672)B.frontSteps?.(door,run,n,stairW,s,road.name);
+  frontDoor(g,door,s,rise,doorW,trim,paint,iron,style);
+  const pick=door<0?slots-1:door>0?0:(s%2?0:slots-1);
+  let projecting=false;
   for(let i=0;i<slots;i++){
     const x=(i+.5)*bay-w*.5;
     if(Math.abs(x-door)<.3)continue;
-    const v=hash(s+29*i),flower=!!(v%4)&&space(B,city,x,Math.min(bay-.468,1.716),.457,1.78);
+    const v=hash(s+29*i);
+    if(i===pick&&bay>=2.276&&room>=bayDepth+.042&&(s>>>9)%7<4){
+      const pane=Math.min(1.918,bay-.447);
+      if(space(B,city,x,pane+.142,bayDepth+.036,4.06)){
+        parlour(B,x,Math.max(.88,Math.min(1.576,rise+.6)),pane,v,trim,iron,sash);
+        projecting=true;continue;
+      }
+    }
+    const flower=((s>>>6)%3===0||v%6===2)&&space(B,city,x,Math.min(bay-.468,1.716),.457,1.78);
     windowBay(B,x,Math.max(.88,Math.min(1.576,rise+.6)),Math.min(1.525,bay-.691),
-      v,trim,sash,iron,flower);
+      v,trim,sash,iron,flower,style);
   }
   for(const j of dirs){
     const edge=door+j*(stairW/2+.144),end=j*(w/2-.136);
     const h=j*(end-edge),mx=(edge+end)/2;
     const d=Math.min(room-.056,n>1?run-.111:.80,1.22);
-    if(h>1.2&&d>.57&&s%7!==6&&space(B,city,mx,h,d+.067,1.18))
-      frontFence(B,mx,h,d,iron,cap,s);
+    if(h>1.2&&d>(projecting?.692:.57)&&s%7!==6&&space(B,city,mx,h,d+.067,1.18))
+      frontFence(B,mx,h,d,iron,cap,hash(s+j*721),projecting);
   }
   B.stats.porches=(B.stats.porches||0)+1;
   return true;

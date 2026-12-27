@@ -101,6 +101,7 @@ export function districtStudy({scene, city, xmas, camera, player, peds, original
     const nearStreet=!!(enabled && street.mesh && ds<(street.on?128:112));
     const nearRoof=!!(enabled && roof.mesh && dr<(roof.on?128:112));
     scene.userData.contactShade=enabled?Math.max(
+      (city.island?.grid ? .89*(1-MathUtils.smoothstep(8,31,eye.y)) : 0),
       (show?1-MathUtils.smoothstep(distance,36,77):0),
       (nearStreet?1-MathUtils.smoothstep(ds,45,95):0),
       (nearRoof?1-MathUtils.smoothstep(dr,45,90):0)):0;

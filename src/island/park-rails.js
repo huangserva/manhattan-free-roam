@@ -64,7 +64,7 @@ export function parkRails(scene,contacts,edges,roads){
         const x=x0+(j+.5)*dx/n,z=z0+(j+.5)*dz/n,y=y0+(j+.5)*dy/n;
         const b=cell(Math.floor(x/160),Math.floor(z/160));
         let pieces=byBlock.get(b);
-        if(!pieces)byBlock.set(b,pieces=[]);
+        if(!pieces)byBlock.set(b,pieces={long:[],pickets:[]});
         const width=len/n;
         function box(at,h,w,H,d,color,sloped=false){
           const m=new T.Matrix4().set(
@@ -72,7 +72,7 @@ export function parkRails(scene,contacts,edges,roads){
             sloped?w*dy/len:0,H,0,y+h+at*dy/len,
             v*w,0,u*d,z+v*at,
             0,0,0,1);
-          pieces.push([m,color]);
+          (sloped?pieces.long:pieces.pickets).push([m,color]);
         }
         const stone=(i+j)%2?0x675d51:0x756c61,iron=0x162b29;
         box(0,.083,width+.018,.19,.245,stone,true);
@@ -93,7 +93,11 @@ export function parkRails(scene,contacts,edges,roads){
       }
     }
   }
-  for(const group of byBlock.values()){
+  // Keep the long coping and rails first. At street level the 29 mm
+  // balusters become subpixel well before the stone parapets do.
+  const ranges=[];
+  for(const {long,pickets} of byBlock.values()){
+    const group=long.concat(pickets);
     const mesh=new T.InstancedMesh(geo,material,group.length);
     mesh.name='Park bridges · stone and iron';
     const color=new T.Color();
@@ -103,5 +107,16 @@ export function parkRails(scene,contacts,edges,roads){
     }
     mesh.computeBoundingSphere();
     mesh.layers.enable(1);scene.add(mesh);
+    ranges.push({mesh,solid:long.length,full:group.length});
   }
+  return camera=>{
+    // Padded distance to the nearest point in the block, not its centre.
+    // No changes to the SolidField. Narrow lenses keep all visible detail.
+    const factor=Math.max(1,.7/Math.tan(Math.PI*camera.fov/360));
+    for(const {mesh,solid,full} of ranges){
+      const d=mesh.boundingSphere.distanceToPoint(camera.position)/factor;
+      mesh.visible=d<1150;
+      mesh.count=d<305?full:solid;
+    }
+  };
 }

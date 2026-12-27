@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { loadModel, modelManifest } from './web-models.js';
 import { mergeGeometries, deinterleaveAttribute } from 'three/addons/utils/BufferGeometryUtils.js';
+import {streetProbe} from './cycle/street-probe.js';
 import {wheelBatch} from './cycle/wheels.js';
 import {fitTrim,carMark} from './midtown/coachwork.js';
 import { flatMaterial, glowMaterial, carMaterial } from './shaders.js';
@@ -233,7 +234,8 @@ const place = (c) => {
 };
 
 export class Cars {
-  constructor(scene) {
+  constructor(scene, context) {
+    this.probe = streetProbe(context);
     this.scene = scene;
     this.material = flatMaterial();
     this.models = {};
@@ -390,6 +392,7 @@ export class Cars {
 
   // cars: [{ type, tint, x, y, z, h }], re-uploaded every frame.
   drawDynamic(cars, cam, night, visible) {
+    this.probe(cam);
     for (const pair of Object.values(this.dynamic)) pair.hi.count = pair.lo.count = 0;
     this.wheels.begin();
     let lamps = 0;

@@ -1,0 +1,188 @@
+import {Group,MathUtils,Vector3} from 'three';
+import {frontSteps} from './stoop.js';
+import {glances} from './glance.js';
+import {performer} from './actor.js';
+import {freeProps,smooth} from './props.js';
+import {callSheet} from './places.js';
+import {portraits} from './album.js';
+import {bubbleShow} from './bubbles.js';
+import {cascade,court} from './court.js';
+import {balloons,instant} from './press.js';
+import {airMail,painter} from './studio.js';
+import {sweeper} from './sweep.js';
+
+// The same six Tripo rigs as the crowd. Each performance has a different
+// silhouette, reach and contact footprint. The last tuple is the carried
+// equipment placed beside the performer, in local metres.
+const cast={
+  foam:['hoodie',1.728,bubbleShow,[.374,.154,.157,.59]],
+  court:['jogger',1.816,court,[-.286,-.32,.285,.31]],
+  lens:['coat',1.718,instant,[-.366,-.193,.196,.31]],
+  wash:['suit',1.741,painter,[-.674,.064,.37,1.6]],
+  bunch:['hoodie',1.718,balloons],
+  paper:['elder',1.673,airMail,[.319,-.169,.199,.43]],
+  sweep:['worker',1.785,sweeper,[.443,-.163,.205,.46]],
+  toss:['suit',1.774,cascade,[.323,-.264,.235,.17]]
+};
+// Vary the cast without creating a second character library. Keep the
+// same measured body height and contact radius for every part.
+const residents={
+  'perry-east':'hoodie',tribeca:'coat',chelsea:'elder',lincoln:'hoodie',mile:'jogger',
+  fort:'jogger',korea:'hoodie',times:'coat',
+  east:'hoodie',flatiron:'coat',inwood:'jogger',
+  spanish:'elder',greenwich:'jogger',ues:'coat',
+  park:'hoodie',sugar:'elder',seaport:'suit',
+  les:'hoodie',harlem:'hoodie',washington:'suit',chinatown:'worker',
+  columbia:'suit',fifty:'elder'
+};
+const turn=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const closure=new Vector3();
+
+export function sight(site,player){
+  const x=site.x-player.pos.x,z=site.z-player.pos.z;
+  const d=Math.hypot(x,z);
+  if(d>21||d<.69)return false;
+  const camera=player.camera;
+  if(!camera)return false;
+  closure.set(site.x,1.17,site.z).project(camera);
+  if(closure.z>1||closure.z< -1||Math.abs(closure.x)>.934||Math.abs(closure.y)>.922)return false;
+  const w=player.colliders;
+  // No portrait by ringing through the side of an apartment or shop.
+  for(let i=.48;i<d-.54;i+=.537){
+    const t=i/d,X=player.pos.x+x*t,Z=player.pos.z+z*t;
+    if(w.hitPoint(X,Z,1.243,1.625))return false;
+  }
+  return true;
+}
+export function posture(site){
+  const look=Math.atan2(site.lead.x-site.tx,site.lead.z-site.tz);
+  const angle=site.normal+MathUtils.clamp(turn(look-site.normal),-.65,.65);
+  const s=Math.sin(angle),c=Math.cos(angle);
+  const [,height,,item]=cast[site.kind];
+  const bounds=[[site.tx,site.tz,.327,height]];
+  if(item){
+    const [x,z,r,h]=item;
+    bounds.push([site.tx+x*c+z*s,site.tz-x*s+z*c,r,h]);
+  }
+  return {angle,bounds};
+}
+function build(ctx,site){
+  const {player,people,scene}=ctx;
+  const {bounds,angle}=posture(site);
+  const w=player.colliders,field=w.contacts;
+  const [outfit,height,action]=cast[site.kind];
+  const kit=residents[site.key]||outfit;
+  const actor=performer(people.locals.get(kit)||people.locals.get(outfit),height,kit,
+    site.key==='village'||site.key==='perry-west'?0:1+(site.seed%5));
+  if(!actor)return;
+  const group=new Group(),props=new Group();
+  group.name='Portrait • '+site.key;group.position.set(site.tx,.039,site.tz);
+  group.rotation.y=angle;
+  group.add(props,actor.rig);
+  const visible={...site,x:site.tx,z:site.tz,poseHeight:site.kind==='bunch'?3.18:site.kind==='foam'?2.56:2.04};
+  // Picking, eye-line checks and the crop need the actor, not the bicycle
+  // waypoint; the latter always stays on the routable side of the kerb.
+  const play=action(props,site,actor),visitor=new Vector3();
+  const owner={visible:true};
+  const contacts=bounds.map(([x,z,r,h],i)=>field.post(i?'street equipment':'street performer',x,0,z,r,h,owner));
+  const poses={x:site.tx,y:0,z:site.tz,h:-angle,scale:1};
+  scene.add(group);
+  const state={
+    t:(site.seed%231)/71,dt:0,age:-1,visitor,gaze:0,pace:0,
+    sound(kind,volume){
+      if(visitor.lengthSq()<196)ctx.audio?.streetSound?.(kind,volume/(1+visitor.lengthSq()*.095));
+    }
+  };
+  const a={
+    group,actor,site:visible,bounds,poses,state,
+    animate(dt,p,speed){
+      visitor.set(p.x-group.position.x,p.y-group.position.y,p.z-group.position.z);
+      visitor.applyAxisAngle(up,-angle);
+      state.pace=smooth((speed-1.4)/6.52);
+      const toward=MathUtils.clamp(Math.atan2(visitor.x,visitor.z),-1.02,1.02);
+      const weight=.86-.55*smooth((visitor.length()-5)/13);
+      state.gaze=MathUtils.damp(state.gaze,toward*weight,4.8,dt);
+      state.t+=dt;state.dt=dt;
+      if(state.age>=0)state.age+=dt;
+      a.pose=play(state);
+    },
+    dispose(){
+      owner.visible=false;
+      for(const shape of contacts)field.remove(shape);
+      scene.remove(group);
+      freeProps(props);actor.release();
+    }
+  };
+  a.animate(0,player.pos,0);
+  return a;
+}
+const up=new Vector3(0,1,0);
+export function neighbourhood(ctx,storage,show){
+  const {city,player,peds,people,rooms}=ctx;
+  const list=city?.island&&people?.locals?.size?callSheet():[];
+  const live=new Map(),extras=[];
+  const album=portraits(list,storage,show),crowd=glances(peds,player);
+  const stoops=frontSteps(ctx,album);
+  let time=0,x=Infinity,z=0,close=null,high=false,playing=false,focus=null;
+  function sync(p){
+    x=p.x;z=p.z;
+    let changed=false;
+    for(const [site,a] of live){
+      if(high||(site.tx-x)**2+(site.tz-z)**2>67**2){
+        if(focus===a){album.finish();focus=null;}
+        a.dispose();live.delete(site);changed=true;
+      }
+    }
+    if(!high)for(const site of list){
+      const d=(site.tx-x)**2+(site.tz-z)**2;
+      if(d>53**2||d<1.4**2||live.has(site))continue;
+      const a=build(ctx,site);
+      if(a){live.set(site,a);changed=true;}
+    }
+    if(changed){
+      extras.length=0;
+      const circles=[];
+      for(const a of live.values()){
+        extras.push(a.poses);
+        for(const [x,z,r] of a.bounds)circles.push(x,z,r+.262);
+      }
+      peds?.setPerformers?.(circles);
+    }
+  }
+  function update(dt,active){
+    if(!list.length)return;
+    time+=dt;
+    const p=player.vehicle||player.pos,h=(p.y||0)>14;
+    if(high!==h||Math.abs(p.x-x)>3||Math.abs(p.z-z)>3){high=h;sync(p);}
+    playing=!!(active&&!rooms?.inside&&player.cycling&&player.pos.y<3.68);
+    crowd.update(dt,playing);
+    stoops.update(dt);
+    close=null;
+    let reach=21;
+    for(const a of live.values()){
+      const d=Math.hypot(p.x-a.site.x,p.z-a.site.z);
+      a.group.visible=d<48;
+      if(a.group.visible)a.animate(dt,player.pos,Math.abs(player.speed));
+      if(playing&&d<reach&&sight(a.site,player)){
+        close=a;reach=d;
+      }
+    }
+  }
+  function ring(){
+    if(playing){crowd.hear();stoops.hear();}
+    if(!close||!playing||!sight(close.site,player))return false;
+    focus=close;
+    if(focus.state.age<0||focus.state.age>1.88)focus.state.age=0;
+    album.record(focus.site,time);
+    return true;
+  }
+  function afterFrame(canvas,camera,capture){
+    if(!album.active)return;
+    // An accepted bell keeps the second lens on that actor for the brief
+    // response, even if a fast rider has already turned past the kerb.
+    album.frame(time,canvas,camera,playing&&!!focus?.group.visible,capture,ctx,focus?.pose);
+  }
+  return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,
+    get subject(){return close?.site;},
+    dispose(){high=true;sync(player.pos);stoops.clear();list.length=0;close=null;}};
+}

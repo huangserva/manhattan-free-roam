@@ -1,5 +1,7 @@
 import {L} from '../lang.js';
 import {createTrades} from '../trades/index.js';
+import {parkRider} from '../cycle/company.js';
+import {neighbourhood} from '../neighbours/index.js';
 import {streetStories} from '../passing/index.js';
 import {albumPlaces} from '../midtown/album-places.js';
 import {iconSites} from './icons-sites.js';
@@ -43,7 +45,9 @@ export function islandGame(ctx){
       if(hunt&&hunt.district.id===s.district.id)nextStop();
     }
   });
-  const panel=streetPanel(ctx,book,stories,journal);
+  const partner=parkRider(ctx);
+  const locals=neighbourhood(ctx,storage,(...args)=>panel.portrait(...args));
+  const panel=streetPanel(ctx,book,stories,journal,locals);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -88,6 +92,7 @@ export function islandGame(ctx){
   // Travelling, making a detour or trying a course never forfeits a stamp.
   // A paid-off leg remains active until the player leaves or switches jobs.
   function resetRoute(){
+    partner.stop();
     trial=null;hunt=null;nav.setDestination(null);
   }
   function cancel(){resetRoute();}
@@ -102,6 +107,7 @@ export function islandGame(ctx){
     for(const n of ['near','mid','far'])xmas.snow[n].visible=!!v;
   }
   function go(dest,bike=false){
+    locals.album.finish();
     if(!dest||!Number.isFinite(dest.x)||!Number.isFinite(dest.z))return false;
     if(player.mode==='drive'&&!leaveCar())return false;
     if(player.mode==='sleigh')player.dismount();
@@ -161,7 +167,26 @@ export function islandGame(ctx){
   }
   const blocked=(x,z,h)=>cycle.obstacle(x,z,0,h);
   const opening=entry=>runIn(entry,point,blocked,nav.streets);
+  // A parked vehicle may make the bike mount with a slightly different
+  // heading. Frame the actual person from that heading, never steer the
+  // bike for the player. A vertical display sees a much narrower street.
+  function lookAtResident(entry){
+    const {pos,camera}=player;
+    const a=Math.atan2(entry.tx-pos.x,pos.z-entry.tz)-player.yaw;
+    const delta=Math.atan2(Math.sin(a),Math.cos(a));
+    const width=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect);
+    const room=Math.min(.304*Math.abs(delta),width*.33);
+    cycle.orbit=delta-Math.sign(delta)*room;
+    cycle.lookAge=0;
+    player.update(0);
+  }
+  function meet(entry){
+    if(!locals.list.includes(entry)||!go(entry.lead,true))return false;
+    lookAtResident(entry);
+    return true;
+  }
   function approach(entry){
+    if(entry.placeType==='neighbour')return meet(entry);
     const p=opening(entry);
     if(!p||!go(p,true))return false;
     return guide(entry.placeType==='print'?entry:{...entry,reach:11,placeType:'story'});
@@ -234,7 +259,7 @@ export function islandGame(ctx){
       if(player.cycling){player.stopCycle();stopTime();}else ride(true);
       return true;
     }
-    if(player.cycling&&code==='KeyL'){if(player.ringBell())stories.ring();return true;}
+    if(player.cycling&&code==='KeyL'){if(player.ringBell()){stories.ring();locals.ring();partner.reply();}return true;}
     if(code==='KeyQ'&&rooms?.desk&&!rooms.desk.mission){
       const t=rooms.desk;
       pause();if(!trades.open(t))start();
@@ -251,6 +276,7 @@ export function islandGame(ctx){
     const p=player.vehicle||player.pos;
     const valid=active()&&!hidden;
     stories.update(dt,!valid);
+    locals.update(dt,valid);
     if(hunt&&nav.dest!==hunt.target)hunt=null;
     if(valid&&player.cycling)journal.advance(player.pos,cycle.distance);
     else if(!player.cycling)journal.reset();
@@ -265,12 +291,13 @@ export function islandGame(ctx){
       book.tick(dt,cycle.distance);
     }
     timed(dt);
+    partner.update(dt,trial,valid);
     printMarks(player.pos,valid&&player.cycling&&!trial&&!doc.classList.contains('no-hud'));
     panel.update(dt,hidden,trial,hunt);
     lines(ctx,valid&&player.mode==='walk'&&!rooms?.inside&&!doc.classList.contains('no-hud'),trial);
   }
   function pauseClock(){wasTrial=0;}
-  const api={command,update,journal,go,ride,trades,shops,courses,wins,book,stories,locations,landmarks,visit,begin,guide,cancel,abandon,planFor,race,
+  const api={command,update,locals,meet,journal,go,ride,trades,shops,courses,wins,book,stories,locations,landmarks,visit,begin,guide,cancel,abandon,planFor,race,
     daylight:nightNow,weather,travel,approach,point,opening,beginHunt,pauseClock,
     get hunt(){return hunt;},
     get atTrade(){return !!rooms?.desk&&!rooms.desk.mission;},get atlas(){return atlas;},get trial(){return trial;},get modal(){return trades.active||atlas?.active;},
@@ -282,7 +309,13 @@ export function islandGame(ctx){
     perry(){
       if(!city.island)return false;
       nightNow(0);weather(false,true);
-      if(!go(perry,true)&&!spawnAt(perry,true))return false;
+      // Let the two nearest tree guards and the whole stoop frame the
+      // first block. The independent race still starts at its old gate.
+      const {x,z,yaw}=perry,dx=Math.sin(yaw),dz=-Math.cos(yaw);
+      const start={...perry,x:x-4.94*dx+.61*dz,z:z-4.94*dz-.61*dx};
+      if(!go(start,true)&&!go(perry,true)&&!spawnAt(perry,true))return false;
+      const first=locals.list.find(s=>s.key==='village');
+      if(first&&player.camera.aspect<.892)lookAtResident(first);
       return true;
     }};
   if(city.island){

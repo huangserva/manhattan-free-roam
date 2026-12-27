@@ -1,11 +1,15 @@
 import {porchAtlas,porchSurface} from '../island/porches-material.js';
 import {ShaderMaterial} from 'three';
 import {COMMON,env} from '../shaders.js';
+import {stoneUniforms,streetMasonry} from '../island/masonry.js';
+
+import {roomAtlas} from '../island/domestic.js';
+import {streetUniforms,streetFragment} from '../cycle/street-probe.js';
 
 // Author colours in the city's display space, including bright windows.
 export function blockMaterial(map){
   return new ShaderMaterial({
-    uniforms:{...env, uDisplays:{value:map},uPorch:{value:porchAtlas()}},
+    uniforms:{...env,...stoneUniforms,...streetUniforms,uRooms:{value:roomAtlas()},uDisplays:{value:map},uPorch:{value:porchAtlas()}},
     vertexShader:`
       attribute vec3 tile,tint;
       varying vec3 wp,wn,uvId,dye;
@@ -15,14 +19,26 @@ export function blockMaterial(map){
       }
     `,
     fragmentShader:COMMON+`
-    uniform sampler2D uDisplays,uPorch;
+    ${streetMasonry}
+    uniform sampler2D uDisplays,uPorch,uRooms;
+    uniform float uAutumn;
+    ${streetFragment}
+    vec4 detailTile(float k,vec2 uv){
+      return texture2D(uRooms,(vec2(mod(k,4.),floor(k*.25))+clamp(uv,.008,.992))*.25);
+    }
+    vec3 opposite(vec3 pos,vec3 ray,vec3 sky,float d){
+      vec3 env=sky*(.33+.64*smoothstep(-.17,.61,ray.y));
+      if(d>27.)return env;
+      vec3 town=streetReflection(pos,ray,sky,uNight,uSnow,uAutumn);
+      return mix(town,env,smoothstep(15.,27.,d));
+    }
     varying vec3 wp,wn,uvId,dye;
     float line(float d,float thickness,float aa){
       return 1.-smoothstep(thickness,thickness+aa,abs(d));
     }
     vec4 display(vec2 q,float id){
       vec2 cell=vec2(mod(id,4.),floor(id/4.));
-      return texture2D(uDisplays,(cell+clamp(q,.014,.986))*vec2(.25,.125));
+      return texture2D(uDisplays,(cell+clamp(q,.014,.986))*vec2(.25,1./9.));
     }
     void main(){
       vec3 e=cameraPosition-wp;
@@ -37,7 +53,7 @@ export function blockMaterial(map){
       if((id>=20.&&id<60.)||id>=112.){
         float k=id>=112.?id-80.:id-20.;
         vec2 at=vec2(mod(k,4.),floor(k*.25));
-        vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.25,.015625)+vec2(0.,.5)).rgb;
+        vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.25,1./72.)+vec2(0.,4./9.)).rgb;
         col=sign*(.58+.5*light+.42*uNight);
       }else if(id==18.){
         // A darker, set-back passage beyond the glazed doors.
@@ -47,26 +63,60 @@ export function blockMaterial(map){
         float door=step(abs(p.x),.24)*step(-.24,p.y);
         vec3 corridor=mix(vec3(.34,.259,.16),vec3(.14,.107,.08),door);
         col=corridor*(1.-.82*abs(p.y))+.06*light+jamb*.082+ceiling*.12;
+      }else if(id>=108. && id<112.){
+        vec4 leaf=detailTile(id-96.,q);
+        float stalk=smoothstep(.25,.71,leaf.r);
+        if(leaf.a<.421 || leaf.b+stalk<uSnow*.71)discard;
+        vec3 green=mix(vec3(.125,.241,.117),vec3(.36,.49,.218),leaf.b);
+        vec3 russet=mix(vec3(.357,.101,.074),vec3(.839,.305,.093),dye.g);
+        vec3 tint=mix(green,russet,smoothstep(.41,.71,.48*leaf.b+.52*dye.r)*uAutumn);
+        tint*=.36+leaf.g*.95;
+        col=mix(tint,vec3(.246,.17,.108),stalk)*(light+.088);
+        col=mix(col,vec3(.681,.732,.812)*light,uSnow*smoothstep(.69,.93,leaf.g));
       }else if(id>=60.){
         float kind=mod(id-60.,8.);
         float variant=floor((id-60.)*.125);
         // Shallow displays move past a deeper wall as the eye crosses a pane.
         vec2 parallax=clamp(vec2(-dot(v.xz,vec2(n.z,-n.x)),v.y)/facing,-2.25,2.25);
-        vec2 shift=vec2((mod(variant,3.)-1.)*.102,.035*step(3.,variant));
-        vec3 room=display(.63*p+.50+parallax*.085+shift,kind).rgb;
-        vec2 pane=.77*p+.50+parallax*.024-shift;
-        if(variant>2.5)pane.x=1.-pane.x;
+        // Across a bank of lights the displays share ceiling and floor lines.
+        // Recesses, side shelves and full-height panes break up the repetition.
+        float slot=mod(variant,3.)-1.;
+        float hero=1.-abs(slot);
+        vec2 shift=vec2(slot*.188,.046*step(3.,variant));
+        vec2 wall=p*vec2(.52+.31*hero,.78)+.50+parallax*.079+shift;
+        bool hifi=kind==6.;
+        float shelf=kind;
+        if(hifi){
+          // Three shelf bays, the main stereo, headphones and framed prints.
+          if(variant!=3.)shelf=variant==5.?3.:32.+variant-step(3.5,variant);
+          wall=p*vec2(.89,.86)+.50+parallax*.054;
+        }
+        vec3 room=display(wall,shelf).rgb;
+        vec2 pane=vec2(.64+.24*hero,.93)*p+.50+parallax*.026-shift*.91;
+        if(hifi)pane=p*.96+.50+parallax*.021;
         vec4 objects=display(pane,kind+8.);
-        objects.a*=mix(.0,1.,step(.5,variant));
-        float shade=.56+.44*smoothstep(0.,.16,min(q.y,min(q.x,1.-q.x)));
-        vec3 interior=mix(room,objects.rgb,objects.a)*dye*shade;
+        float onShow=hifi?(variant==3.?1.:0.):step(2.5,variant);
+        objects.a*=onShow;
+        float reveal=.55+.45*smoothstep(0.,.132,min(min(q.y,1.-q.y),min(q.x,1.-q.x)));
+        float recess=.62+.38*clamp(facing+.14,0.,1.);
+        vec3 interior=mix(room*recess,objects.rgb,objects.a)*dye*reveal;
+        interior*=mix(vec3(.76,.78,.84),vec3(1.,.977,.948),.63*onShow+.37*hero);
+        // The shade sits behind the glass, so street reflections cross it.
+        float roll=.082+.082*step(1.5,variant)+.12*(1.-onShow)*(1.-hero);
+        float blinds=1.-smoothstep(roll-aa,roll+aa,q.y);
+        float fold=.76+.22*smoothstep(.0,.69,fract(q.y*52.));
+        float bottom=1.-smoothstep(.004,.005+aa,abs(q.y-roll));
+        vec3 linen=mix(vec3(.293,.212,.149),vec3(.486,.402,.299),reveal*fold);
+        interior=mix(interior,linen,blinds*.81);
+        interior=mix(interior,vec3(.16,.12,.105),bottom*.78);
         vec3 sky=mix(vec3(.49,.64,.75),vec3(.08,.136,.229),uNight);
         vec3 r=reflect(-v,n);
         float horizon=smoothstep(-.22,.46,r.y);
         float breaks=hash21(floor(vec2(r.x+r.z,r.y)*vec2(15.,21.)));
         vec3 reflection=sky*(.34+.57*horizon+.27*breaks);
         reflection+=vec3(.88,.66,.43)*smoothstep(.91,.96,breaks)*uNight*.45;
-        col=mix(interior,reflection,.12+.70*pow(1.-facing,3.));
+        reflection=mix(reflection,opposite(wp,r,sky,dist),.84);
+        col=mix(interior,reflection,.19+.67*pow(1.-facing,2.7));
         col+=light*.071;
       }else if(id==1.){
         col+=dye*(.26+.32*pow(1.-facing,3.)+.38*pow(max(0.,dot(reflect(-v,n),uSunDir)),22.));

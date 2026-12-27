@@ -1,4 +1,4 @@
-import {WalkBuffers, WalkVehicles, steerWalker, walkFree} from './midtown/walkways.js';
+import {WalkBuffers, WalkVehicles, steerWalker, walkFree, walkObstacle, walkerRadius} from './midtown/walkways.js';
 
 // Foot traffic follows the mapped pavements and crossings in both directions.
 const KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10);
@@ -167,9 +167,56 @@ export class Pedestrians {
     this._buffers = new WalkBuffers(Array.isArray(list) ? list : []);
   }
 
+  setPerformers(circles) {
+    this._performers=circles.length?new WalkBuffers(circles):null;
+  }
   _clear(pose, edge) {
     if (edge.kind === 1) this._vehicles.pavement(pose);
     this._buffers?.clear(pose);
+    this._performers?.clear(pose);
+  }
+
+  // On arrival the simulation precedes the first streamed ground tiles.
+  // A walker clear at spawn can be embedded once a stoop appears. Resolve
+  // this in the same draw as the new solid, before rendering the crowd.
+  fitStreet(solids) {
+    if (!solids.length || !this.world?.contacts) return;
+    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+    for (const shape of solids) {
+      const r=shape.radius+walkerRadius;
+      x0=Math.min(x0,shape.x-r); x1=Math.max(x1,shape.x+r);
+      z0=Math.min(z0,shape.z-r); z1=Math.max(z1,shape.z+r);
+    }
+    const {world,people}=this;
+    for (let i=people.length-1;i>=0;i--) {
+      const p=people[i],{x,y,z}=p;
+      if (x<x0 || x>x1 || z<z0 || z>z1 || p.state==='down') continue;
+      const hit=walkObstacle(world,x,y,z);
+      if (!hit || hit.owner!==solids[0].owner) continue;
+      const m=this._motion.get(p);
+      const a=Math.cos(p.h), b=Math.sin(p.h);
+      let moved=false;
+      // Prefer a short step across the footpath, away from the facade.
+      const sign=(x-hit.x)*a+(z-hit.z)*b<0 ? -1 : 1;
+      for (const s of [.24,-.24,.48,-.48,.72,-.72,.96,-.96,1.2,-1.2]) {
+        const d=s*sign, X=x+d*a, Z=z+d*b;
+        if (!walkFree(world,X,y,Z,undefined,this._vehicles)) continue;
+        const r=this.walker?.pos;
+        if (r && Math.abs(y+1.7-r.y)<2 && (X-r.x)**2+(Z-r.z)**2<2.25) continue;
+        if (people.some(o=>o!==p && Math.abs(o.y-y)<1.6 && (X-o.x)**2+(Z-o.z)**2<.64**2)) continue;
+        p.x=X; p.z=Z;
+        m.side=(m.side||0)+d;
+        m.nextProbe=0;
+        moved=true;
+        break;
+      }
+      // No room on this path. Let _refill choose a safe place out of sight.
+      if (!moved) {
+        this._motion.delete(p);
+        people[i]=people[people.length-1];
+        people.pop();
+      }
+    }
   }
 
   setKinds(n) {

@@ -4,8 +4,10 @@
 // with depth testing off (ground, parks, water, piers, footpaths, roads, crossings), which avoids
 // z-fighting entirely. Buildings and bridges are ordinary depth-tested geometry drawn afterwards.
 
-import { roadEdge, lampsAlong } from './island/kerbs.js';
+import { roadEdge, lampsAlong, lampSites } from './island/kerbs.js';
+import { callSheet } from './neighbours/places.js';
 import { isRowHome } from './island/porches.js';
+import { housePaint } from './island/stonework.js';
 import { address } from './midtown/sites.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
@@ -48,7 +50,8 @@ function addBuilding(b, o) {
   const top = b.h - pyramid;
   const seed = Math.round((b.s / 1000) * 255);
   const glass = b.g ? 255 : 0;
-  const cr = (b.c >> 16) & 255, cg = (b.c >> 8) & 255, cb = b.c & 255;
+  const exterior = isRowHome(b) ? housePaint(b)[0] : b.c;
+  const cr = (exterior >> 16) & 255, cg = (exterior >> 8) & 255, cb = exterior & 255;
   const rc = b.rc != null ? b.rc : null;
   const rr = rc != null ? (rc >> 16) & 255 : Math.round(cr * 0.35 + 78);
   const rg = rc != null ? (rc >> 8) & 255 : Math.round(cg * 0.35 + 77);
@@ -189,6 +192,7 @@ function buildingGeometry(o) {
 
 // ---------------------------------------------------------------- flat layers
 const newFlat = () => ({ pos: [], col: [], idx: [] });
+const newPath = (kerb) => ({ ...newFlat(), walk: [], kerb });
 function flatGeometry(o, withColour = true) {
   const geo = new THREE.BufferGeometry();
   const n = o.pos.length / 3;
@@ -197,6 +201,7 @@ function flatGeometry(o, withColour = true) {
   for (let i = 0; i < n; i++) nor[3 * i + 1] = 127;
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
   if (withColour) geo.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(o.col), 3, true));
+  if (o.walk) geo.setAttribute('aWalk', new THREE.BufferAttribute(new Uint16Array(o.walk), 2));
   if (o.ma) {
     geo.setAttribute('aMarkA', new THREE.BufferAttribute(new Float32Array(o.ma), 4));
     geo.setAttribute('aMarkB', new THREE.BufferAttribute(new Float32Array(o.mb), 4));
@@ -236,8 +241,18 @@ function addPolygon(o, a, colour, y = 0) {
 // Layers that carry road paint also record, per vertex, where on the road it is (see MARKS in shaders.js).
 const newRoad = () => ({ pos: [], col: [], idx: [], ma: [], mb: [] });
 const NO_PAINT = { lw: 0, lanes: 0, flags: 0, park: 0, kind: 0 };
+const SIDEWALK = { ...NO_PAINT, sidewalk: true };
 const ZEBRA = { lw: 0, lanes: 0, flags: 0, park: 0, kind: 2 };
 const NODE_KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10);
+
+// OSM maps the centre of a walking line, not the kerb. Fill small gaps
+// on the street side only, never toward a building or past a tight corner.
+// This changes the surface ribbon; routing still uses the measured path.
+function apron(kerb, x, z, dx, dz) {
+  const gap = kerb(x, z);
+  if (gap < .06 || gap > 1.24) return 0;
+  return kerb(x + dx, z + dz) < gap - .79 ? gap : 0;
+}
 
 // A road as a ribbon with mitred corners, from point i0 to point i1 of polyline p.
 // ys (optional) lifts bridge vertices. paint (optional) says which lines to draw on it.
@@ -250,12 +265,13 @@ function addRibbon(o, p, width, ys, yOff, colour, paint = NO_PAINT, i0 = 0, i1 =
   if (o.ma) for (let i = i0; i < i1; i++) length += Math.hypot(p[2 * i + 2] - p[2 * i], p[2 * i + 3] - p[2 * i + 1]);
   for (let i = i0; i <= i1; i++) {
     const x = p[2 * i], z = p[2 * i + 1];
-    let ax = 0, az = 0, bx = 0, bz = 0;
+    let ax = 0, az = 0, bx = 0, bz = 0, span = Infinity;
     if (i > i0) {
       ax = x - p[2 * i - 2];
       az = z - p[2 * i - 1];
       const l = Math.hypot(ax, az) || 1;
       along += l;
+      span = l;
       ax /= l;
       az /= l;
     }
@@ -263,6 +279,7 @@ function addRibbon(o, p, width, ys, yOff, colour, paint = NO_PAINT, i0 = 0, i1 =
       bx = p[2 * i + 2] - x;
       bz = p[2 * i + 3] - z;
       const l = Math.hypot(bx, bz) || 1;
+      span = Math.min(span, l);
       bx /= l;
       bz /= l;
     }
@@ -274,7 +291,23 @@ function addRibbon(o, p, width, ys, yOff, colour, paint = NO_PAINT, i0 = 0, i1 =
     const m = Math.min(1 / Math.max(tx * bx + tz * bz, 0.4), 2.2) * hw;
     const y = (ys ? ys[i] : 0) + yOff;
     // first vertex is the right-hand edge (looking along the road), second the left
-    o.pos.push(x - tz * m, y, z + tx * m, x + tz * m, y, z - tx * m);
+    let right = m, left = m;
+    if (o.walk) {
+      // build-city gives sidewalk ribbons a 3.6 m width. Store distances
+      // across in centimetres and along in sixteenths of a metre.
+      if (paint.sidewalk) {
+        // On short, kinked footways a wider mitre can fold a triangle
+        // back on itself. Restrict the apron to long, near-straight runs.
+        if (o.kerb && span >= 6 && m < 2.1) {
+          right += apron(o.kerb, x - tz * m, z + tx * m, -tz, tx);
+          left += apron(o.kerb, x + tz * m, z - tx * m, tz, -tx);
+        }
+        const t = Math.min(65535, Math.round(along * 16));
+        o.walk.push(500 + Math.round((hw + right - m) * 100), t,
+                    500 - Math.round((hw + left - m) * 100), t);
+      } else o.walk.push(65535, 0, 65535, 0); // park paths
+    }
+    o.pos.push(x - tz * right, y, z + tx * right, x + tz * left, y, z - tx * left);
     o.col.push(colour[0], colour[1], colour[2], colour[0], colour[1], colour[2]);
     if (rim) rim.push(x - tz * m, z + tx * m, x + tz * m, z - tx * m, y, along);
     if (o.ma) {
@@ -412,9 +445,10 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
 
   // roads
   onProgress(L('铺设路网…', 'Laying the streets…'));
-  const layers = [tiles(newRoad),tiles(newFlat),tiles(newRoad)];
-  const elevated = newRoad(), parkEdges=[];
   const toKerb=roadEdge(city.roads);
+  const layers = [tiles(newRoad),tiles(() => newPath(city.island && toKerb)),tiles(newRoad)];
+  const elevated = newRoad(), parkEdges=[];
+  const lampSite=lampSites(city,toKerb,city.island?callSheet():[]);
   const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
   // How many street ends meet at each point: 3 or more is a junction, where lane paint stops.
   const degree = new Map();
@@ -432,9 +466,11 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     if (r.parkDrive) {
       const paint={parkEdges,drive:true,lanes:0,flags:r.bk==='left'?0:1,lw:1,park:0,kind:-(r.bk==='left'?64:128)-r.w/2};
       addRibbon(into, r.p, r.w, ys, yOff, [86,88,87],paint);
-    } else if (r.k === 1) addRibbon(into, r.p, r.w, ys, yOff, r.bk==='path'?[70,119,99]:ROAD_COLOUR[1],
-      r.parkWalk&&raised?{...NO_PAINT,parkEdges}:NO_PAINT);
-    else if (r.k === 2) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[0], ZEBRA);
+    } else if (r.k === 1) {
+      const path = !r.parkWalk && !r.bk && r.w === 3.6 ? SIDEWALK : NO_PAINT;
+      addRibbon(into, r.p, r.w, ys, yOff, r.bk==='path'?[70,119,99]:ROAD_COLOUR[1],
+        r.parkWalk && raised ? { ...NO_PAINT, parkEdges } : path);
+    } else if (r.k === 2) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[0], ZEBRA);
     else if (r.c > 2) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[0]);
     else {
       // one ribbon per stretch between junctions, so each stretch knows where its ends are
@@ -447,8 +483,9 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
       }
     }
     lampsAlong(r,toKerb,(x,y,z,nx,nz)=>{
-      if(city.island?.grid.reserved(x,z,.46))return;
-      lamps.push(x,y,z);
+      const site=lampSite(x,y,z,nx,nz);
+      if(!site)return;
+      lamps.push(site.x,y,site.z);
       lampAim.push(nx,nz);
     });
   }

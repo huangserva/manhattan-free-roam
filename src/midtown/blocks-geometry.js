@@ -37,6 +37,15 @@ export class BlockBatch {
   }
   face(x,y,z,w,h,col,id){this.quad(x-w/2,y-h/2,z,w,0,0,0,h,0,col,id);}
   top(x,y,z,w,d,col,id){this.quad(x-w/2,y,z+d/2,w,0,0,0,0,-d,col,id);}
+  // Horizontal capping stone on a three-sided projecting window.
+  taperedTop(x,y,front,back,halfFront,halfBack,col){
+    this.top(x,y,(front+back)*.5,halfFront*2,front-back,col);
+    for(const j of [-1,1]){
+      const i=(this.count-(j<0?1:2))*3;
+      const dx=j*(halfBack-halfFront);
+      this.p[i]+=this.a*dx;this.p[i+2]+=this.b*dx;
+    }
+  }
   // z is the front, trim shares a wall so it needs no back face.
   box(x,y,z,w,h,d,col,id,back=false){
     const l=x-w/2,b=y-h/2;

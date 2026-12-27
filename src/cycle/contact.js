@@ -48,8 +48,8 @@ const fragmentShader=`
       vec2 r=max(abs(p)-extent+vec2(.98,1.27),0.);
       float body=1.-smoothstep(.03,1.02,length(r*vec2(1.,.79)));
       float axle=min(abs(p.y-shape.y),abs(p.y-shape.z));
-      vec2 wheel=vec2((abs(p.x)-shape.x)*6.3,axle*4.4);
-      shade=.63*body+.36*exp(-dot(wheel,wheel));
+      vec2 wheel=vec2((abs(p.x)-shape.x)*5.,axle*4.11);
+      shade=min(.97,.773*body+.32*exp(-dot(wheel,wheel)));
     }else{
       float r=dot(uvLocal,uvLocal);
       shade=(.34*exp(-3.8*r)+.30*exp(-15.*r))*(1.-smoothstep(.69,1.,r));

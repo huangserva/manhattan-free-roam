@@ -10,10 +10,11 @@
 | --- | --- | --- | --- |
 | 城市数据 | `public/city.json` | 由 `tools/build-city.mjs` 从 OpenStreetMap 数据生成 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。© OpenStreetMap contributors。你再分发或修改这份数据，也要按 ODbL 署名并以同样的协议公开 |
 | 主岛扩展及地点数据 | `public/island/` 与构建时生成的 `assets/map-*.bin` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，经 [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) 提取，再用 `tools/island/` 处理。商号、任务、玩法与推断用途为游戏设计 | 地图数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，原始可编辑数据和[处理步骤](ISLAND.md#重新生成地图)随仓库发布 |
-| 自行车、分件地标、住宅门廊、店铺、柜台游戏和活动装置 | `src/cycle/`、`src/island/`、`src/venues/`、`src/trades/`、`src/passing/` | 项目内代码搭建。骑手、配饰及汽车等沿用下列模型并调整装配 | 自制代码采用 MIT，已有模型和贴图沿用各自许可 |
+| 自行车、分件地标、住宅门廊和凸窗、阳台、店铺、柜台游戏和活动装置 | `src/cycle/`、`src/island/`、`src/venues/`、`src/trades/`、`src/passing/` | 项目内代码搭建。骑手、配饰及汽车等沿用下列模型并调整装配 | 自制代码采用 MIT，已有模型和贴图沿用各自许可 |
 | 试玩封面与街区插图 | `src/island/perry.webp`、`docs/island/`、`src/midtown/maps/arrival.webp`、`docs/midtown/` | 本项目 WebGL 实机截图及游戏相册导出图。地图数据 © OpenStreetMap contributors，模型来源见下文 | 沿用本项目配图的 CC BY 4.0 许可，保留地图和模型归属 |
 | 店铺与剧院招牌、展柜、集市陈列、街区广告牌 | `src/midtown/` 下的 JS 模块 | 项目内代码绘制和装配，沿用下列圣诞道具与人物 | 程序随代码采用 MIT，原有模型和贴图的许可见下文 |
-| 西 50 街砖墙、铺地和路面 | `src/midtown/maps/` | [ambientCG](https://ambientcg.com/) 的 Bricks074、PavingStones070、Concrete016、Asphalt023S。贴图经打包和压缩 | [CC0](https://docs.ambientcg.com/license/) |
+| 街坊、骑友和街边小景 | `src/neighbours/`、`src/cycle/company.js`、`src/island/loggia.js` | 人物沿用下列 Tripo 模型，动作由游戏驱动。花箱、水壶、车架、纸张、纪念卡和街头道具由项目代码生成，照片取自当前游戏场景 | 自制代码采用 MIT，照片中的模型沿用各自许可 |
+| 住宅砖墙、石材、铺地和路面 | `src/midtown/maps/` | [ambientCG](https://ambientcg.com/) 的 Bricks074、PavingStones070、Concrete016、Asphalt023S。贴图经打包和压缩 | [CC0](https://docs.ambientcg.com/license/) |
 | 屋顶的格栅、管件和通风口 | `src/midtown/fittings.bin` | [Blender Studio · Charge](https://extensions.blender.org/asset-libraries/charge/) 的工业零件，经 Blender 减面处理 | CC0 |
 | 地标、车、行人、树的 3D 模型 | `public/models/landmarks/`、`cars/`、`people/`、`trees/` 下的 `.glb` | **AI 生成内容**：用 [Tripo](https://www.tripo3d.ai/) 的付费积分生成，再由 `tools/build-models.mjs` 减面和压缩 | CC BY 4.0。使用时请注明来自本项目、由 Tripo 生成。模型表现的是真实建筑的外形，这份授权不包含建筑所有者可能拥有的商标等权利 |
 | 第二季的圣诞模型（圣诞树、雪橇、驯鹿、礼物、烟囱、气球、邮筒、木牌等） | `public/models/xmas/*.glb` | **AI 生成内容**：用 [Meshy](https://www.meshy.ai/) 的付费积分生成，再由 `tools/xmas-models.mjs` 减面和压缩；名字以 `_lp` 结尾的是 Meshy 7.5 的 Add Low-poly 低模，带法线贴图 | CC BY 4.0。使用时请注明来自本项目、由 Meshy 生成 |

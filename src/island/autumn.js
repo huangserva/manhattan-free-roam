@@ -2,9 +2,10 @@
 // no per-frame spawning. The bicycle's slipstream is anchored in metres.
 import * as T from 'three';
 import {treeRandom} from '../tree-geometry.js';
+import {roadEdge} from './kerbs.js';
 import {COMMON,env} from '../shaders.js';
 
-const MAX=5200, reach=40;
+const MAX=6400, reach=40;
 const shape=[[-.04,-1.04],[-.22,-.46],[-.72,-.34],[-.57,.02],[-.9,.39],[-.35,.38],
   [-.29,.68],[0,1],[.37,.55],[.31,.34],[.84,.46],[.61,-.05],[.76,-.33],[.16,-.45],[.04,-1.04]];
 function sprig(){
@@ -59,8 +60,10 @@ function tint(){
         float angle=aFall.x*6.28+up*drift+lift*4.;
         p.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xz;
         world=p+vec3(home.x,.014+.014*seed+high+lift,home.y);
-        ink=mix(vec3(.585,.178,.051),vec3(1.,.759,.178),aFall.y)*(.74+.38*aFall.z);
-        ink*=1.-.24*abs(position.x);
+        // Older copper leaves collect between fresh gold ones. A folded
+        // blade catches light on one side of the midrib even on the ground.
+        ink=mix(vec3(.472,.192,.092),vec3(.929,.669,.219),aFall.y)*(.68+.48*aFall.z);
+        ink*=.91+.16*position.x-.2*abs(position.x)+.12*position.z;
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }
     `,
@@ -73,7 +76,37 @@ function tint(){
     `,
   });
 }
+// Broken ribbons of windblown leaves along straight, ground-level curbs.
+// Pick the nearest real lane, not a guessed offset from the tree trunk.
+// The gap between drifts depends on the individual tree. Keep all of the
+// leaves in a single shared instanced draw, including those the bike lifts.
+export function leafDrift(edge,x,z,id,emit){
+  const at={};
+  const gap=edge(x,z,0,true,at);
+  if(at.before<=0||at.before>=at.run||gap<.63||gap>3.92||at.bike||at.radius<2.94||at.run<11.35||Math.abs(at.y)>.09)return;
+  const rng=treeRandom(id^0x87e1c544);
+  const pockets=2+Math.floor(rng()*3);
+  const start=Math.max(-at.before+2.3,-5.7),end=Math.min(at.run-at.before-2.3,6.21);
+  if(end-start<2.4)return;
+  for(let j=0;j<pockets;j++){
+    const u=start+(end-start)*(j+.04+.91*rng())/pockets;
+    const n=12+Math.floor(rng()*27);
+    const cast=.64+1.65*rng();
+    for(let i=0;i<n;i++){
+      const offset=u+cast*(rng()-rng());
+      const depth=.078+.48*rng()**3;
+      if(offset<=start||offset>=end)continue;
+      const X=x+at.tx*offset-at.nx*(gap+depth);
+      const Z=z+at.tz*offset-at.nz*(gap+depth);
+      emit(X,Z,.059+.052*rng(),rng(),rng(),.125+.855*rng(),.65+.93*rng());
+    }
+  }
+}
+
 export function leafFall(scene,trees,city,player){
+  // Building footprints become available after the tree meshes are built.
+  trees.streetWalls(player.colliders);
+  const edge=roadEdge(city.roads);
   let mesh,x0=Infinity,z0=Infinity;
   function refresh(x,z){
     const {aHome,aFall}=mesh.geometry.attributes;
@@ -94,6 +127,14 @@ export function leafFall(scene,trees,city,player){
         aHome.setXYZW(count,a,b,k,size);
         aFall.setXYZW(count,start,tone,light,h);
         count++;
+      }
+      if(count<MAX&&Math.hypot(x-X,z-Z)<reach+2){
+        leafDrift(edge,X,Z,i,(a,b,size,k,turn,tone,light)=>{
+          if(count>=MAX||city.island.grid.reserved(a,b,.05))return;
+          aHome.setXYZW(count,a,b,k,size);
+          aFall.setXYZW(count,turn,tone,light,0);
+          count++;
+        });
       }
       if(count===MAX)break;
     }

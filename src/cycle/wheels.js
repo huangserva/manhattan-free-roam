@@ -94,6 +94,7 @@ function finish(){
       attribute vec4 motion;
       varying vec3 wp,n,local;
       varying vec2 surface;
+      varying float wheelY;
       void main(){
         vec3 p=position, N=normal;
         local=p;
@@ -109,6 +110,7 @@ function finish(){
           mat2 turn=mat2(c,s,-s,c);
           p.xz=turn*p.xz;N.xz=turn*N.xz;
         }
+        wheelY=p.y;
         wp=(instanceMatrix*vec4(p,1.)).xyz;
         n=mat3(instanceMatrix)*N;
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -117,6 +119,7 @@ function finish(){
       ${COMMON}
       varying vec3 wp,n,local;
       varying vec2 surface;
+      varying float wheelY;
       void main(){
         float kind=surface.x;
         vec3 N=normalize(n),V=normalize(cameraPosition-wp),R=reflect(-V,N);
@@ -142,7 +145,7 @@ function finish(){
         }else if(kind<5.5){
           paint=vec3(.522,.535,.567);metal=.448;
         }else if(kind<6.5){
-          paint=vec3(.63,.666,.713)*(.39+.61*surface.y);metal=.21+.21*surface.y;
+          paint=vec3(.43,.46,.494)*(.54+.46*surface.y);metal=.199+.26*surface.y;
         }else{
           // Moulded sidewall bead, three rain channels and diagonal sipes.
           float detail=1.-smoothstep(4.,10.,length(cameraPosition-wp));
@@ -150,13 +153,16 @@ function finish(){
           float rib=step(.948,cos(local.x*35.));
           float tooth=step(.823,cos(45.*atan(local.y,local.z)+abs(local.x)*11.));
           float cut=kind<7.5?bead*.025:-.033*max(rib,tooth);
-          paint=vec3(.102,.111,.128)*(1.-.27*wet)+cut*detail;
+          paint=vec3(.085,.089,.099)*(1.-.29*wet)+cut*detail;
           metal=.041+.059*wet;
         }
         vec3 sky=mix(vec3(.124,.117,.102),vec3(.62,.718,.853),stripe)*(1.-.58*uNight);
         sky+=vec3(.76,.54,.31)*exp(-abs(R.y-.274)*24.);
         vec3 col=paint*shade+sky*metal*(.52+.48*rim);
         col+=uNight*displayLight(wp,N)*vec3(.89,.51,.23)*metal;
+        // Ambient occlusion at the tread contact, inside the liner and under the lip.
+        col*=mix(.492,1.,smoothstep(-1.,-.54,wheelY))*(1.-.477*smoothstep(.373,1.,wheelY));
+        col*=kind>3.5&&kind<6.5?.66+.329*smoothstep(-.83,.39,wheelY):1.;
         gl_FragColor=vec4(applyFog(col,length(wp-cameraPosition)),1.);
       }`
   });

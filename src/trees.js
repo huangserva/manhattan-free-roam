@@ -1,6 +1,7 @@
 // Botanical geometry near the viewer, view-dependent crown atlases for the rest of the city.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { streetClearance } from './tree-clearance.js';
 import { flatMaterial } from './shaders.js';
 import { TREE_SPECIES, treeGeometry, IMPOSTOR_HEIGHT, IMPOSTOR_RADIUS } from './tree-geometry.js';
 import { treeMaterial, CORE_RANGE, DETAIL_RANGE, FAR_RANGE, lodScale } from './tree-material.js';
@@ -43,6 +44,10 @@ function instanced(source, count, dynamic = false) {
     if (dynamic) attribute.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute(name, attribute);
   }
+  // Wall clearance belongs to near meshes only. Aerial billboards keep
+  // their original instance buffers, including in an island-wide view.
+  if (dynamic) geo.setAttribute('aWall', new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
+    .setUsage(THREE.DynamicDrawUsage));
   geo.instanceCount = dynamic ? 0 : count;
   return geo;
 }
@@ -120,11 +125,25 @@ export class Trees {
     return SPECIES.map((s) => s.id);
   }
 
+  streetWalls(world) {
+    this.wallFor = new Map();
+    this.buildings = world;
+  }
+
   _write(geo, slot, i, originX = 0, originZ = 0) {
     const { data: d, rand: r, species } = this;
     const a = i * 3;
     geo.attributes.aPlace.setXYZW(slot, d[a] - originX, d[a + 1] - originZ, this.scales[i], r[i] * Math.PI * 2);
     geo.attributes.aTone.setXYZW(slot, this.brightness[i], this.yellow[i], r[i], species[i]);
+    if (geo.attributes.aWall && this.buildings) {
+      let wall = this.wallFor.get(i);
+      if (wall === undefined) {
+        wall = streetClearance(this.buildings, d[a], d[a + 1], this.heights[i]);
+        this.wallFor.set(i, wall);
+      }
+      if (wall) geo.attributes.aWall.setXYZ(slot, wall[0], wall[1], wall[2]);
+      else geo.attributes.aWall.setXYZ(slot, 0, 0, 0);
+    }
   }
 
   build() {
@@ -294,10 +313,10 @@ export class Trees {
     const geo = mesh.geometry;
     for (let i = 0; i < list.length; i++) this._write(geo, i, list[i]);
     geo.instanceCount = list.length;
-    for (const name of ['aPlace', 'aTone']) {
+    for (const name of ['aPlace', 'aTone', 'aWall']) {
       const attr = geo.attributes[name];
       attr.clearUpdateRanges();
-      attr.addUpdateRange(0, list.length * 4);
+      attr.addUpdateRange(0, list.length * attr.itemSize);
       attr.needsUpdate = true;
     }
   }

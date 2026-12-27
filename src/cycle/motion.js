@@ -1,10 +1,13 @@
 // The player remains on the same walkable world. A signed distance moves the
 // rear wheel; steer about the rear contact patch, not the head or camera.
+import {AXLE,walkingGap} from './clearance.js';
+
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
 const wrap = a => a - Math.round(a / (2*Math.PI)) * (2*Math.PI);
 const damp = (v,target,k,dt) => v + (target-v)*(1-Math.exp(-k*dt));
 const EYE=1.7, STEP=.19;
-export const AXLE=.555, RADIUS=.343, CRANK=.164, CHAIN_Z=.115, CHAIN_Y=.304;
+export {AXLE};
+export const RADIUS=.343, CRANK=.164, CHAIN_Z=.115, CHAIN_Y=.304;
 export const LENGTH=2*AXLE;
 
 export class Cycle {
@@ -87,18 +90,22 @@ export class Cycle {
   }
 
   look(dx,dy){
-    this.orbit=wrap(this.orbit+dx*.0032);
-    this.pitch=clamp(this.pitch+dy*.003,-.12,1.17);
+    // At the handlebar we can look up to a cornice. Only the chase
+    // camera needs the low limit to keep its boom above the pavement.
+    const seated=!this.player.thirdPerson||this.rig?.firstOnly;
+    const yaw=this.orbit+dx*.0032;
+    this.orbit=seated?clamp(yaw,-1.45,1.45):wrap(yaw);
+    this.pitch=clamp(this.pitch+dy*.003,seated?-1.08:-.12,1.17);
     this.lookAge=0;
   }
 
   collect(){
     const p=this.player,{x,y,z}=p.pos;
-    // Snapshot only the moving cars once. nearVehicles reuses its output
+    // Include cars stopped inside a crossing. nearVehicles reuses its output
     // array for the camera and wheel tests later in this same frame.
     this.crossing.length=0;
     if(p.nearVehicles)for(const car of p.nearVehicles(x,z,y-EYE,18)){
-      if(car.v>1.2 && Math.abs((car.y||0)+EYE-y)<1.56)this.crossing.push(car);
+      if((car.de||car.v>1.2) && Math.abs((car.y||0)+EYE-y)<1.56)this.crossing.push(car);
     }
     this.walkers.length=0;
     for(const list of [p.visitors, this.peds?.people])if(list)for(const a of list){
@@ -116,9 +123,15 @@ export class Cycle {
       const s=Math.sin(car.h),c=Math.cos(car.h);
       const dx=x-car.x,dz=z-car.z;
       const side=Math.abs(dx*c+dz*s);
-      if(side>2.82 || side<2.25 || side>=Math.abs((p.pos.x-car.x)*c+(p.pos.z-car.z)*s))continue;
+      // Before committing, stop the nearest wheel outside traffic's
+      // 2.1 m yield strip. Even at rest a car with an active route has
+      // to be able to move off as soon as its light changes.
+      if(side>2.94 || side<2.25 || side>=Math.abs((p.pos.x-car.x)*c+(p.pos.z-car.z)*s))continue;
       const ahead=dx*s-dz*c,half=car.half??p.carTypes[car.type].len*.5;
-      if(ahead>-half-.25 && ahead<half+.34*car.v+.32)return true;
+      const offset=(dx*c+dz*s)*Math.cos(h-car.h)/Math.sin(h-car.h);
+      const path=ahead-offset;
+      const allowance=Math.min(1.4,Math.abs(offset)*.52+.47);
+      if(path>-half-allowance && path<half+.34*car.v+allowance)return true;
     }
     return false;
   }
@@ -150,9 +163,9 @@ export class Cycle {
         w.contacts?.query(X,Z,y+.001,top,r,0,STEP) ||
         p.walkFurniture?.(X,y,Z))return this.doorAhead(X,y,Z)?'door':'blocked';
       if(p._carTest(X,Z,y+.12,top))return 'car';
-      for(const a of this.walkers){
-        if((a.x-X)**2+(a.z-Z)**2<(r+.198)**2)return 'pedestrian';
-      }
+    }
+    for(const a of this.walkers){
+      if(walkingGap(a.x-x,a.z-z,s,c)<0)return 'pedestrian';
     }
     if(Math.abs(lean)>.045 && (w.hit(x+dx,z+dz,y+.69,y+1.85,.30) ||
        w.contacts?.hit(x+dx,z+dz,y+.69,y+1.85,.30) ||
@@ -189,7 +202,9 @@ export class Cycle {
       const dx=x-p.pos.x,dz=z-p.pos.z;
       const clear=this.walkers.every(a=>{
         const u=a.x-p.pos.x,v=a.z-p.pos.z;
-        return u*u+v*v>1.28*1.28 || u*dx+v*dz<0;
+        if(u*u+v*v>1.4*1.4)return true;
+        const gap=walkingGap(u-dx,v-dz,Math.sin(next),Math.cos(next));
+        return gap>=0 || gap>walkingGap(u,v,Math.sin(p.yaw),Math.cos(p.yaw));
       });
       if(clear){
         const prev=this.walkers;this.walkers=[];
@@ -312,6 +327,7 @@ export class Cycle {
     this.camH+=wrap(p.yaw-this.camH)*(1-Math.exp(-dt*8.8));
     const angle=this.camH+this.orbit;
     const near=!p.thirdPerson || this.rig?.firstOnly;
+    if(!near)this.pitch=Math.max(-.12,this.pitch);
     const {x,z}=p.pos,y=p.pos.y-.44;
     const arm=3.07+p.speed*.063;
     const flat=Math.cos(this.pitch)*arm;
@@ -338,8 +354,8 @@ export class Cycle {
     if(this.first){
       const shift=.84*Math.sin(this.lean);
       camera.position.set(x+Math.cos(p.yaw)*shift-Math.sin(p.yaw)*.065,
-        p.pos.y-.281-.16*this.impact,z+Math.sin(p.yaw)*shift+Math.cos(p.yaw)*.065);
-      camera.rotation.set(-this.pitch-.135+this.slope,-p.yaw-clamp(this.orbit,-1.45,1.45),-this.lean*.19,'YXZ');
+        p.pos.y-.297-.16*this.impact,z+Math.sin(p.yaw)*shift+Math.cos(p.yaw)*.065);
+      camera.rotation.set(-this.pitch-.039+this.slope,-p.yaw-clamp(this.orbit,-1.45,1.45),-this.lean*.19,'YXZ');
     }else{
       camera.position.set(x+(X-x)*this.pull,y+(Y-y)*this.pull,z+(Z-z)*this.pull);
       const lead=.58+Math.min(1.21,p.speed*.105);

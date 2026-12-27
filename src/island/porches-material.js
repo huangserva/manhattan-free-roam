@@ -98,49 +98,52 @@ export function porchAtlas(){
 
 export const porchSurface=`
       else if(id==10. || id==16. || id==15.){
-        vec2 metres=vec2(dot(wp.xz,vec2(n.z,-n.x)),wp.y);
-        float blot=vnoise(metres*2.6);
-        col*=.896+.17*blot+.048*hash21(floor(metres*94.));
+        col=light*wornWall(dye,wp,n,dist,id==16.,id==10.);
         if(id!=15.){
-          vec2 st=metres/(id==16.?vec2(.231,.089):vec2(.988,.403));
-          st.x+=.5*mod(floor(st.y),2.);
-          vec2 d=abs(fract(st)-.5);
-          vec2 w=fwidth(st);
-          float scale=1.-smoothstep(.052,.51,max(w.x,w.y));
-          vec2 mortar=smoothstep(vec2(.478)-w,vec2(.49)+w,d);
-          col*=.881+.201*hash21(floor(st));
-          col*=1.-.36*max(mortar.x,mortar.y)*scale;
-          col+=light*.076*scale*line(d.y-.442,.003,.017);
-          col*=.72+.28*smoothstep(0.,.24,q.y);
-          col*=.71+.29*smoothstep(0.,.13,1.-q.y);
+          col*=.68+.32*smoothstep(0.,.082,q.y);
+          col*=.84+.16*smoothstep(.0,.081,.5-abs(p.x));
         }
       }else if(id==11.){
         vec2 offset=clamp(vec2(-dot(v.xz,vec2(n.z,-n.x)),v.y)/facing,-2.,2.);
-        vec2 uv=.71*p+.5+offset*.169+.104*(dye.xy-.5);
-        float lit=step(.41,dye.b);
-        float art=dye.x<.54?0.:3.;
-        vec3 wall=display(uv,art).rgb;
-        vec3 gold=vec3(1.,.66,.368);
-        float lampD=length((uv-vec2(.31+.41*dye.y,.57))*vec2(1.,1.21));
-        float bulb=1.-smoothstep(.03,.061,lampD);
-        vec3 room=wall*(.41+.39*dye.b+.29*uNight)*(.64+.29*lit);
-        room+=lit*gold*(bulb*.82+.43*exp(-lampD*8.));
-        float u=abs(p.x+offset.x*.043);
-        float ripple=.66+.26*sin(u*118.)+.049*sin(u*25.);
-        float edge=.18+dye.g*.25-.71*(q.y-.6)*(q.y-.6);
-        float hem=.126+.105*dye.x;
-        float closed=step(.91,dye.r);
-        float folds=max(smoothstep(edge-.015,edge+.013,u),closed);
-        vec3 drape=mix(vec3(.43,.313,.223),vec3(.776,.653,.491),dye.z);
-        room=mix(room,drape*ripple*(.22+.43*lit),folds*.948);
-        if(q.y<hem)room=mix(room,vec3(.32,.26,.187),.86);
+        vec2 uv=.593*p+.5+offset*vec2(.158,.113)+.124*(dye.xy-.5);
+        float lit=smoothstep(.34,.55,dye.b);
+        float back=floor(min(dye.y*6.,5.99));
+        float front=floor(min(dye.r*6.,5.99));
+        if(dye.g>.62)uv.x=1.-uv.x;
+        vec3 wall=detailTile(back,uv).rgb;
+        vec2 board=.884*p+.5+offset*vec2(.058,.039)+.111*(dye.yx-.5);
+        if(dye.b<.55)board.x=1.-board.x;
+        vec4 decor=detailTile(6.+front,board);
+        vec3 furn=mix(wall,decor.rgb,decor.a);
+        vec3 day=furn*vec3(.393,.404,.421)*(.61+.47*dye.b);
+        vec3 evening=furn*vec3(1.08,.889,.673)*lit+vec3(.029,.034,.052);
+        vec3 room=mix(day,evening,uNight);
+        room+=max(vec3(0.),furn-.731)*vec3(.81,.62,.29)*lit;
+        // Linen curtains, slatted blinds and lowered shades move in front
+        // of the furniture. Derivatives keep slats from buzzing in motion.
+        float u=abs(p.x+offset.x*.015+(dye.b-.5)*.082);
+        float ripple=.826+.127*sin(u*103.)+.059*sin(u*26.);
+        float edge=.218+dye.g*.216-.283*(q.y-.55)*(q.y-.55);
+        float hem=.036+.261*dye.x;
+        float folds=max(smoothstep(edge-.015,edge+.013,u),step(.933,dye.r));
+        vec3 linen=mix(vec3(.44,.354,.258),vec3(.827,.794,.683),dye.z);
+        linen*=.488+.51*lit*uNight-.31*(1.-lit)*uNight;
+        if(dye.g<.253){
+          float y=q.y+.012*offset.y;
+          float blade=sin(y*197.)*(1.-smoothstep(.008,.03,aa));
+          float louver=smoothstep(.012,.025,.24+.72*dye.b-y);
+          float cord=1.-.33*line(abs(p.x)-.329,.002,aa);
+          room=mix(room,linen*(.77+.22*blade)*cord,louver*.94);
+        }else{
+          room=mix(room,linen*ripple,folds*.84);
+          room=mix(room,linen*.89,smoothstep(-aa,aa,hem-q.y));
+        }
         vec3 mir=reflect(-v,n);
-        float city=hash21(floor(vec2(mir.x+mir.z,mir.y)*vec2(24.,27.)));
         vec3 sky=mix(vec3(.52,.66,.82),vec3(.064,.112,.217),uNight);
-        vec3 refl=sky*(.26+.31*city+.38*smoothstep(-.18,.66,mir.y));
-        refl+=gold*step(.897,city)*uNight*.41;
-        col=mix(room,refl,.161+.69*pow(1.-facing,2.9));
-        col*=.52+.48*smoothstep(.0,.185,.5-max(abs(p.x),abs(p.y)));
+        vec3 refl=opposite(wp,mir,sky,dist);
+        float reflectivity=mix(.41,.139,uNight)+.528*pow(1.-facing,2.137);
+        col=mix(room,refl,reflectivity);
+        col*=.584+.416*smoothstep(.0,.146,.5-max(abs(p.x),abs(p.y)));
       }else if(id==12.){
         // Wrought-iron bars, collars and diamond finials. Cut the holes
         // rather than using a transparent surface with a sorting order.

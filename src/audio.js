@@ -423,6 +423,28 @@ export class GameAudio {
     this.#voice(source, start, peak, attack, duration, filter, offset);
   }
 
+  // Short physical transients for people and objects near the rider.
+  // Use the same master, pause and mute envelope as the bicycle.
+  streetSound(kind,level) {
+    if (!this.#canPlay()||!(level>.009)) return;
+    const t=this.#context.currentTime+.005,a=Math.min(1,level);
+    if(kind==='reply'){
+      this.#noiseHit(t,'bandpass',2140,1700,.078*a,.002,.03);
+      for(const f of [1685,1691,4525])this.#tone(t+.007,'sine',f,f,.018,.043*a,.002,.685);
+    }else if(kind==='ball'){
+      this.#tone(t,'sine',154,66,.085,.198*a,.005,.151);
+      this.#noiseHit(t,'bandpass',810,248,.113*a,.002,.088);
+    }else if(kind==='bubble'){
+      this.#tone(t,'sine',537,2187,.023,.068*a,.002,.062);
+      this.#noiseHit(t,'bandpass',3071,1339,.086*a,.002,.043);
+    }else if(kind==='click'){
+      this.#noiseHit(t,'bandpass',3953,1724,.31*a,.001,.038);
+      this.#noiseHit(t+.042,'bandpass',1210,2929,.216*a,.002,.054);
+      this.#noiseHit(t+.294,'bandpass',770,979,.101*a,.027,.38);
+    }else if(kind==='gust')this.#noiseHit(t,'bandpass',1254,3711,.126*a,.101,.54);
+    else if(kind==='catch')this.#noiseHit(t,'lowpass',1940,517,.108*a,.002,.071);
+  }
+
   bikeBell() {
     if (!this.#canPlay()) return;
     const t = this.#context.currentTime + .009;

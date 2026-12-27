@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Colliders} from '../../src/collide.js';
 import {SolidField} from '../../src/contacts.js';
-import {expandCity} from '../../src/island/world.js';
+import {expandCity,omitBridgeTowers} from '../../src/island/world.js';
+import {frontSeat} from '../../src/island/front-steps.js';
 import {isRowHome} from '../../src/island/porches.js';
 import {walkFree} from '../../src/midtown/walkways.js';
 import {BlockBatch} from '../../src/midtown/blocks-geometry.js';
@@ -13,11 +14,13 @@ import {frontages} from '../../src/midtown/blocks-fronts.js';
 const load=name=>JSON.parse(readFileSync('public/'+name+'.json','utf8'));
 const map=load('city'),core=map.buildings;
 const city=expandCity(map,load('island/island'),load('island/shops'),[]);
+omitBridgeTowers(city);
 const homes=city.buildings.filter(isRowHome);
 assert(homes.length>2000);
 assert(!core.some(isRowHome));
 assert(!homes.some(b=>b.gameShop||b.civic||b.ts||b.cr||!b.home));
 const c=new Colliders(city.buildings);
+c.venues=city.island.grid;
 const g=new BlockBatch(),field=c.contacts=new SolidField(),tiles=new Set(),edges=new Map();
 const tile=x=>Math.floor(x/58),key=(i,j)=>i*2048+j;
 for(const house of homes){
@@ -45,6 +48,7 @@ for(const r of city.roads){
 }
 let total=0,perry=0,tri=0,stepClearance=Infinity,checks=0;
 const counts={},errors=[];
+let seats=0,freeWidth=Infinity;
 const bad=(type,r)=>{if(errors.length<12)errors.push([type,...r]);};
 const current={visible:true};
 const neighbourhood=new SolidField();
@@ -68,15 +72,28 @@ for(const [id,roads] of edges){
   }
   const P=(u,d)=>[g.x+u*g.a-d*g.b,g.z+u*g.b+d*g.a];
   const solids=[];
-  const B={g,street,stats:{shops:0,buildings:0,escapes:0,planters:0,rails:0,porches:0},
+  const B={g,street,colliders:c,stats:{shops:0,buildings:0,escapes:0,planters:0,rails:0,porches:0},
     inside:(x,z)=>x>=x0&&x<x0+58&&z>=z0&&z<z0+58,
+    terrace(site){
+      const {x,y,z}=site;
+      if(y<4||!Number.isFinite(x+y+z+site.angle))bad('balcony',[x,z]);
+    },
+    frontSteps(door,run,n,w,s,name){
+      const a=frontSeat(g,door,run,n,w,s,name);
+      if(!a)return;
+      seats++;freeWidth=Math.min(freeWidth,a.free);
+      const u=(a.x-g.x)*g.a+(a.z-g.z)*g.b;
+      const d=(a.z-g.z)*g.a-(a.x-g.x)*g.b;
+      if(Math.abs(u-door)+.438>w*.5-.121||d+.159+.44>=run||Math.abs(d-run+.63)>.0001)
+        bad('reader',[a.x,a.z]);
+    },
     clear(u,d,r,y,Y){
       const [x,z]=P(u,d);
       if(y<2&&street(x,z)?.gap<r-.02)return false;
       return !c.hitPoint(x,z,y+.02,Y)&&!field.hit(x,z,y+.03,Y,r);
     },
     solid(name,u,y,d,w,h,depth){
-      if(!['brownstone plinth','stoop handrail','stoop tread','areaway','flower box'].includes(name))return;
+      if(!['brownstone plinth','stoop handrail','stoop tread','parlour bay','areaway','flower box','window garden'].includes(name))return;
       const [x,z]=P(u,d),yaw=-Math.atan2(g.b,g.a);
       solids.push([name,x,y,z,w,h,depth,yaw,current]);
       counts[name]=(counts[name]||0)+1;
@@ -87,7 +104,7 @@ for(const [id,roads] of edges){
         const [X,Z]=P(u+w*(k/n-.5),d+depth*.5),road=street(X,Z);
         checks++;
         const gap=road?.gap??Infinity;
-        if(name==='stoop tread')stepClearance=Math.min(stepClearance,gap);
+        if(name==='stoop tread'||name==='parlour bay')stepClearance=Math.min(stepClearance,gap);
         if(gap<1.22)bad('curb',[name,X,Z,gap,road?.name]);
         if(city.island.grid.reserved(X,Z,.15))bad('entrance',[name,X,Z]);
       }
@@ -137,8 +154,11 @@ for(const r of city.roads){
     }
   }
 }
-console.log(JSON.stringify({sidewalk,detours,stalls,homes:homes.length,total,perry,counts,checks,stepClearance,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+console.log(JSON.stringify({sidewalk,detours,stalls,homes:homes.length,total,perry,counts,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
 assert.equal(total,counts['brownstone plinth']);
 assert(perry>=15);
+assert(counts['parlour bay']>800);
+assert(stepClearance>=1.75);
+assert(seats>480&&freeWidth>=.737);
 assert.equal(errors.length,0);
 assert.equal(field.grid.size,0);

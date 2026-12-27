@@ -6,6 +6,18 @@
 
 ![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
 
+## 街坊相册
+
+试试[西村佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)。第一段大约 350 米，直走就能遇到五个人。等左上角出现名字再按 `L`，车铃每响一次，他们就会做出回应。手机也可以点车铃。留影使用游戏里的第二台相机，骑车的方向始终由你控制。
+
+- 在车把视角，停下后向上移动鼠标，可以看二楼阳台和屋檐。继续骑行，视线会自动回到前方。也可以回头看看沿街的台阶。天气合适时，有人浇花、喝咖啡、读报。读报人手上的报纸偶尔会登出你刚拍下的照片。这些日常小景不占用相册名额。
+- 按 `I` 打开地图，点上方的「街坊相册」。可以直接到一位街坊附近，也可以从当前位置导航过去。[试试找转篮球的街坊](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=perry-west&lang=zh)。
+- 在「我的相册」里打开照片。集齐同一组的五个人，点「查看纪念卡」就能保存合照。全岛 40 人分成 8 组。重拍会更新这位街坊的照片。
+- 照片保存在当前浏览器。清除网站数据会一起清除相册，建议把喜欢的照片下载下来。如果浏览器空间不够或禁止保存，未写入的照片只在这次游玩中可见。
+- 在[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park&lang=zh)里，按 `L` 邀请身边的骑友同行。一起骑满 200 米，他会向你示意。按 `Space` 可以刹车，按 `B` 可以下车。单人计时赛保留独立成绩。
+
+全岛的住宅以地图轮廓为基础，砖墙、石线、凸窗、阳台、门牌、店内布置和街坊故事由游戏设计。现实中的商户、住户或某一幢楼可能与游戏有所不同。
+
 ## 第一次进店
 
 [到西村 Fountain Dock 书店门口](https://huangserva.github.io/manhattan-free-roam/?start=shop&door=iikr3y2)。按住 `W` 朝前走，到柜台按 `Q`。在触屏设备上，向前推动左侧摇杆，靠近柜台时点「挑战」。书脊上印着出版年份，点选两本书交换位置，把最早的一本放在左边。
@@ -74,11 +86,14 @@ npm ci
 npm test
 node tools/island/icons-check.mjs
 node tools/island/porches-check.mjs
+node tools/island/kerbside-check.mjs
 npm run build
 python3 -m pip install playwright
 python3 tools/midtown/verify.py --more --out /tmp/midtown.json
 ```
 
 启动 `npm run preview` 后，在另一个终端运行 `python3 tools/island/routes-check.py --url 'http://localhost:4173/?start=ride'`，端口以实际预览地址为准。这个测试让自行车在游戏内按每秒 30 次的步长通过八条路线，检查转向、轮胎高度、固定物和停放车辆。行人和行驶中的车辆仍需正常试玩检查。
+
+用 `python3 tools/island/neighbours-check.py --url 'http://localhost:4173/?start=ride'` 检查街坊。脚本从游戏地图逐个选择 40 个地点，按车铃留影，刷新页面后检查 40 张照片和 8 张纪念卡。每次都从地图进入对应街区，连续骑行和路口避让需要另外测试。
 
 用支持 WebGL 2 的 Chrome 复测。浏览器测试会创建独立试玩记录。详见[逐门检查](tools/island/shops-check.md)、[两站委托](tools/island/errands-check.md)、[柜台操作](tools/midtown/trades-guide.md)、[沿途发现](tools/midtown/passing-guide.md)、[地标](tools/island/icons-notes.md)和[住宅门廊](tools/island/porches-notes.md)。逐门测试在固定街景中检查通行、玻璃和柜台，计时路线的静态抽样也不会枚举每一种移动交通状况。桌面浏览器的触屏模拟无法代表手机的性能。

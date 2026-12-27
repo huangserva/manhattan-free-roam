@@ -1,11 +1,16 @@
 // Small, reversible near-field additions. The map, roofs, lamps and quest
 // anchors still belong to their original systems, including after a jump.
 import {env} from '../shaders.js';
+import {useWallScans} from '../island/masonry.js';
 import {roadEdge} from '../island/kerbs.js';
+import {detailLayer} from '../island/afternoon.js';
 import {BlockBatch} from './blocks-geometry.js';
 import {displayAtlas} from './blocks-atlas.js';
 import {blockMaterial} from './blocks-material.js';
-import {frontages} from './blocks-fronts.js';
+import {frontages,reserved} from './blocks-fronts.js';
+import {stands} from '../island/cycle-stands.js';
+import {frontSeat} from '../island/front-steps.js';
+import {callSheet} from '../neighbours/places.js';
 import {sidewalk,rooftop} from './blocks-fittings.js';
 import {tile,wallMaps} from './finishes.js';
 import {stackFinish} from './chimney.js';
@@ -17,7 +22,7 @@ const span=58,reach=76;
 const cell=v=>Math.floor(v/span);
 const code=(a,b)=>a*65536+b;
 const gap=(v,j)=>Math.max(j*span-v,0,v-(j+1)*span);
-const stats=()=>({shops:0,porches:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,covers:0,grates:0,guards:0,units:0,tanks:0,copings:0});
+const stats=()=>({shops:0,balconies:0,porches:0,parlours:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,stands:0,locked:0,canopies:0,covers:0,grates:0,guards:0,units:0,tanks:0,copings:0});
 
 function siteGrid(city){
   const cells=new Map();
@@ -64,12 +69,33 @@ function context(g,colliders,slot,x0,z0,roads){
   return {
     g,stats:slot.stats,colliders,
     street:(x,z,nx,nz)=>nearest(roads,x,z,nx,nz),
+    terrace(site){
+      (slot.balconies??=[]).push({...site,owner:slot.owner});
+    },
+    frontSteps(door,run,n,w,seed,street){
+      const seat=frontSeat(g,door,run,n,w,seed,street);
+      if(seat)(slot.seats??=[]).push({...seat,owner:slot.owner});
+    },
     inside:(x,z)=>x>=x0&&x<x0+span&&z>=z0&&z<z0+span,
     clear(u,d,r,y,Y){
       const x=g.x+g.a*u-g.b*d,z=g.z+g.b*u+g.a*d;
       if(y<2&&nearest(roads,x,z)?.gap<r-.02)return false;
       if(y>2&&colliders.hitPoint(x,z,y,Y))return false;
       return !colliders.hitPoint(x,z,y+.02,Y)&&!field?.hit(x,z,y+.03,Y,r);
+    },
+    pending(x,z,r){
+      for(const p of parts){
+        if(p.y>2.12||p.y+p.h<.03)continue;
+        const X=x-p.x,Z=z-p.z;
+        if(p.depth===undefined){
+          if(X*X+Z*Z<(r+p.w)**2)return true;
+          continue;
+        }
+        if(X*X+Z*Z>(p.w+p.depth+r)**2)continue;
+        const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+        if(Math.abs(X*c-Z*s)<p.w*.5+r&&Math.abs(X*s+Z*c)<p.depth*.5+r)return true;
+      }
+      return false;
     },
     solid(name,u,y,d,w,h,depth){
       const x=g.x+g.a*u-g.b*d,z=g.z+g.b*u+g.a*d;
@@ -124,18 +150,20 @@ function additionalChimneys(xmas){
   };
 }
 
-export function cityBlocks({scene,city,player,study,street,xmas}){
+export function cityBlocks({scene,city,player,study,street,xmas,peds}){
   const {colliders}=player,field=colliders.contacts;
   const equipment=scene.children.filter(o=>o.userData.plantType);
   const targets=xmas?.gifts?.targets||[];
   const supports=roofSupports(scene,colliders,city);
   const clearance=stackClearance(equipment,targets);
+  const stages=city.island?callSheet():[];
   const tiles=new Map(),g=new BlockBatch(),chimneys=additionalChimneys(xmas);
   let sites,mat,enabled=true,loaded=false,active=false,queue=[],last={x:Infinity,z:0,y:0};
   let targetCount=0;
   function initialize(){
     sites=siteGrid(city);
     mat=blockMaterial(displayAtlas());
+    wallMaps().then(useWallScans).catch(e=>console.warn('Facade scans',e));
     tile(paving).then(t=>{env.uPaving.value=t.value;loaded=true;})
       .catch(e=>console.warn('Street paving',e));
   }
@@ -150,12 +178,20 @@ export function cityBlocks({scene,city,player,study,street,xmas}){
       const B=context(g,colliders,slot,x,z,site.roads);
       const awnings=street?.near(x+span/2,z+span/2,66).filter(o=>o.kind==='awning')||[];
       frontages(B,city,colliders,x,z,span,awnings);
-      sidewalk(B,site.roads,site.trees,city.island?roadEdge(city.roads):null);
+      const edge=city.island?roadEdge(city.roads):null;
+      sidewalk(B,site.roads,site.trees,edge);
+      stands(B,site.roads,site.trees,edge,street,stages,reserved);
       B.install();
+      peds?.fitStreet(slot.solids);
     }else rooftop({g,stats:slot.stats,colliders,city},equipment,x,z,k*span,span);
     slot.mesh=g.mesh(mat);
     if(slot.mesh){
       slot.mesh.name='Midtown block '+id;
+      if(k===-1){
+        slot.mesh.layers.enable(detailLayer);
+        if(Math.hypot(gap(last.x,i),gap(last.z,j))<44)
+          scene.userData.trimEpoch=(scene.userData.trimEpoch||0)+1;
+      }
       scene.add(slot.mesh);
     }
   }
@@ -191,6 +227,7 @@ export function cityBlocks({scene,city,player,study,street,xmas}){
   }
   function update(eye){
     const on=enabled&&study.enabled;
+    scene.userData.trimShade=!!(on&&city.island?.grid);
     if(supports.wing)supports.wing.visible=on;
     if(clearance.sync(on)){
       supports.clear();

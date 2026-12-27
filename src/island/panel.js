@@ -4,6 +4,8 @@ import {keyOf} from './passport.js';
 import {timeLabel} from './courses.js';
 import {nextTurn} from './turns.js';
 import {inkBadge,inkCaption} from './ink.js';
+import {voice} from '../neighbours/voices.js';
+import {edition} from '../neighbours/editions.js';
 import './panel.css';
 
 const pad=i=>String(i).padStart(2,'0');
@@ -13,7 +15,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal){
+export function streetPanel(ctx,book,stories,journal,locals){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -26,7 +28,7 @@ export function streetPanel(ctx,book,stories,journal){
   const turn=create(directions,'span'),remaining=create(directions,'small');
   const clock=create(hud,'div','mh-race');
   const owned=s=>book.wins.has(keyOf(s));
-  let until=0,last=-1,road='',x=Infinity,z=Infinity,step=0,entry=0,mounted=false,waypoint=null;
+  let until=0,last=-1,road='',x=Infinity,z=Infinity,step=0,entry=0,mounted=false,waypoint=null,waiting=0;
   const roadCache=p=>{
     if(Math.hypot(p.x-x,p.z-z)<6)return road;
     x=p.x;z=p.z;
@@ -41,6 +43,21 @@ export function streetPanel(ctx,book,stories,journal){
     put(b,'');b.hidden=true;
     const note=first?title(s.district)+L('  ·  首张图鉴 ','  ·  First print ')+book.printed.size+'/36':inkCaption(s);
     put(work,title(s));put(story,note);until=3.8;
+    passing.classList.remove('ink');
+    void passing.offsetWidth;
+    passing.classList.add('ink');
+  }
+  function portrait(site,data,durable,total){
+    b.hidden=false;badgeInk.hidden=true;
+    put(b,'◇ '+pad(total)+' / '+locals.list.length);
+    put(work,voice(site));
+    const location=useTouch?L('全岛地图 → 发现 → 街坊','Map → Discover → People'):
+      L('I 全岛地图 → 发现 → 街坊','I Map → Discover → People');
+    const run=edition(site,locals.album);
+    const reward=run.complete?title(run)+L('纪念卡已收齐',' print ready'):
+      title(run)+L('纪念卡 ',' print ')+run.count+'/5';
+    put(story,durable?reward+'  ·  '+location:L('这张照片仅保留到关闭页面。','Photo available during this visit.'));
+    until=4.28;
     passing.classList.remove('ink');
     void passing.offsetWidth;
     passing.classList.add('ink');
@@ -60,7 +77,8 @@ export function streetPanel(ctx,book,stories,journal){
       distance(p,{x:465,z:-239.5})>232||!!book.task||!!trial);
     const show=!!city.island&&!hidden&&player.active&&!body.classList.contains('winter-finale');
     const active=show&&street;
-    if(mounted!==ride){entry=10;mounted=ride;}
+    waiting=ride&&cycle.wait&&active?waiting+dt:0;
+    if(mounted!==ride){entry=6.4;mounted=ride;}
     entry=Math.max(0,entry-dt);until=Math.max(0,until-dt);
     body.classList.toggle('mh-away',!!street);
     body.classList.toggle('riding',ride);
@@ -69,7 +87,7 @@ export function streetPanel(ctx,book,stories,journal){
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
     passing.hidden=!active||until<=0||!!encounters.journal;
     path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
-    bar.hidden=!active||useTouch||!ride||entry<=0||!!encounters.journal;
+    bar.hidden=!active||useTouch||!ride||entry<=0||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     if(!active)return;
     if(!clock.hidden)put(clock,trial.coach?L('轻松跟骑','Guided ride'):trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
@@ -101,6 +119,13 @@ export function streetPanel(ctx,book,stories,journal){
       const goal=guide?.remaining??distance(p,trial.gate);
       hint=(trial.coach?(useTouch?L('按住前进跟骑  ','Hold forward  '):L('按住 W 跟骑  ','Hold W to follow  ')):L('下一站  ','Next checkpoint  '))+metres(goal);
       badge='R'+pad(trial.plan.course.index+1);
+      const rider=trial.partner;
+      if(rider){
+        if(rider.arrived)hint=L('结伴骑完了 200 米！','200 m together!');
+        else if(rider.joined&&rider.metres<200)hint=L('结伴骑行  ','Ride together  ')+rider.metres+' / 200 m';
+        else if(!rider.joined)hint=useTouch?L('点车铃邀请骑友，再按住前进','Tap bell, hold forward'):
+          L('L 邀请骑友，按住 W 前进','L invite rider · hold W');
+      }
     }else if(hunt&&!site){
       label=title(hunt.district)+L('漫骑  ',' trail  ')+hunt.count+' / '+hunt.goal;
       hint=ride?'→  '+title(hunt.target)+'  ·  '+metres(distance(p,hunt.target)):
@@ -120,6 +145,22 @@ export function streetPanel(ctx,book,stories,journal){
       else if(rooms.desk)hint=owned(s)?L('Q 再玩一次  ·  往后走离开','Q Replay  ·  Back out to leave'):
         L('Q 参加挑战，收集印章','Q Play for a stamp');
       else hint=L('走近柜台，按 Q 互动','Walk up to the counter and press Q');
+    }
+    const artist=locals?.subject;
+    if(artist&&!trial&&!hunt&&!site&&!book.task){
+      label=title(artist);
+      hint=useTouch?L('点车铃，和街坊打招呼留影','Tap the bell for a portrait'):
+        L('L 响铃，和街坊打招呼留影','L Ring to greet & photograph');
+      badge=locals.album.taken.has(artist.id)?'✓':'◇';
+    }
+    if(waiting>1.08&&!artist){
+      if(cycle.reason==='pedestrian'||cycle.reason==='car'){
+        hint=cycle.reason==='pedestrian'?L('等行人走过，就能继续骑','Give pedestrians a moment to cross'):
+          L('等车通过，或松开前进键转向','Let traffic clear or release forward to turn');
+      }else if(cycle.reason==='door'){
+        hint=useTouch?L('请下车后步行进店','Dismount to enter'):L('B 下车，步行进店','B Dismount to enter');
+      }else hint=useTouch?L('后退一点，再转向','Back up a little to turn'):
+        L('S 后退，松开后按 A 或 D 转向','S Back up, then A or D to turn');
     }
     put(main,label);put(circle,badge);put(sub,hint);
     tag.classList.toggle('busy',!!trial||!!site||!!book.task);
@@ -159,5 +200,5 @@ export function streetPanel(ctx,book,stories,journal){
     if(player.cycling)journal.grid.around(p.x,p.z,245,s=>{if(!book.ink.has(s.id))draw(s,4);});
     for(const e of stories.entries)if(!book.found.has(e.id))draw(e,2);
   }
-  return {update,reveal,collect,pins};
+  return {update,reveal,collect,portrait,pins};
 }

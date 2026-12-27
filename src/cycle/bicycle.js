@@ -228,15 +228,31 @@ function parcel(b,bank,data) {
   }
 }
 
-export function buildCycle(scene, people, props) {
+// The park rider has reflective canvas panniers instead of a gift.
+function panniers(b) {
+  for(const s of sides){
+    const x=.155*s;
+    b.box(x,.589,.607,.132,.302,.338,0xb45d23,.06,-.26);
+    b.box(x,.712,.602,.143,.105,.349,0xe2842e,.03,-.14);
+    b.box(x,.527,.778,.133,.034,.01,buff,.35,.4);
+    for(const d of [-1,1]){
+      b.box(x,.761,.612+.091*d,.153,.009,.027,ink,0,.55);
+      b.box(x+.073*s,.623,.612+.091*d,.014,.273,.027,ink,0,.58);
+      b.box(x+.081*s,.625,.612+.091*d,.01,.023,.034,brass,.1,.45);
+    }
+  }
+}
+
+export function buildCycle(scene, people, props,guest=false) {
   const finish=cycleFinish(),root=frame(scene,0,0,0),deck=frame(root,0,0,0),bank=frame(deck,0,0,0);
   root.name='West 50 • Winter courier';root.visible=false;
   const heading=finish.road(deck);
-  const main=new Batch();chassis(main);parcel(main,bank,props?.get('xmas_gift_box_hd.glb'));
+  const main=new Batch();chassis(main);
+  if(guest)panniers(main);else parcel(main,bank,props?.get('xmas_gift_box_hd.glb'));
   finish.mount(main,bank,'Brazed diamond • seat • rack • fixed rear brake');
   const stem=frame(bank,...hub.toArray()),lower=frame(stem,0,0,-offset);
   const bars=new Batch();controls(bars);
-  const meter=speedometer(bars,stem,finish);
+  const meter=guest?null:speedometer(bars,stem,finish);
   finish.mount(bars,stem,'Raked headset • grips • lamp • bell');
   const forkParts=new Batch();fork(forkParts);finish.mount(forkParts,lower,'Sliding fork • fixed front brake');
   const wheelParts=new Batch();wheel(wheelParts);
@@ -257,7 +273,7 @@ export function buildCycle(scene, people, props) {
   lamp.dot(0,.511,-.053,.12,.94,0xffe5ac);lamp.build(stem);
   backLight.dot(0,.724,.774,.124,.72,0xff1408);backLight.build(bank);
   const tail=bank.children.at(-1).material.uniforms.emission;
-  const rider=fitRider(people?.rider,bank,finish);
+  const rider=fitRider(people?.rider,bank,finish,guest);
   const grips=sides.map(()=>new T.Vector3()),feet=sides.map(()=>new T.Vector3());
   const v=new T.Vector3(),hubAxis=new T.Vector3();
   return {
@@ -286,7 +302,7 @@ export function buildCycle(scene, people, props) {
         feet[i].copy(pedals[i].position).applyQuaternion(crank.quaternion).add(crank.position);
         grips[i].set(sides[i]*.251,1.026-RADIUS,.128).applyQuaternion(stem.quaternion).add(hub);
       }
-      meter.update(state.speed,state.distance);
+      meter?.update(state.speed,state.distance);
       finish.wet.value=wet;
       finish.brake.value=state.brake?1:0;
       const bell=state.ring||0;

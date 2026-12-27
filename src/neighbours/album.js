@@ -1,0 +1,141 @@
+import {PerspectiveCamera,Vector3} from 'three';
+
+const key='manhattan/street-portraits/v1/';
+const isImage=s=>typeof s==='string'&&s.length<228000&&/^data:image\/(webp|jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(s);
+export function portraitFrame(width,height,x,y,h){
+  // The browser's GL canvas contains the street only, without menus.
+  if(!(h>0)||x<0||x>width||y<0||y>height)return null;
+  const H=Math.min(height,width*.6875,Math.max(h*1.62,height*.383));
+  const W=H/.6875;
+  const a=Math.min(width-W,Math.max(0,x-W*.5));
+  const b=Math.min(height-H,Math.max(0,y-H*.5));
+  const dx=Math.abs(x-a-W*.5)/W,dy=Math.abs(y-b-H*.5)/H;
+  if(dx>.396||dy>.45)return null;
+  return [a,b,W,H,Math.min(1,h/H*1.7)-.76*dx-dy];
+}
+
+export function placeLens(lens,s,player,source,peds){
+  const from=Math.atan2(player.pos.x-s.x,player.pos.z-s.z)-s.normal;
+  const angle=s.normal+Math.max(-.58,Math.min(.58,Math.atan2(Math.sin(from),Math.cos(from))));
+  const span=s.kind==='bunch'?4.02:s.kind==='paper'?2.79:s.kind==='toss'?2.61:2.36;
+  const x=s.x,z=s.z,eye=1.465,mid=span*.46;
+  const reach=span*1.29;
+  // Never let the camera sit beyond a parked van, a tree or a wall.
+  let distance=0,yaw=angle;
+  const cars=player.nearVehicles?.(x,z,0,reach+3)||[];
+  const people=peds?.people||[];
+  function free(X,Z){
+    for(const p of people)if(p.state!=='down'&&p.y<2&&(p.x-X)**2+(p.z-Z)**2<.54**2)return false;
+    for(const v of cars){
+      const dx=X-v.x,dz=Z-v.z,c=Math.cos(v.h),h=Math.sin(v.h);
+      if(Math.abs(dx*c+dz*h)<1.17&&Math.abs(dx*h-dz*c)<2.53)return false;
+    }
+    return true;
+  }
+  for(const test of [angle,(s.normal+angle)*.5,s.normal,s.normal+.55,s.normal-.55]){
+    let clear=.47;
+    for(let d=.63;d<=reach+.31;d+=.17){
+      const X=x+Math.sin(test)*d,Z=z+Math.cos(test)*d,w=player.colliders;
+      if(!free(X,Z)||w.hitPoint(X,Z,.94,eye+.18)||w.contacts?.hit(X,Z,1.04,eye+.17,.23))break;
+      clear=d;
+    }
+    if(clear>distance){distance=clear;yaw=test;}
+    if(distance>=reach)break;
+  }
+  distance=Math.min(reach,Math.max(1.14,distance-.17));
+  lens.position.set(x+Math.sin(yaw)*distance,eye,z+Math.cos(yaw)*distance);
+  lens.far=source.far;
+  lens.fov=Math.atan2(eye, distance)*180/Math.PI+Math.atan2(span-eye,distance)*180/Math.PI+1.6;
+  const side=s.kind==='wash'?-.254:s.kind==='bunch'?-.438:0;
+  lens.lookAt(x+Math.cos(yaw)*side,mid,z-Math.sin(yaw)*side);
+  lens.updateProjectionMatrix();lens.updateMatrixWorld(true);
+}
+
+// Ringing within sight records a small, local frame of the performance.
+// Only a single candidate canvas is reused. No calls to a device camera,
+// server, animation recorder, or browser screenshot API are involved.
+export function portraits(entries,storage,show){
+  const known=new Set(entries.map(e=>e.id)),taken=new Set(),memory=new Map();
+  let work=null,pending=null,cover=null;
+  const lens=new PerspectiveCamera(45,16/11,.065,7200);
+  const saved=id=>{
+    if(!known.has(id))return;
+    if(memory.has(id))return memory.get(id);
+    try{
+      const jpg=storage?.getItem(key+id);
+      if(isImage(jpg))return jpg;
+    }catch{/* Storage may not be available in an embedded tab. */}
+  };
+  for(const e of entries)if(saved(e.id))taken.add(e.id);
+  function save(site,data){
+    if(!known.has(site.id)||!isImage(data))return;
+    let durable=false;
+    if(storage)try{storage.setItem(key+site.id,data);durable=true;}catch{/* This session can still keep the picture. */}
+    if(durable)memory.delete(site.id);
+    else memory.set(site.id,data);
+    taken.add(site.id);
+    cover={site,data};
+    show?.(site,data,durable,taken.size);
+  }
+  function finish(){
+    if(!pending)return;
+    if(pending.best>-1&&work){
+      try{
+        let image=work.toDataURL('image/webp',.842);
+        if(image.startsWith('data:image/png'))image=work.toDataURL('image/jpeg',.78);
+        if(image.length>107000)image=work.toDataURL('image/jpeg',.68);
+        save(pending.site,image);
+      }catch{/* Keep the ride playable on a blocked canvas. */}
+    }
+    pending=null;
+  }
+  const top=new Vector3(),bottom=new Vector3();
+  function record(site,time){
+    if(pending?.site===site)return;
+    finish();pending={site,time,best:-1,next:0};
+  }
+  function frame(time,canvas,camera,visible,capture,ctx,pose){
+    if(!pending)return;
+    const s=pending.site,t=time-pending.time;
+    if(!canvas||!camera||t>1.74||!visible||t<0){
+      finish();return;
+    }
+    if(t<pending.next)return;
+    pending.next=t+.104;
+    if(!work){
+      work=document.createElement('canvas');
+      work.width=768;work.height=528;
+    }
+    // Use the same instant and pose, with a second lens at the kerb.
+    // A short, fast pass can end before the gesture. In that case keep
+    // the best real frame seen so far instead of making up a later one.
+    const delay=s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
+    if(capture&&ctx&&t>=delay&&!pending.tried){
+      pending.tried=true;
+      const root=ctx.cycle.rig?.root,wasVisible=root?.visible;
+      try{
+        if(root)root.visible=false;
+        placeLens(lens,s,ctx.player,camera,ctx.peds);
+        capture(lens,work);
+        pending.best=2;
+        finish();
+        return;
+      }catch{/* A limited device can still use the view from the bike. */}
+      finally{if(root)root.visible=wasVisible;}
+    }
+    const x=s.x,z=s.z;
+    top.set(x,s.poseHeight||2.09,z).project(camera);bottom.set(x,.02,z).project(camera);
+    const w=canvas.width,h=canvas.height;
+    if(top.z>1||top.z< -1||bottom.z>1)return;
+    const f=portraitFrame(w,h,(.5+.25*(top.x+bottom.x))*w,(.5-.25*(top.y+bottom.y))*h,.5*h*(top.y-bottom.y));
+    if(!f)return;
+    const score=f[4]+Math.min(.31,.378*t)-Math.max(0,t-1.28)*.47;
+    if(score<=pending.best+.024)return;
+    const target=work.getContext('2d',{alpha:false});
+    if(target){
+      target.drawImage(canvas,f[0],f[1],f[2],f[3],0,0,work.width,work.height);
+      pending.best=score;
+    }
+  }
+  return {taken,saved,record,frame,finish,get cover(){return cover;},get active(){return !!pending;}};
+}

@@ -51,6 +51,17 @@ export function venue(row,used=new Set()){
   return site;
 }
 
+export function omitBridgeTowers(city){
+  // The map gives the Queensboro Bridge's two towers as thin slabs 110 m high standing across the roadway. Put
+  // up as buildings they are two office blocks astride the bridge, which has its own towers (bridges.js): left out.
+  city.mapped ??= city.buildings.length;
+  city.buildings = city.buildings.filter((b) => {
+    if (b.h < 100 || b.p.length !== 8) return true;
+    const dx = (b.p[0] + b.p[4]) / 2 - 2091, dz = (b.p[1] + b.p[5]) / 2 + 280, along = dx * 0.875 + dz * 0.485, off = Math.abs(dz * 0.875 - dx * 0.485);
+    return !(along > -20 && along < 600 && off < 20);
+  });
+}
+
 export function expandCity(city,extra,rows,banks,printRows=[]){
   for(const [n,tag] of extra.lanes)if(city.roads[n])city.roads[n].bk=tag;
   const combined=city.buildings.concat(extra.buildings);

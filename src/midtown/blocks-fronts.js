@@ -1,7 +1,10 @@
 import {districtAt} from '../island/boroughs.js';
-import {addPorch} from '../island/porches.js';
+import {addPorch,isRowHome} from '../island/porches.js';
+import {balcony} from '../island/loggia.js';
+import {houseKey,housePaint,muted,mixSeed} from '../island/stonework.js';
 import {address,east,north} from './sites.js';
 import {trades} from './blocks-atlas.js';
+import {dressWindow,shopShade} from '../island/window-dress.js';
 
 const iron=0x25282a, brass=0xc9944b;
 const WIN=[
@@ -45,8 +48,13 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
   const st=b.st||0,[,fh,jamb,sill,lintel]=WIN[st];
   const n=Math.min(5,Math.floor((top-gf-.32)/fh));
   if(!n)return;
-  const g=B.g, trim=st<3?(b.s%2?0xbda995:0xbebbb2):0x617480;
+  const residential=isRowHome(b),federal=residential&&(houseKey(b)>>>8)%4===0;
+  const g=B.g, trim=residential?housePaint(b)[1]:st<3?(b.s%2?0xbda995:0xbebbb2):0x617480;
   const glass=st>=3;
+  const flight=st<2&&idx===0&&(!residential||houseKey(b)%4===1)&&b.s%4!==1&&n>=2&&B.clear(0,.77,1.8,gf,gf+n*fh);
+  const seed=mixSeed(houseKey(b)^Math.imul(idx+1,37139));
+  const deck=residential&&!flight&&to-from>=2&&seed%6===0
+    ?from+((seed>>>8)%(to-from)):-1;
   for(let i=from;i<to;i++){
     const x=(i+.5)*bay-offset,w=bay*(1.-2*jamb);
     if(glass)g.box(x-bay/2+.035,gf+n*fh*.5,.081,.066,n*fh,.08,trim);
@@ -55,12 +63,25 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
       if(hi>top-.12)break;
       g.box(x,lo-.043,.096,w+.14,.115,.096,trim);
       if(glass)continue;
+      const garden=k===0&&i===deck&&balcony(B,x,gf+.148,bay,seed,b);
+      dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,garden||(flight&&Math.abs(x)<2.17+w*.5));
+      if(residential){
+        const sash=housePaint(b)[4],edge=federal?.036:.06;
+        g.box(x,hi+.073,.119,w+.22,.155,.118,trim,15);
+        g.face(x,lo-.125,.018,w+.126,.077,muted(trim,.38));
+        for(const s of [-1,1]){
+          g.box(x+s*(w*.5+.024),(hi+lo)/2,.083,edge,hi-lo,.082,sash);
+          if(federal)g.face(x+s*w*.162,(hi+lo)/2,.018,.024,hi-lo,sash);
+        }
+        g.face(x,(hi+lo)/2,.022,w,.043,sash);
+        continue;
+      }
       g.face(x,hi+.053,.051,w+.146,.128,trim);
       for(const d of [-1,1])g.face(x+d*(w/2+.042),(hi+lo)/2,.038,.079,hi-lo,trim);
       if(st===2)g.face(x,(lo+hi)/2,.03,.038,hi-lo,iron);
     }
   }
-  if(st<2&&idx===0&&b.s%4!==1&&n>=2&&B.clear(0,.77,1.8,gf,gf+n*fh)){
+  if(flight){
     steps(B,(to-from)*bay,gf,fh,n);
     B.stats.escapes++;
   }
@@ -106,7 +127,7 @@ const localFamily=[
   for(const id of group.split(' '))lookup[id]=i;
   return lookup;
 },{});
-function shop(B,w,H,k,cover,variant,district){
+function shop(B,w,H,k,cover,variant,district,depth){
   const {g}=B,room=k>>2,[,,,,colour,trim]=trades[room];
   const pier=H>4.5?0xbdb3a0:0x987e68;
   const glassTop=H>4.5?3.6:3.18;
@@ -114,6 +135,10 @@ function shop(B,w,H,k,cover,variant,district){
   const signY=glassTop+.49, doorWidth=Math.min(w*.32,1.63);
   const inner=w/2-.36;
   const door=w<6.4?0:(variant%3-1)*(inner-doorWidth/2-.19);
+  // The main window sits beside the narrower centre pane. Number the
+  // whole frontage once, even when one side has no space for a pane.
+  const feature=door>0?4:2;
+  const view=i=>60+room+8*((24+feature+i)%6);
   g.face(0,H/2,.023,w,H,colour,9);
   g.box(0,H-.099,.137,w,.198,.133,pier);
   g.face(0,.15,.07,w,.30,iron);
@@ -127,15 +152,23 @@ function shop(B,w,H,k,cover,variant,district){
     const bays=Math.max(1,Math.round(sw/2.38)),width=sw/bays;
     for(let j=0;j<bays;j++){
       const q=a+side*(j+.5)*width;
-      g.face(q,(glassTop+.34)/2,.047,width-.049,glassTop-.34,glow,60+room+8*((variant+j+(side===1?3:0))%6));
+      g.face(q,(glassTop+.34)/2,.047,width-.049,glassTop-.34,glow,view(side*(j+1)));
       if(j>0)g.box(q-side*width/2,(glassTop+.34)/2,.092,.045,glassTop-.34,.046,iron);
     }
-    g.box((inner*side+a)/2,.32,.125,sw,.086,.119,trim,1);
+    const mid=(inner*side+a)/2;
+    // A recessed showcase: stepped timber base, transom and brass reveal.
+    // All of the added trim lies inside the existing shop front collider.
+    g.face(mid,.145,.079,sw,.278,colour,9);
+    g.box(mid,.068,.103,sw,.093,.047,iron);
+    g.face(mid,.223,.095,sw-.065,.017,trim,1);
+    g.box(mid,glassTop-.365,.103,sw,.052,.059,iron);
+    g.face(mid,glassTop-.343,.134,sw,.01,trim,1);
+    g.box(mid,.32,.125,sw,.086,.119,trim,1);
     g.face((inner*side+a)/2,glassTop-.071,.071,sw,.025,0xffd399,2);
   }
   // A raised display window, without a fake door, handles or arrows.
   // Only streamed shops with an interior have an OPEN light at eye level.
-  g.face(door,(glassTop+.48)/2,.047,doorWidth,glassTop-.48,glow,60+room+8*((variant+2)%6));
+  g.face(door,(glassTop+.48)/2,.047,doorWidth,glassTop-.48,glow,view(0));
   for(const side of [-1,1])g.box(door+side*doorWidth/2,glassTop/2,.094,.098,glassTop,.088,iron);
   g.face(door,.25,.081,doorWidth,.48,colour,9);
   g.box(door,.46,.127,doorWidth,.08,.124,trim,1);
@@ -151,6 +184,9 @@ function shop(B,w,H,k,cover,variant,district){
     const n=Math.ceil(w/1.44);
     for(let i=1;i<n;i++)g.face((i/n-.5)*(w-.62),5.11,.071,.093,.85,pier);
   }
+  const patio=room===1||room===2||room===5;
+  if(!cover&&depth>1.67&&(patio?variant%5!==1:variant%6===1))
+    shopShade(B,w,glassTop+.018,colour,trim,variant);
   B.solid('shop front',0,0,.069,w,H,.138);
   if(w>=6.4&&variant%3!==0){
     const side=door>0?-1:1;
@@ -205,8 +241,8 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         const key=(Math.imul(id,7)+i*11+131*b.s+k*19)>>>0;
         const shopType=palette[road.name]?.[key%8]??(key%8);
         B.g.frame(X,Z,ux,uz);
-        if(!addPorch(B,b,width,gf,key,road,cover,city))
-          shop(B,width-.012,gf,shopType*4+Math.floor(key/8)%4,cover,key,district);
+        if(!addPorch(B,b,width,gf,key,road,cover,city,to-from))
+          shop(B,width-.012,gf,shopType*4+Math.floor(key/8)%4,cover,key,district,road.gap);
         windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0));
         accepted=true;
       }

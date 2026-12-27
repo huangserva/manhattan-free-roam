@@ -1,5 +1,9 @@
+import {streetFragment,streetUniforms} from './cycle/street-probe.js';
+import {coatFragment} from './cycle/coach-paint.js';
 import {playbills} from './midtown/playbills.js';
-import {roadWear} from './midtown/blocks-road.js';
+import {stoneUniforms,streetMasonry} from './island/masonry.js';
+import {roadWear,walkWear,kerbWear} from './midtown/blocks-road.js';
+import {roadMasks} from './midtown/road-atlas.js';
 import {trimFragment} from './midtown/coachwork.js';
 // All materials share one small lighting model (hemisphere ambient + one sun/moon + distance haze)
 // so that day and night can be blended with a single number, env.uNight.
@@ -37,6 +41,10 @@ export const env = {
   uNight: { value: 0 },
   uTime: { value: 0 },
   uShadowMap: { value: null },
+  uTreeTarget: { value: new THREE.Vector4() },
+  uTrimMap: { value: null },
+  uTrimOn: { value: 0 },
+  uTrimMatrix: { value: new THREE.Matrix4() },
   uRiderMap: { value: null },
   uRiderMatrix: { value: new THREE.Matrix4() },
   uRiderInfo: { value: new THREE.Vector4(0,0,0,0) },
@@ -139,6 +147,9 @@ uniform highp sampler2DShadow uRiderMap;
 uniform mat4 uRiderMatrix;
 uniform vec4 uRiderInfo;
 uniform highp sampler2DShadow uLeafMap;
+uniform highp sampler2DShadow uTrimMap;
+uniform mat4 uTrimMatrix;
+uniform float uTrimOn;
 uniform vec4 uLeafInfo;
 uniform vec2 uLeafSlope;
 uniform mat4 uShadowMatrix;
@@ -186,6 +197,18 @@ float sunShadow(vec3 wp, vec3 n) {
       vec2 border = abs(leafUv-.5);
       float falloff = (1.-smoothstep(820.,2500.,d2)) * (1.-smoothstep(.46,.5,max(border.x,border.y)));
       lit *= 1. - .86 * (1. - leaf) * falloff;
+    }
+  }
+  if (uTrimOn > .5 && wp.y < 34. && lit > .0) {
+    vec3 closeUV=(uTrimMatrix*vec4(wp+n*.037,1.)).xyz;
+    vec2 q=abs(closeUV.xy-.5);
+    float rim=max(q.x,q.y);
+    if(rim<.497){
+      vec3 check=closeUV-vec3(.0,.0,.00018);
+      vec2 st=vec2(.00053,.00023);
+      float shade=.25*(texture(uTrimMap,check+vec3(st,0.))+texture(uTrimMap,check-vec3(st,0.))+
+        texture(uTrimMap,check+vec3(-st.y,st.x,0.))+texture(uTrimMap,check+vec3(st.y,-st.x,0.)));
+      lit*=1.-.93*(1.-shade)*(1.-smoothstep(.37,.497,rim));
     }
   }
   if (uRiderInfo.w > .5 && lit > .0) {
@@ -379,7 +402,7 @@ vec3 skyAt(vec3 d) {
 // it are rooms with depth, lit at night.
 export function buildingMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...env, uPlaybills: {value: playbills()} },
+    uniforms: { ...env, ...stoneUniforms, uPlaybills: {value: playbills()} },
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       attribute vec4 aUv;    // x: bays along the wall, y: height above ground (m), z, w: this tier's base and top (m)
@@ -400,6 +423,7 @@ export function buildingMaterial() {
       varying vec4 vUv4, vInfo;
       varying vec2 vB;
 
+      ${streetMasonry}
       uniform sampler2D uPlaybills;
       // 1 inside the rectangle lo..hi, with edges softened by aa
       float box(vec2 p, vec2 lo, vec2 hi, vec2 aa) {
@@ -535,6 +559,10 @@ export function buildingMaterial() {
             joint *= clamp(1.0 - max(fwidth(bc.x), fwidth(bc.y)) * 1.6, 0.0, 1.0);
             wallCol *= 1.0 - fine * (0.16 * joint - 0.07 * (hash21(floor(bc) + seed * 3.0) - 0.5));
           }
+          if (masonry > .5 && dist < 85. && plant < .5 && abs(n.y)<.1) {
+            bool fired = style < 1.5 && vColor.r > vColor.g * 1.125;
+            wallCol=wornWall(wallCol, vWorld, n, dist, fired, !fired);
+          }
           // rain streaks under the top of masonry walls
           wallCol *= 1.0 - 0.1 * masonry * vnoise(vec2(u * bayM * 1.3, y * 0.05) + seed * 5.0) * smoothstep(top - 14.0, top, y);
 
@@ -583,6 +611,8 @@ export function buildingMaterial() {
             // aluminium mullions and transoms
             face = mix(vec3(0.5, 0.52, 0.55), vColor, 0.35);
           }
+          // Keep the lower floors readable in the shade of their own stoop.
+          if(house>.5)ao=mix(ao,.928,.625);
           face *= ao * light;
           // the cornice: a pale band catching the light, a line of shadow under it
           if (masonry > 0.5) {
@@ -828,10 +858,10 @@ export function buildingMaterial() {
 // ---------- flat-coloured geometry: ground, parks, roads, trees ----------
 // marks: the geometry is a road with aMarkA/aMarkB attributes, and gets lane lines painted on it.
 // surface: what the ground is made of, for close-up detail: 1 paving flags, 2 grass, 3 asphalt, 4 large pavers, 5 a path
-export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide = false, offset = false, marks = false, surface = 0 } = {}) {
+export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide = false, offset = false, marks = false, kerbs = false, surface = 0 } = {}) {
   return new THREE.ShaderMaterial({
-    defines: { ...(marks ? { MARKS: 1 } : {}), SURFACE: surface },
-    uniforms: { ...env, uEmissive: { value: V(...emissive) } },
+    defines: { ...(marks ? { MARKS: 1 } : {}), ...(kerbs ? { KERBS: 1 } : {}), SURFACE: surface },
+    uniforms: { ...env, uEmissive: { value: V(...emissive) }, ...(marks ? { uWear: { value: roadMasks() } } : {}) },
     side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
     depthTest: !decal,
     depthWrite: !decal,
@@ -844,11 +874,25 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
       #ifdef MARKS
         attribute vec4 aMarkA, aMarkB;
         varying vec4 vMarkA, vMarkB;
+        varying float vHalfRoad;
+      #endif
+      #if SURFACE == 5
+        attribute vec2 aWalk;
+        varying vec2 vWalk;
+      #elif defined(KERBS)
+        attribute float aStone;
+        varying float vStone;
       #endif
       void main() {
         vec3 p = position, n = normal, c = aColor;
         #ifdef MARKS
           vMarkA = aMarkA; vMarkB = aMarkB;
+          vHalfRoad = abs(aMarkA.x);
+        #endif
+        #if SURFACE == 5
+          vWalk = vec2(aWalk.x * .01 - 5.0, aWalk.y * .0625);
+        #elif defined(KERBS)
+          vStone = aStone;
         #endif
         #ifdef USE_INSTANCING
           p = (instanceMatrix * vec4(p, 1.0)).xyz;
@@ -866,9 +910,16 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
       uniform vec3 uEmissive;
       varying vec3 vWorld, vNormal, vColor;
       #ifdef MARKS
+        varying float vHalfRoad;
         ${roadWear}
         varying vec4 vMarkA; // across (m, + = right of the drawing direction), along (m), stretch length (m), lane width (m)
         varying vec4 vMarkB; // lanes per direction, flags (1 one-way, 2 junction at start, 4 junction at end), parking line offset, kind (2 = crossing)
+      #elif SURFACE == 5
+        varying vec2 vWalk;
+        ${walkWear}
+      #elif defined(KERBS)
+        varying float vStone;
+        ${kerbWear}
       #endif
       void main() {
         vec3 n = normalize(vNormal);
@@ -899,18 +950,23 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
           #elif SURFACE == 3
             // asphalt: grain, darker and lighter patches, a few sealed cracks
             base *= mix(vec3(1.535,1.46,1.355),vec3(1.),max(uSnow,uNight));
-            float grain = (vnoise(vWorld.xz * 31.0) - 0.5) * clamp(1.0 - eye / 22.0, 0.0, 1.0);
+            float sampleWidth = length(fwidth(vWorld.xz));
+            float grain = (vnoise(vWorld.xz * 31.0) - 0.5) * (1.0 - smoothstep(.017, .057, sampleWidth));
             float patches = vnoise(g * vec2(0.5, 0.07)) * 0.6 + vnoise(vWorld.xz * 0.045) * 0.4;
             base *= 0.9 + 0.2 * patches + 0.14 * grain;
-            // long cracks, sealed with tar, running with the grain of the grid
-            float crack = 1.0 - smoothstep(0.0, 0.008, abs(vnoise(g * vec2(0.55, 0.035) + 3.0) - 0.5));
-            base *= 1.0 - 0.1 * crack * clamp(1.0 - eye / 40.0, 0.0, 1.0) * level;
+            #ifndef MARKS
+              float crack = 1.0 - smoothstep(0.0, 0.008, abs(vnoise(g * vec2(0.55, 0.035) + 3.0) - 0.5));
+              base *= 1.0 - 0.1 * crack * clamp(1.0 - eye / 40.0, 0.0, 1.0) * level;
+            #endif
           #elif SURFACE == 5
             // a made path: fine gravel in the surface
-            float grit = (vnoise(vWorld.xz * 27.0) - 0.5) * clamp(1.0 - eye / 22.0, 0.0, 1.0);
+            float grit = (vnoise(vWorld.xz * 27.0) - 0.5) * (1.0 - smoothstep(.018, .061, length(fwidth(vWorld.xz))));
             base *= 0.93 + 0.12 * vnoise(vWorld.xz * 0.12) + 0.13 * grit;
+            walkSurface(base, vWorld, vWalk, eye);
           #endif
         }
+        #elif defined(KERBS)
+          if (vStone > .5) kerbSurface(base,vWorld,(vStone-1.)*.05);
         #endif
         #ifdef MARKS
         float polish;
@@ -1093,7 +1149,7 @@ export function lightsMaterial() {
 export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = null) {
   return new THREE.ShaderMaterial({
     defines: bump ? { USE_BUMP: 1 } : {},
-    uniforms: { ...env, uMap: { value: map }, uBump: { value: bump }, uGloss: { value: gloss }, uGlow: { value: glow }, uSnowKeep: { value: snow } },
+    uniforms: { ...env, ...streetUniforms, uMap: { value: map }, uBump: { value: bump }, uGloss: { value: gloss }, uGlow: { value: glow }, uSnowKeep: { value: snow } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
@@ -1101,13 +1157,20 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
         varying vec3 vLocal;
       #endif
       #ifdef TRIMMED
-        varying vec3 vRoad;
+        varying vec3 vRoad,vCarX,vCarZ;
         attribute vec2 aRoad;
         attribute float aPanel;
       #endif
       void main() {
         #ifdef TRIMMED
           vRoad=vec3(aRoad,aPanel);
+          #ifdef USE_INSTANCING
+            vCarX=mat3(modelMatrix)*instanceMatrix[0].xyz;
+            vCarZ=mat3(modelMatrix)*instanceMatrix[2].xyz;
+          #else
+            vCarX=modelMatrix[0].xyz;
+            vCarZ=modelMatrix[2].xyz;
+          #endif
         #endif
         vec3 p = position;
         vNormal = normal;
@@ -1137,6 +1200,8 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
       #endif
       #ifdef TRIMMED
         ${trimFragment}
+        ${streetFragment}
+        ${coatFragment}
       #endif
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
@@ -1170,6 +1235,7 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
         #endif
         vec3 src = texture2D(uMap, vUv).rgb;
         #ifdef TRIMMED
+          src=rearQuarter(src,vLocal);
           vec3 albedo = painted(src,vColor,vLocal);
         #elif defined(WINTER_MARKET)
           // Re-use the authored stall, changing only its fabric and stain.
@@ -1201,33 +1267,13 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
         col += uSunCol * spec * uGloss * (1.0 - uNight);
         #ifdef ROAD_CAR
           if(dist<66.){
-            vec3 ray=reflect(-toCam/dist,n);
-            float fresnel=pow(1.-clamp(dot(n,toCam/dist),0.,1.),3.);
-            float glass=(1.-smoothstep(.134,.32,dot(src,vec3(.28,.58,.14))))*smoothstep(.66,1.03,vLocal.y);
-            float mask=(.24+glass*.49+fresnel*.61)*(1.-cover)*(1.-smoothstep(33.,66.,dist))*smoothstep(.085,.46,vLocal.y);
-            vec2 wp=westFifty(vWorld);
-            vec2 along=vec2(dot(ray.xz,vec2(.8746,.4848)),dot(ray.xz,vec2(.4848,-.8746)));
-            float axis=along.y>0.?48.94:29.2;
-            float lengthToWall=clamp((axis-wp.y)/(along.y+.00001),.25,70.);
-            vec2 wall=vec2(wp.x,vWorld.y)+lengthToWall*vec2(along.x,ray.y);
-            float under=step(0.,wall.y)*(1.-smoothstep(3.1,4.9,wall.y));
-            float line=1.-smoothstep(.18,.44,abs(fract(wall.x*.57)-.5));
-            float hall=.11+.55*line+.34*smoothstep(.19,.39,cos(wall.x*.87));
-            vec2 cell=abs(fract(wall/vec2(2.27,3.1))-.5);
-            float room=step(.31,vnoise(floor(wall/vec2(2.27,3.1))*.31))*(1.-smoothstep(.16,.34,max(cell.x,cell.y)));
-            float sky=smoothstep(.22,.92,ray.y);
-            vec3 reflectance=mix(vec3(.144,.164,.194),vec3(.493,.663,.84),sky);
-            reflectance=mix(reflectance,vec3(.063,.093,.15)+sky*vec3(.17,.21,.26),uNight);
-            float closeShop=uDistrict*smoothstep(30.,36.,wp.y)*(1.-smoothstep(46.,53.,wp.y))*step(.0,along.y);
-            reflectance+=vec3(1.,.55,.239)*(.62*hall*under*closeShop+room*.48*step(4.63,wall.y))*(1.-sky)*(.28+.72*uNight);
-            col+=reflectance*mask;
-            col+=albedo*vec3(1.,.63,.37)*displayLight(vWorld,n)*uNight;
             #ifdef TRIMMED
-              if(dist<35.)col=mix(col,trimBody(col,src,reflectance,cover),1.-smoothstep(25.,35.,dist));
+              col=finishCar(col,src,vWorld,n,toCam/dist,dist,cover);
             #else
               float red=smoothstep(.06,.32,.67*src.r-max(src.g,src.b))*step(.49,vLocal.y)*step(1.42,vLocal.z);
               col+=vec3(.62,.036,.009)*red*uNight;
             #endif
+            col+=albedo*vec3(1.,.63,.37)*displayLight(vWorld,n)*uNight;
           }
           #ifdef TRIMMED
             col=socketLights(col);
@@ -1348,6 +1394,7 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
       #ifdef CROWD_NEAR
+        attribute vec2 aGlance;
         varying float vProximity;
       #endif
       #ifdef RUNNER_LAYER
@@ -1375,6 +1422,19 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
           vRest=position;
         #endif
         #ifdef CROWD_NEAR
+          // Bend only the upper body. Bind the weights to the reference
+          // pose to keep the soles and the arm swing on the baked walk.
+          if(position.y>1.025 && dot(aGlance,aGlance)>.00001){
+            float neck=smoothstep(1.381,1.566,position.y);
+            float yaw=aGlance.x*(.225*smoothstep(1.025,1.409,position.y)+.775*neck);
+            float nod=-aGlance.y*neck;
+            mat2 Y=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+            mat2 X=mat2(cos(nod),sin(nod),-sin(nod),cos(nod));
+            vec2 pivot=vec2(1.441,-.043);
+            p.yz=X*(p.yz-pivot)+pivot;
+            p.xz=Y*p.xz;
+            n.yz=X*n.yz;n.xz=Y*n.xz;
+          }
           // Fade the entire passer-by as they cross the near plane. Do
           // not clip an eye-shaped hole through the person's head.
           vec3 foot=(modelMatrix*instanceMatrix)[3].xyz;

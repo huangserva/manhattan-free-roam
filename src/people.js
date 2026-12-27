@@ -216,6 +216,9 @@ export class People {
     this.standIn.frustumCulled = false;
     scene.add(this.standIn);
     this.scene = scene;
+    // Reuse the same six local Tripo rigs for street performances. The
+    // walk-by crowd still uses the baked animation textures.
+    this.locals = new Map();
     this.models = new Map(); // kind -> { mesh, anim, clips }
     this.time = 0;
   }
@@ -249,17 +252,22 @@ export class People {
         anim.setUsage(THREE.DynamicDrawUsage);
         baked.geo.setAttribute("aAnim", anim);
         const mesh = new THREE.InstancedMesh(baked.geo, vatMaterial(baked.map, baked.posTex, baked.norTex, baked.verts, VAT_WIDTH), CAP);
-        if(name!=="player")mesh.material.defines.CROWD_NEAR=1;
+        let glance;
+        if(name!=="player"){
+          mesh.material.defines.CROWD_NEAR=1;
+          glance=new THREE.InstancedBufferAttribute(new Float32Array(CAP*2),2);
+          glance.setUsage(THREE.DynamicDrawUsage);
+          baked.geo.setAttribute("aGlance",glance);
+        }
         if(name==="jogger")mesh.material.defines.RUNNER_LAYER=1;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.setColorAt(0, tint.setRGB(1, 1, 1));
         mesh.count = 0;
         mesh.frustumCulled = false;
         this.scene.add(mesh);
-        // Keep the single player's original rig for live pedal and grip IK.
-        // The instanced walking crowd continues to use the baked textures.
         if (name === 'player') this.rider = gltf.scene;
-        this.models.set(name === "player" ? PLAYER_KIND : next++, { mesh, anim, clips: baked.clips, name });
+        else this.locals.set(name,{rig:gltf.scene,clips});
+        this.models.set(name === "player" ? PLAYER_KIND : next++, { mesh, anim, glance, clips: baked.clips, name });
         loaded.push(name);
       } catch (err) {
         console.warn(`character "${name}" not used:`, err.message);
@@ -305,12 +313,14 @@ export class People {
       model.mesh.instanceMatrix.needsUpdate = true;
       model.mesh.instanceColor.needsUpdate = true;
       model.anim.needsUpdate = true;
+      if(model.glance)model.glance.needsUpdate=true;
     }
   }
 
   _drawModel(model, p) {
     const mesh = model.mesh, n = mesh.count;
     if (n >= CAP) return;
+    model.glance?.setXY(n,p.headTurn||0,p.headNod||0);
     m4.makeRotationY(-p.h);
     if (p.tilt > 0) m4.multiply(tip.makeRotationX(p.tilt * Math.PI * 0.5));
     const s = p.scale || 1;

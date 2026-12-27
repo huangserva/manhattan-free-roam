@@ -1,10 +1,13 @@
 # 曼哈顿漫游 · manhattan-free-roam
 
-**[逛全岛的店](https://huangserva.github.io/manhattan-free-roam/?start=shops)　·　[从西村出发骑行](https://huangserva.github.io/manhattan-free-roam/?start=ride)**　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
+**[骑过佩里街，认识街坊](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)**　·　[逛全岛的店](https://huangserva.github.io/manhattan-free-roam/?start=shops)　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
 
 [![曼哈顿西村，秋天。第一人称骑行实机画面，沿佩里街穿过树影和褐石住宅](src/island/perry.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride)
 
-从佩里街出发，按住 `W` 踩踏板。第一个街口试试按 `L` 响铃，留意路边有什么在动。想一直往北骑，可以沿着哈德孙河岸穿过切尔西，绕进中央公园，最后到达英伍德。
+出发前先按一下 `L`。左边的街坊会吹出一串泡泡，二楼浇花的人也会抬手。按住 `W` 沿佩里街往前骑，碰到转篮球、拍照、画画、抛橘子的街坊，再响一次铃，记得回头看看台阶上那份报纸。
+
+- **集齐五张照片**　左上角出现街坊的名字时按 `L`，手机点车铃。按 `I` 打开「街坊相册」，选择「我的相册」，打开照片即可查看和保存纪念卡。[怎么玩](ISLAND.md#街坊相册)
+- **约人骑一段**　进[中央公园](https://huangserva.github.io/manhattan-free-roam/?start=park&lang=zh)先响铃，等骑友回应后一起骑 200 米。
 
 - **想边骑边看风景**　在「全岛地图 → 骑行」中选择「轻松跟骑」，按住 `W` 踩踏板，自行车沿路线转弯。按 `A` 或 `D` 可以随时自己掌握方向，遇到行人或来车请用 `Space` 刹车。这一模式不计入个人最佳成绩。
 - **第一次骑车**　`A`、`D` 转向，`Shift` 加速，`Space` 刹车，`B` 上下自行车，`C` 换视角。按 `I` 看全岛地图。选「街区 → 漫骑集章」，骑过第一个紫色圆章，下一站就会出现在路线上。
@@ -65,7 +68,7 @@
 
 - **曼哈顿主岛**　沿街道步行、骑车、开车，也可以自由飞行。游戏把主岛分成 36 个探索街区，底图包含 52,904 个建筑体块和 53,378 段道路与步道。街景随位置加载。
 - **2,987 处可以进门的地点**　西 50 街的 32 处加上散布在主岛的 2,955 处。进店可以做柜台小游戏，36 份街区委托各有两站。商家是虚构的，部分室内和玩法复用。普通住宅及多数办公楼只做了外观。
-- **骑行**　8 条计时路线、734 处骑行图鉴点、37 处街头动态小景。图鉴收录的是地点，和街头事件分开计数。
+- **骑行**　8 条计时路线、734 处骑行图鉴点、37 处街头动态小景，以及分布在 36 个街区的 40 次街坊留影和 8 张纪念卡。
 - **找地标**　45 座原有的 Tripo 地标，加上用代码分件搭建的 12 处，包括世贸中心一号楼、世贸交通枢纽和华盛顿广场拱门。按 `J` 还可以翻阅西 50 街的 18 条线索。
 - **夜景和拍摄**　按 `T` 切换昼夜，`G` 看灯光秀。可以设计运镜、录制视频，也可以把镜头导入 Blender 渲染。
 
@@ -105,7 +108,7 @@ npm run dev
 | `G` | 灯光秀 |
 | `R` | 驾上圣诞雪橇 / 下雪橇（第二季） |
 | `X` | 雪橇上投礼物（第二季） |
-| `B`、`L` | 上下自行车、骑行中响铃 |
+| `B`、`L` | 上下自行车、响铃问好或留影 |
 | `I` | 全岛地图、进店、委托、骑行、发现和地标 |
 | `F9` | 镜头设计面板 |
 | `H`、`M` | 隐藏界面、静音 |

@@ -27,7 +27,7 @@ export function roadEdge(roads){
         }
     }
   }
-  function toKerb(x,z,y=0,paths=false){
+  function toKerb(x,z,y=0,paths=false,frame){
     const rows=grid.get(bin(Math.floor(x/cell),Math.floor(z/cell)));
     let best=99;
     if(rows)for(const l of rows){
@@ -36,7 +36,17 @@ export function roadEdge(roads){
       const t=Math.max(0,Math.min(1,(a*l.dx+b*l.dz)*l.inv));
       if(Math.abs(l.y+t*l.dy-y)>2.7)continue;
       const dx=a-l.dx*t,dz=b-l.dz*t;
-      best=Math.min(best,Math.sqrt(dx*dx+dz*dz)-l.radius);
+      const d=Math.sqrt(dx*dx+dz*dz);
+      if(d-l.radius>=best)continue;
+      best=d-l.radius;
+      if(frame){
+        const run=1/Math.sqrt(l.inv);
+        frame.run=run;frame.before=t*run;frame.radius=l.radius;frame.bike=l.bike;
+        frame.y=l.y+t*l.dy;
+        frame.tx=l.dx/run;frame.tz=l.dz/run;
+        // Trees beyond either end of this segment have no straight kerb.
+        frame.nx=dx/(d||1);frame.nz=dz/(d||1);
+      }
     }
     return best;
   }
@@ -65,4 +75,41 @@ export function lampsAlong(r,toKerb,place){
     }
     carry-=len;
   }
+}
+
+// Place the light source and its pole together. A lamp's wreath extends
+// beyond its post. Offset the pair along the same kerb when a tree pit
+// or performer occupies that point. Do not displace the tree or the lane.
+export function lampSites(city,toKerb,residents=[]){
+  const cells=new Map(),size=4;
+  const id=(i,j)=>i*16384+j;
+  function reserve(x,z,r){
+    const key=id(Math.floor(x/size),Math.floor(z/size));
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(x,z,r*r);
+  }
+  const trees=city.trees;
+  if(trees)for(let i=0;i<trees.length;i+=3)reserve(trees[i],trees[i+1],1.24);
+  for(const p of residents)reserve(p.tx,p.tz,1.36);
+  function busy(x,z){
+    const i=Math.floor(x/size),j=Math.floor(z/size);
+    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+      const p=cells.get(id(a,b));
+      if(!p)continue;
+      for(let k=0;k<p.length;k+=3)if((p[k]-x)**2+(p[k+1]-z)**2<p[k+2])return true;
+    }
+    return false;
+  }
+  const along=[0,1.426,-1.426,2.852,-2.852,4.278,-4.278];
+  return (x,y,z,nx,nz)=>{
+    if(city.island?.grid.reserved(x,z,.46))return;
+    if(y>8.3)return {x,z};
+    for(const d of along){
+      const X=x-nz*d,Z=z+nx*d;
+      if(busy(X,Z))continue;
+      if(d&&(toKerb(X,Z,y<6?y-4:y-8,true)<.463||city.island?.grid.reserved(X,Z,.51)))continue;
+      reserve(X,Z,1.26);
+      return {x:X,z:Z};
+    }
+  };
 }

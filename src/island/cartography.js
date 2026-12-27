@@ -180,6 +180,14 @@ export function streetMap(canvas,ctx,book,read,choose){
     }
     for(const a of info.events){
       const u=X(a.x),v=Y(a.z);if(!isVisible(u,v)||groups&&info.tab!=='events')continue;
+      if(a.placeType==='neighbour'){
+        const r=k>.13?8:5;
+        dot(u,v,r,info.album.taken.has(a.id)?teal:'#bd452a',cream,1.4);
+        dot(u,v-r*.24,r*.232,cream);
+        c.fillStyle=cream;c.beginPath();c.arc(u,v+r*.44,r*.42,Math.PI,2*Math.PI);c.fill();
+        list.push({u,v,r:r+4,item:a,t:'events'});
+        continue;
+      }
       if(a.placeType==='print'){
         dot(u,v,k>.25?6.5:k>.09?4:2.5,book.ink.has(a.id)?teal:'#7355a5',cream,k>.1?1:0);
         if(k>.25)dot(u,v,2.4,cream);

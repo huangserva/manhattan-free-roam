@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sprayGrowth } from './tree-season.js';
 import { carMaterial } from './shaders.js';
 import {
   TREE_SPECIES, AZIMUTHS, ELEVATIONS, TILE, SPRAY_COLUMNS, IMPOSTOR_HEIGHT, IMPOSTOR_RADIUS,
@@ -23,13 +24,13 @@ const instances = /* glsl */ `
     return vec3(turn.x * p.x + turn.y * p.z, p.y, turn.x * p.z - turn.y * p.x);
   }
   vec3 treeTint(int kind) {
-    vec3 ink=uPalette[kind];
+    vec3 ink=uPalette[kind] * vec3(.92,.91,1.);
     if(uAutumn>.01){
       // Ginkgos turn yellow, oaks copper and the last planes keep a
       // few green crowns. Both LODs use exactly the same keyed hue.
       float t=aTone.z;
-      vec3 gold=vec3(.812,.593,.205),lemon=vec3(.851,.738,.291);
-      vec3 rust=vec3(.674,.288,.131),ochre=vec3(.703,.425,.197);
+      vec3 gold=vec3(.709,.489,.204),lemon=vec3(.728,.577,.293);
+      vec3 rust=vec3(.55,.278,.164),ochre=vec3(.62,.381,.203);
       vec3 late=kind==3?mix(gold,lemon,t):kind==2?mix(rust,ochre,t):
         kind==4?mix(ochre,gold,t):kind==1?mix(ochre,lemon,t):mix(ink,gold,t);
       ink=mix(ink,late,uAutumn*(kind==3?1.:smoothstep(.07,.39,t+.06*aTone.y)));
@@ -51,7 +52,7 @@ const lighting = /* glsl */ `
     float incidence = dot(n, uSunDir);
     vec3 ambient = mix(uGndCol, uSkyCol, 0.5 + 0.5 * n.y);
     // Thin leaves transmit some sunlight at grazing and back-facing angles.
-    vec3 transmission = uSunCol * vec3(0.64, 0.77, 0.36) * (0.12 + 0.26 * max(0.0, -incidence));
+    vec3 transmission = uSunCol * vec3(0.64, 0.77, 0.36) * (0.065 + 0.21 * max(0.0, -incidence));
     // (street lamps at night reach the leaves from below and beside, whichever way they face)
     return base * (ambient + uSunCol * max(0.0, incidence) * shadow + transmission * (0.57 + 0.43 * shadow) + streetLight(wp, vec3(0.0, 0.3, 0.0)));
   }
@@ -212,7 +213,7 @@ export function treeMaterial(tier, map) {
         if (vTop < 1.0) shadow = mix(leafShadow(vPlane + n * 1.5, n), shadow, vTop);
         float tone = sampleView.r;
         vec3 lit = tone < 0.275 ? bark(tone * 255.0 / 43.0) * lambert(n, vPlane) :
-          foliage(vTint * (tone * 255.0 / 143.0), n, shadow, vPlane);
+          foliage(vTint * max(.38,(tone * 255.0 - 48.) / 95.), n, shadow, vPlane);
         gl_FragColor = vec4(applyFog(lit, vDistance), alpha);
       }`;
     return material;
@@ -221,23 +222,35 @@ export function treeMaterial(tier, map) {
   const range = tier === 'core' ? CORE_RANGE : DETAIL_RANGE;
   material.vertexShader = /* glsl */ `
     ${instances}
-    uniform float uTime;
+    ${sprayGrowth}
+    uniform float uTime, uSnow;
     uniform highp sampler2DShadow uShadowMap;
     uniform mat4 uShadowMatrix;
     uniform vec4 uShadowInfo;
     ${leafShadow}
     attribute vec3 aSurface, aAnchor;
+    uniform vec4 uTreeTarget;
     varying vec3 vWorld, vNormal, vSurface;
     varying float vLeafShadow;
     varying vec2 vUv;
     flat varying vec3 vTint;
-    flat varying float vLod, vKind;
+    flat varying float vLod, vKind, vChase;
     void main() {
       int kind = int(aTone.w);
       float h = uHeight[kind] * aPlace.z;
       vec3 origin = (modelMatrix * vec4(aPlace.x, 0.0, aPlace.y, 1.0)).xyz;
       float d = distance(cameraPosition, origin + vec3(0.0, h * ${f(IMPOSTOR_HEIGHT)}, 0.0));
       vLod = lod(d, h, vec2(${range.map(f)}));
+      // Trees close to the chase camera recede as a whole. Keep their
+      // contacts and shadows, without a cut across the trunk or leaves.
+      vChase=1.;
+      if(uTreeTarget.w>0.&&d<19.){
+        vec2 ray=uTreeTarget.xz-cameraPosition.xz;
+        float t=clamp(dot(origin.xz-cameraPosition.xz,ray)/max(.01,dot(ray,ray)),0.,1.);
+        float gap=length(cameraPosition.xz+ray*t-origin.xz);
+        float corridor=mix(1.27,uTreeTarget.w,t);
+        vChase=smoothstep(corridor-.06,corridor+.84,gap);
+      }
       if (vLod >= 1.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
@@ -245,14 +258,35 @@ export function treeMaterial(tier, map) {
       vec2 turn = vec2(cos(aPlace.w), sin(aPlace.w));
       vec3 p = rotateY(position, turn) * aPlace.z;
       vec3 root = rotateY(aAnchor, turn) * aPlace.z;
+      vNormal = rotateY(normal, turn);
+      vTint = treeTint(kind);
+      if (aSurface.x >= 0.) {
+        // Each spray retains a different fraction of its leaves. Expansion
+        // towards the unmodified atlas only starts beyond the shadow patch.
+        float age = sprayWeight(aAnchor, aTone.z);
+        float scale = mix(.91 - .23 * uSnow, autumnScale(age, aTone), uAutumn);
+        float handoff = lod(d, h, vec2(35., 66.));
+        p = mix(root, p, mix(scale, 1., handoff));
+        float top = smoothstep(.29, .92, aAnchor.y / uHeight[kind]);
+        vec3 variation = mix(vec3(.79, .67, .67),vec3(1.06, 1.13, 1.04),age);
+        variation *= .82 + .19 * top;
+        vTint *= mix(vec3(1.), variation, (1.-handoff)*(.53+.47*uAutumn));
+      } else if (aSurface.x < -1.5) {
+        vec3 eye = cameraPosition - origin - root;
+        vec3 right = cross(eye, vNormal);
+        p += right * inversesqrt(max(dot(right,right),.00001)) * (uv.y * aPlace.z);
+      }
+      // Transition back to the distant, precomputed profiles in the
+      // same band used by the crown impostors.
+      float atlas = lod(d,h,vec2(${CORE_RANGE.map(f)}));
+      p = mix(prune(p), p, atlas);
+      root = mix(prune(root), root, atlas);
       float gust = sin(uTime * 1.6 + dot(origin.xz + root.xz, vec2(0.125, 0.084)));
       float flutter = sin(uTime * 3.2 + aTone.z * 8.0 + dot(aAnchor, vec3(1.7, 0.8, -2.2)));
       p.xz += vec2(gust * 0.25 + flutter * 0.07, gust * 0.14 + flutter * 0.047) * aSurface.z * aPlace.z;
       vWorld = origin + p;
-      vNormal = rotateY(normal, turn);
       vLeafShadow = aSurface.x >= 0.0 ? leafShadow(origin + root, vNormal) : 1.0;
       vSurface = aSurface;
-      vTint = treeTint(kind);
       vKind = aTone.w;
       vUv = uv;
       gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
@@ -263,41 +297,70 @@ export function treeMaterial(tier, map) {
     varying float vLeafShadow;
     varying vec2 vUv;
     flat varying vec3 vTint;
-    flat varying float vLod, vKind;
+    flat varying float vLod, vKind, vChase;
+
+    // Long, interrupted ribs and the shorter flakes which break away
+    // from them. The grain is continuous through the angular texture seam.
+    vec3 stemColour(vec3 wood, vec3 point, vec3 normal, float distanceToEye) {
+      if (distanceToEye > 31.) return wood;
+      vec2 p = vec2(point.x + point.z * .44, point.y);
+      vec2 q = vec2(point.z - point.x * .44, point.y);
+      float blend = smoothstep(.25,.77,abs(dot(normal.xz,vec2(.915,.402))));
+      // Coarse scaly patches wrap the bole. Turn the fine ridges with the
+      // cylinder, so the projection does not smear near either silhouette.
+      float h = point.y;
+      float phase = vUv.x * 6.2831853;
+      vec2 ring = vec2(cos(phase),sin(phase));
+      vec2 coarse = ring * 3.46 + point.y * vec2(1.62,2.04);
+      float knot = vnoise(coarse);
+      float split = vnoise(vec2(ring.x*19.+h*3.5,ring.y*19.-h*4.));
+      float groove = vUv.x*35. + knot*1.73 + .69*split;
+      float breaks = vnoise(vec2(mod(floor(groove),35.),h*4.51));
+      float blur = smoothstep(.08,.58,fwidth(groove));
+      float lip = abs(fract(groove)-.5);
+      float valley = 1.-smoothstep(.018,.114,lip);
+      float high = smoothstep(.041,.11,lip)*(1.-smoothstep(.11,.19,lip));
+      float ridges = (.24*high-.47*valley)*smoothstep(.29,.64,breaks)*(1.-blur);
+      float chip = mix(vnoise(p*vec2(13.,17.)),vnoise(q*vec2(13.,17.)),blend);
+      float fleck = mix(vnoise(p*vec2(61.,73.)),vnoise(q*vec2(61.,73.)),blend);
+      float plate = mix(vnoise(p*vec2(4.8,3.2)+chip*.96),vnoise(q*vec2(4.8,3.2)+chip*.96),blend);
+      float mineral = plate + (fleck-.5)*.24 + (split-.5)*.22;
+      float peel = smoothstep(.529,.572,mineral);
+      float lichen = 1.-smoothstep(.34,.412,mineral);
+      float rough = .66 + .23 * chip + .47 * fleck;
+      vec3 barkLayer = mix(wood,vec3(.525,.528,.426),.1+.16*knot);
+      vec3 old = vKind < .5 ? vec3(.718,.708,.612) : vec3(.553,.508,.425);
+      barkLayer = mix(barkLayer, old, peel * (vKind < .5 ? .92 : .36));
+      barkLayer = mix(barkLayer,vec3(.249,.268,.206),lichen*.88);
+      float fissure = vKind < .5 ? .18 : .74;
+      float light = .73 + .34*knot + .2*split;
+      vec3 detailed = barkLayer * (light + fissure*ridges) * rough;
+      return mix(detailed,wood,smoothstep(14.,31.,distanceToEye));
+    }
     void main() {
       vec3 n = normalize(vNormal);
+      float dist = distance(vWorld, cameraPosition);
       float alpha = 1.0;
+      if(vChase<.06)discard;
       vec3 lit;
       if (vSurface.x >= 0.0) {
         vec2 uv = (vec2(vSurface.x, vKind) + vec2(vUv.x, 1.0 - vUv.y)) / vec2(${f(SPRAY_COLUMNS)}, ${f(TREE_SPECIES.length)});
         vec4 leaf = texture2D(uMap, uv);
         alpha = coverage(leaf.a);
         if (alpha < 0.025) discard;
-        lit = foliage(vTint * vSurface.y * (0.62 + 0.57 * leaf.r), n, vLeafShadow, vWorld);
+        float veins = max(.53,.12 + 1.16 * leaf.r);
+        float cool = smoothstep(.54,.81,leaf.r);
+        vec3 hue = mix(vec3(1.,.881,.904),vec3(.97,1.03,1.03),cool);
+        lit = foliage(vTint * hue * vSurface.y * veins, n, vLeafShadow, vWorld);
+      } else if (vSurface.x < -1.5) {
+        // Subpixel twig silhouettes. No per-fragment PCF on a twig.
+        lit = vec3(.212,.178,.135) * (uSkyCol + .166 * uSunCol + streetLight(vWorld, vec3(0.)));
       } else {
-        float grain = vUv.x * 58.0 + sin(vUv.y * 3.3 + vUv.x * 16.0) * 0.8;
-        float cracks = 0.54 + 0.46 * smoothstep(0.09, 0.39, fract(grain * 0.81));
-        float flecks = hash21(floor(vec2(grain, vUv.y * 22.0)));
-        float knots = sin(vUv.x * 18.85 + sin(vUv.y * 2.2)) * sin(vUv.y * 7.7 - vUv.x * 30.0);
-        float detail = 0.78 + 0.34 * mix(cracks, flecks, 0.37) + 0.09 * knots;
-        vec3 timber = bark(vSurface.y * detail);
-        // The outer bark of London planes flakes in overlapping scales.
-        // World-height addressing keeps the grain continuous across forks.
-        if(vKind<.5&&distance(vWorld,cameraPosition)<48.){
-          vec2 grainUV=vec2(vWorld.x+vWorld.z*.54,vWorld.y+vWorld.z*.62);
-          float patches=vnoise(grainUV*5.7+vnoise(grainUV*12.)*1.06);
-          float speckle=vnoise(grainUV*46.);
-          float peel=smoothstep(.41,.48,patches+.12*speckle);
-          float moss=smoothstep(.55,.65,vnoise(grainUV*2.9));
-          vec3 layer=mix(vec3(.50,.51,.38),vec3(.81,.758,.62),peel);
-          layer=mix(layer,vec3(.23,.265,.179),moss*.69);
-          timber=mix(timber,layer*(.70+.37*speckle)*vSurface.y,
-                     (1.-smoothstep(24.,46.,distance(vWorld,cameraPosition)))*.93);
-        }
-        lit = timber*lambert(n, vWorld)*mix(.63,1.,smoothstep(.01,.46,vWorld.y));
+        vec3 timber = stemColour(bark(1.),vWorld,n,dist) * vSurface.y;
+        lit = timber * lambert(n, vWorld) * mix(.57,1.,smoothstep(.01,.52,vWorld.y));
       }
-      alpha *= min(1.0, 1.75 * (1.0 - vLod));
-      gl_FragColor = vec4(applyFog(lit, distance(cameraPosition, vWorld)), alpha);
+      alpha *= vChase * min(1.0, 1.75 * (1.0 - vLod));
+      gl_FragColor = vec4(applyFog(lit, dist), alpha);
     }`;
   return material;
 }

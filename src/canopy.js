@@ -2,6 +2,7 @@
 // 34 cm per texel. A small second depth map uses the actual branches and
 // leaf cutouts, including trees immediately behind the rider.
 import * as THREE from 'three';
+import { sprayGrowth } from './tree-season.js';
 import { TREE_SPECIES, SPRAY_COLUMNS } from './tree-geometry.js';
 
 const SIZE = 1024, WIDTH = 128;
@@ -32,15 +33,22 @@ export class Canopy {
       side: THREE.DoubleSide, colorWrite: false,
       vertexShader: `
         attribute vec4 aPlace, aTone;
-        attribute vec3 aSurface;
+        attribute vec3 aSurface, aAnchor;
+        ${sprayGrowth}
         uniform vec4 uLeafInfo;
         uniform vec2 uLeafSlope;
         varying vec3 spray;
         void main() {
           vec2 rot = vec2(cos(aPlace.w), sin(aPlace.w));
-          vec3 v = position * aPlace.z;
+          vec3 v = position;
+          if (aSurface.x >= 0.) {
+            float scale = autumnScale(sprayWeight(aAnchor, aTone.z), aTone);
+            v = mix(aAnchor, v, scale);
+          }
+          v *= aPlace.z;
           vec2 root = aPlace.xy - uLeafInfo.xy;
-          vec2 p = root + mat2(rot.x,-rot.y,rot.y,rot.x)*v.xz;
+          v.xz = mat2(rot.x,-rot.y,rot.y,rot.x)*v.xz;
+          vec2 p = root + prune(v).xz;
           spray = vec3((vec2(aSurface.x,aTone.w)+vec2(uv.x,1.-uv.y))
             / vec2(${SPRAY_COLUMNS}.0,${TREE_SPECIES.length}.0),aSurface.x);
           gl_Position = vec4((p - uLeafSlope * v.y) * (2. * uLeafInfo.z), 1. - v.y/32., 1.);
@@ -49,7 +57,7 @@ export class Canopy {
         varying vec3 spray;
         uniform sampler2D uSprays;
         void main() {
-          if (spray.z >= 0. && texture2D(uSprays,spray.xy).a < .56) discard;
+          if (spray.z >= 0. && texture2D(uSprays,spray.xy).a < .38) discard;
           gl_FragColor = vec4(1.);
         }`
     });

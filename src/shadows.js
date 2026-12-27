@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { env, SUN_DIR, AUTUMN_SUN, setNight } from './shaders.js';
 import { Canopy } from './canopy.js';
+import { Afternoon } from './island/afternoon.js';
 import { RiderShadow } from './cycle/sun.js';
 
 const SIZE = 4096; // must match the texel size used in sunShadow()
@@ -28,6 +29,8 @@ export class SunShadow {
     this.centre = new THREE.Vector3(1e9, 0, 1e9);
     this.radius = 0;
     this.toUv = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    env.uTrimMap.value=depth;
+    env.uTrimOn.value=0;
     env.uShadowMap.value = depth;
     env.uLeafMap.value = env.uRiderMap.value = depth;
     env.uRiderInfo.value.w = 0;
@@ -59,6 +62,12 @@ export class SunShadow {
         this.rider = new RiderShadow(rig, env);
       }
       this.rider.draw(this.renderer,autumn ? AUTUMN_SUN : SUN_DIR);
+    }
+    const fine=this.scene.userData.trimShade && altitude<27 && night<.98;
+    env.uTrimOn.value=fine?1:0;
+    if(fine){
+      this.trim ??= new Afternoon(env);
+      this.trim.update(this.renderer,this.scene,focus,autumn?AUTUMN_SUN:SUN_DIR,this.scene.userData.trimEpoch);
     }
     const radius = altitude < 160 ? 700 : altitude < 520 ? 1300 : 2400;
     const drift = Math.max(Math.abs(focus.x - this.centre.x), Math.abs(focus.z - this.centre.z));

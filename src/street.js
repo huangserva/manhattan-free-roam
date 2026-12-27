@@ -148,11 +148,44 @@ function makePieces() {
   // and a lit snowflake held out over the kerb
   const FIR = [30, 84, 42], BOW = [176, 26, 26], FROST = [0.72, 0.9, 1.0];
   const wreath = (part, x, y, z, r = 0.36) => {
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      part.box(x + Math.cos(a) * r, y + Math.sin(a) * r - 0.08, z, 0.21, 0.17, 0.13, i % 2 ? FIR : [38, 98, 50], 0, true);
+    // Canted fir fronds on a continuous, open-centred wire ring.
+    // The folded bow faces outwards on each side of the lamp post.
+    const sign = Math.sign(z), tau = 2 * Math.PI, step = tau / 15;
+    const outward = [0, 0, sign], rear = [0, 0, -sign];
+    const at = (a, radius, depth) => [x+Math.cos(a)*radius, y+Math.sin(a)*radius, z+sign*depth];
+    const ribbon = (u,v,w) => [x+u, y-r+v, z+sign*w];
+    for (let i=0; i<15; i++) {
+      const a=i*step, b=a+step, v=Math.cos(a+.5*step), w=Math.sin(a+.5*step);
+      const outer=r+.081+.014*Math.sin(3*a), inner=r-.079;
+      const next=r+.081+.014*Math.sin(3*b);
+      const A=at(a,inner,.049), B=at(a,outer,.053), C=at(b,next,.053), D=at(b,inner,.049);
+      const E=at(a,inner,-.049), F=at(a,outer,-.053), G=at(b,next,-.053), H=at(b,inner,-.049);
+      part.quad(A,B,C,D,i%2 ? FIR : [35,91,51],outward);
+      part.quad(E,F,G,H,[25,70,44],rear);
+      part.quad(B,C,G,F,[38,84,44],[v,w,0]);
+      part.quad(A,D,H,E,[19,62,37],[-v,-w,0]);
+      part.quad(at(a,r-.014,.057),at(b+.14,outer+.031,.083),
+        at(b+.02,r+.01,.087),at(a+.094,inner-.02,.068),
+        i%3 ? [53,113,68] : [31,82,52],outward);
+      if (i%3===1) {
+        const u=Math.cos(a)*r, v=Math.sin(a)*r;
+        part.box(x+u,y+v-.026,z+.072*sign,.053,.053,.046,i%2?BOW:[216,159,58],a,true);
+      }
     }
-    part.box(x, y - r - 0.12, z, 0.34, 0.15, 0.16, BOW, 0, true).box(x - 0.11, y - r - 0.36, z, 0.09, 0.26, 0.15, BOW, 0, true).box(x + 0.11, y - r - 0.36, z, 0.09, 0.26, 0.15, BOW, 0, true);
+    for(const s of [-1,1]){
+      const A=ribbon(s*.021,.03,.122), B=ribbon(s*.158,.111,.096);
+      const C=ribbon(s*.192,-.02,.1), D=ribbon(s*.027,-.045,.116);
+      const E=ribbon(s*.111,.031,.161);
+      part.quad(A,B,C,E,[198,33,41],outward);
+      part.quad(A,E,C,D,BOW,outward);
+      part.quad(B,C,ribbon(s*.161,-.01,.027),ribbon(s*.127,.078,.037),[115,19,32],[s,0,0]);
+      part.quad(A,B,C,D,[135,19,25],rear);
+      const U=ribbon(s*.028,-.012,.084),V=ribbon(s*.098,-.024,.064);
+      const J=ribbon(s*.161,-.26,.053),K=ribbon(s*.066,-.221,.095);
+      part.quad(U,V,J,K,BOW,outward);
+      part.quad(U,V,J,K,[153,21,35],rear);
+    }
+    part.box(x,y-r-.046,z+sign*.117,.083,.094,.086,[221,46,35],0,true);
   };
   wreath(P.lamp, 0, 3.1, 0.17);
   wreath(P.lamp, 0, 3.1, -0.17);
@@ -632,7 +665,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     },
   });
 
-  const flat = flatMaterial(), lens = lensMaterial();
+  const flat = flatMaterial({ kerbs: true }), lens = lensMaterial();
   const signMat = carMaterial(nameAtlas.map, 0.15, 0.55, 0), shopMat = carMaterial(shopAtlas.map, 0.05, 0.5, 0);
   const group = new THREE.Group();
   group.name = 'street';
@@ -753,9 +786,11 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
 
   const KERB = new Map();
   function kerb(bin, it) {
-    const key = Math.round(it.length * 4);
-    if (!KERB.has(key)) KERB.set(key, new Parts().box(0, 0, 0, it.length, 0.13, 0.22, CONCRETE));
-    bin.put(KERB.get(key), it.x, 0, it.z, it.ux, it.uz);
+    const key = Math.round(it.length * 40);
+    if (!KERB.has(key)) KERB.set(key, new Parts().box(0, 0, 0, key / 40, 0.13, 0.22, CONCRETE));
+    const part = KERB.get(key);
+    (bin.stones ??= []).push([bin.pos.length / 3, part.pos, key]);
+    bin.put(part, it.x, 0, it.z, it.ux, it.uz);
   }
 
   const mesh = (pos, extra, material) => {
@@ -789,7 +824,19 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     const bin = fill(sq);
     const before = stats.triangles;
     sq.meshes = [];
-    if (bin.pos.length) sq.meshes.push(mesh(bin.pos, [['normal', bin.nor, 3, Float32Array], ['aColor', bin.col, 3, Uint8Array, true]], flat));
+    if (bin.pos.length) {
+      const solid = mesh(bin.pos, [['normal', bin.nor, 3, Float32Array], ['aColor', bin.col, 3, Uint8Array, true]], flat);
+      // A kerb run is at most 12 m. One byte stores the interval along
+      // its face in 5 cm increments, with zero reserved for other fittings.
+      const stones = new Uint8Array(bin.pos.length / 3);
+      for (const [start, positions, key] of bin.stones || []) {
+        for (let i = 0; i < positions.length; i += 3) {
+          stones[start + i / 3] = positions[i] < 0 ? 1 : 1 + Math.round(key / 2);
+        }
+      }
+      solid.geometry.setAttribute('aStone', new THREE.BufferAttribute(stones, 1));
+      sq.meshes.push(solid);
+    }
     if (bin.lpos.length) sq.meshes.push(mesh(bin.lpos, [['aColor', bin.lcol, 3, Float32Array], ['aLens', bin.lens, 2, Float32Array]], lens));
     if (bin.signs.pos.length) sq.meshes.push(mesh(bin.signs.pos, [['normal', bin.signs.nor, 3, Float32Array], ['uv', bin.signs.uv, 2, Float32Array]], signMat));
     if (bin.shops.pos.length) sq.meshes.push(mesh(bin.shops.pos, [['normal', bin.shops.nor, 3, Float32Array], ['uv', bin.shops.uv, 2, Float32Array]], shopMat));

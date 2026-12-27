@@ -1,5 +1,7 @@
 // Keep the original path and its crossing schedule. Bend the last metre
 // around a piece of furniture instead of replacing the whole mapped walk.
+import {walkingGap} from '../cycle/clearance.js';
+
 const tile = 12;
 const key = (x, z) => Math.floor(x/tile) + Math.floor(z/tile)*65536;
 
@@ -164,16 +166,26 @@ export class WalkVehicles {
 const shoulders = [.36, .67, .98, 1.29, 1.6, 1.91, 2.22];
 const crossingLanes = [...shoulders, 2.43, 2.64, 2.85, 3.06, 3.27, 3.48, 3.69, 3.9, 4.11];
 const body = .34;
-function nearPlayer(p, x, y, z, r) {
-  if (p?.cycling && p.cycle.wheels.some(w => Math.abs(w.y-y)<1.53 &&
-    (w.x-x)**2 + (w.z-z)**2 < (.31+r)**2)) return true;
-  return p?.mode === 'walk' && Math.abs(p.pos.y-1.7-y)<1.53 &&
-    (p.pos.x-x)**2+(p.pos.z-z)**2 < (.35+r)**2;
+export {body as walkerRadius};
+function nearPlayer(p, x, y, z, r, person) {
+  if(p?.mode!=='walk'||Math.abs(p.pos.y-1.7-y)>=1.53)return false;
+  const dx=x-p.pos.x,dz=z-p.pos.z;
+  if(!p.cycling)return dx*dx+dz*dz<(.35+r)**2;
+  if(dx*dx+dz*dz>1.5**2)return false;
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
+  const next=walkingGap(dx,dz,s,c);
+  // When someone spawns right beside a stopped wheel, allow steps out
+  // of the overlap. Returning toward the wheel is still forbidden.
+  return next<0 && next<=walkingGap(person.x-p.pos.x,person.z-p.pos.z,s,c);
+}
+
+export function walkObstacle(world,x,y,z,r=body) {
+  return world.contacts?.query(x,z,y+.12,y+1.64,r,0,.08);
 }
 
 export function walkFree(world, x, y, z, r=body, vehicles, ignore) {
   return !vehicles?.blocked(x,y,z,r,ignore) &&
-    !world.contacts?.query(x,z,y+.12,y+1.64,r,0,.08) &&
+    !walkObstacle(world,x,y,z,r) &&
     !world.hitPoint(x,z,y+.36,y+1.42);
 }
 
@@ -182,7 +194,7 @@ export function walkFree(world, x, y, z, r=body, vehicles, ignore) {
 export function steerWalker(world, player, person, m, pose, dt, ease, vehicles, close=true) {
   const y = pose.y;
   const dx = Math.sin(pose.h), dz = -Math.cos(pose.h), x = pose.x, z = pose.z;
-  const clear = (X, Z, except) => walkFree(world,X,y,Z,body,vehicles,except) && !nearPlayer(player,X,y,Z,body);
+  const clear = (X, Z, except) => walkFree(world,X,y,Z,body,vehicles,except) && !nearPlayer(player,X,y,Z,body,person);
   const lane = shift => {
     const X = x-dz*shift, Z = z+dx*shift;
     return clear(X,Z) && clear(X+dx*.47,Z+dz*.47) && clear(X+dx*.94,Z+dz*.94);

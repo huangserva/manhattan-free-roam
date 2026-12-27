@@ -5,7 +5,7 @@ import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shade
 import { buildCity, buildingsMesh } from './city.js';
 import { buildingMaterial } from './shaders.js';
 import {cityFocus} from './island/draw.js';
-import { loadCity, waterfront } from './island/world.js';
+import { loadCity, waterfront, omitBridgeTowers } from './island/world.js';
 import { roomStream } from './island/rooms.js';
 import { localLightMap } from './island/lighting.js';
 import { addIslandIcons, iconSites } from './island/icons.js';
@@ -136,7 +136,7 @@ let city = null;
 let nightTarget = 0;
 let bellTime = 0;
 let sleighSince = -100; // when the player last took the sleigh's reins (the hint shows for a few seconds)
-let study, winter, blocks, encounters, market, album, island, icons, rooms, relight;
+let study, winter, blocks, encounters, market, album, island, icons, parkDetail, rooms, relight;
 let paused = false, pauseMute = false, showMap = null;
 let directorUI = null; // the shot-design panel (F9)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
@@ -683,6 +683,7 @@ function frame() {
   if (world && elapsed < 0.25 && !document.hidden) quality.frame(elapsed * 1000);
   tick(dt);
   post.render();
+  island?.locals.afterFrame(renderer.domElement,camera,post.portrait);
 }
 // Advance everything by dt. With a pose ({ pos, quat, fov }, as director.bake() gives them) the camera is
 // put there instead of following the player: that is how a recording drives the game. fine: this is one
@@ -748,6 +749,7 @@ function tick(dt, pose, fine = false) {
     winter?.update(dt);
     if(xmas?.sleigh.rig)xmas.sleigh.rig.visible=camera.position.distanceToSquared(xmas.sleigh.rig.position)<1200**2;
     icons?.update(camera.position);
+    parkDetail?.(camera);
     relight?.(camera.position);
     windfall?.(camera.position,rooms?.inside);
     if(!fine)island?.update(dt,!!eye);
@@ -759,6 +761,13 @@ function tick(dt, pose, fine = false) {
 
     // traffic lives around the player (or the car they are in), and gives way to cars the player has used
     const v = player.vehicle;
+    // Keep low limbs out of the chase camera without moving either a
+    // tree collider or the rider. The first-person view stays untouched.
+    const chase=env.uTreeTarget.value;
+    if(v&&!eye)chase.set(v.x,(v.y||0)+.94,v.z,1.19);
+    else if(player.cycling&&player.thirdPerson&&!eye)
+      chase.set(player.pos.x,player.pos.y-.58,player.pos.z,.59);
+    else chase.w=0;
     if (v) applyShoves();
     for (const c of loose) if (c !== v && (c.vx || c.vz)) {
       c.update(dt, COAST, player.colliders, [], city.meta.bounds, player.surfaces);
@@ -834,6 +843,7 @@ function tick(dt, pose, fine = false) {
     if(player.visitors)crowd.push(...player.visitors);
     market?.update(camera.position,crowd,study.enabled);
     people.draw(crowd, dt, camera.position,visible);
+    if(island?.locals.extras.length)crowd.push(...island.locals.extras);
     contact?.update(camera.position,crowd,visible);
     if (!fine) {
       // The reflection pass samples the same comparison texture as the
@@ -879,14 +889,7 @@ function tick(dt, pose, fine = false) {
 async function boot() {
   overlayText.textContent = L('下载城市数据…', 'Fetching the city…');
   city=await loadCity(import.meta.env?.BASE_URL ?? '/',new URLSearchParams(location.search).get('island')!=='0');
-  // The map gives the Queensboro Bridge's two towers as thin slabs 110 m high standing across the roadway. Put
-  // up as buildings they are two office blocks astride the bridge, which has its own towers (bridges.js): left out.
-  city.mapped ??= city.buildings.length;
-  city.buildings = city.buildings.filter((b) => {
-    if (b.h < 100 || b.p.length !== 8) return true;
-    const dx = (b.p[0] + b.p[4]) / 2 - 2091, dz = (b.p[1] + b.p[5]) / 2 + 280, along = dx * 0.875 + dz * 0.485, off = Math.abs(dz * 0.875 - dx * 0.485);
-    return !(along > -20 && along < 600 && off < 20);
-  });
+  omitBridgeTowers(city);
   $('area').textContent = city.meta.name;
 
   overlayText.textContent = L('安放地标…', 'Setting down the landmarks…');
@@ -928,7 +931,7 @@ async function boot() {
   const contacts=colliders.contacts=new SolidField();
   if(city.island){
     icons=addIslandIcons({scene,contacts});
-    parkRails(scene,contacts,world.parkEdges,city.roads);
+    parkDetail=parkRails(scene,contacts,world.parkEdges,city.roads);
     colliders.venues=city.island.grid;
     colliders.water=waterfront(city);
   }
@@ -951,7 +954,7 @@ async function boot() {
   await new Promise((r) => setTimeout(r));
   const graph = new RoadGraph(city.roads);
   if(new URLSearchParams(location.search).get('detail')!=='0')wireCrossing(graph);
-  cars = new Cars(scene);
+  cars = new Cars(scene, {colliders, trees});
   const models = await cars.loadModels();
   cars.buildParked(parkCars(graph, models));
   traffic = new Traffic(graph, models);
@@ -1067,7 +1070,7 @@ async function boot() {
     ? L('已到达'+site.zh+'，从 ••• 选择「拍明信片」。','At '+site.n+'. Choose Photo album in •••.')
     : L('已到达'+site.zh+'，按 P 留影。','At '+site.n+'. Press P to take a photo.'),4);
   market = winterMarket({scene,xmas,contacts});
-  blocks = cityBlocks({scene, city, player, world, study, camera, xmas, renderer, street});
+  blocks = cityBlocks({scene, city, player, world, study, camera, xmas, renderer, street, peds});
   encounters = streetEncounters({scene, city, player, study, xmas, camera, world,
     traffic, peds, toast, lightShow, graph, nav, audio, winter});
   const cycle=installCycle({player,scene,people,audio,env,city,peds,props:xmas.props});
@@ -1078,7 +1081,7 @@ async function boot() {
     if(street)parks=parkTrail({scene,city,player,env});
     cycle.door=rooms.atDoor;cycle.water=colliders.water;
   }
-  island=islandGame({player,city,scene,study,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
+  island=islandGame({player,people,city,scene,study,blocks,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
     cycle,env,leaveCar,audio,toast,releaseControls,pause:()=>pause(false),start,nightNow,useTouch});
   if (useTouch) {
     const {touchInput} = await touchModule;
@@ -1086,7 +1089,12 @@ async function boot() {
   }
   browseStart=shopEntrance(island,shopEntry,new URLSearchParams(location.search),EN,useTouch);
   if(rideStart&&city.island){
-    if(document.body.dataset.ride!=='park'||!island.park())island.perry();
+    if(document.body.dataset.ride!=='park'||!island.park()){
+      island.perry();
+      const key=new URLSearchParams(location.search).get('neighbour');
+      const stop=key&&island.locals.list.find(s=>s.key===key);
+      if(stop)island.meet(stop);
+    }
   }
   // Start drawing once the scene is assembled, not behind the opaque loading card.
   frame();
