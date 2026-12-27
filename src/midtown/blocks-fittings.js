@@ -1,3 +1,4 @@
+import {wellGarden,hoop} from '../island/tree-well.js';
 import {reserved} from './blocks-fronts.js';
 
 const metal=0x40434a, dark=0x212429, rim=0x969793;
@@ -71,17 +72,14 @@ function treeGuard(B,key){
   const {g}=B,{x,z,a,b}=g,ink=key&8?0x243737:0x24272c,cap=key&1?0x605849:0x465356;
   const h=.46+((key>>>4)%3)*.045,arm=.672;
   B.solid('tree guard',0,0,0,1.392,h+.055,1.392);
+  wellGarden(g,key,h);
   for(const [u,v] of [[a,b],[-b,a],[-a,-b],[b,-a]]){
     g.frame(x,z,u,v);
     g.box(arm,h*.5,arm+.026,.052,h,.052,ink,0,true);
     g.box(arm,h+.025,arm+.034,.068,.049,.068,cap,0,true);
     g.box(0,.12,arm+.015,1.32,.035,.03,ink,0,true);
     g.box(0,h-.065,arm+.015,1.32,.025,.03,ink,0,true);
-    for(let i=-2;i<=2;i++){
-      const t=i*.255;
-      g.beam(t-.106,.134,arm+.012,t,h,.016,ink);
-      g.beam(t,h,arm+.012,t+.106,.134,.016,ink);
-    }
+    hoop(g,key,h,arm,ink,cap);
   }
   g.frame(x,z,a,b);
   B.stats.guards++;

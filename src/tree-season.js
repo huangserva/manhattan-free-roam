@@ -12,9 +12,11 @@ export const sprayGrowth = /* glsl */ `
       // Shape the high branches without moving the trunk, street signs
       // or the foliage below a truck's roof. The colour and shadow draws
       // both use this local deformation, independent of camera position.
-      float reach = smoothstep(3.94, 7.96, p.y) * smoothstep(.11, 4.14, -side);
+      // Follow the sun into the open lane. Flatten the reach at its
+      // outer limit so forks do not stretch beyond the measured gap.
+      float reach = smoothstep(4.08, 7.42, p.y) * smoothstep(.08, 2.74, -side);
       p.xz -= aWall.xy * (turn + aWall.w * reach);
-      p.y += .16 * turn;
+      p.y += .16 * turn - .106 * reach * aWall.w;
     }
     return p;
   }
@@ -29,8 +31,8 @@ export const sprayGrowth = /* glsl */ `
     float sheltered = smoothstep(.09, .28, vigor);
     float loss = late * (.31 - .17 * sheltered) + .074;
     float bare = 1. - smoothstep(loss*.48,loss+.158,weight);
-    float retained = .42 + .31 * weight + .16 * vigor;
+    float retained = .496 + .313 * weight + .169 * vigor;
     float span = retained + (tone.w == 1. ? .09 : tone.w == 3. ? -.044 : 0.);
-    return span * (1. - .74 * bare - .062 * late);
+    return min(1.,span * (1. - .74 * bare - .084 * late));
   }
 `;

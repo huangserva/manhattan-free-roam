@@ -1,5 +1,6 @@
 // The road ribbon supplies distances in metres. Keep the aggregate in
 // world space, but align joints, filled cracks and drains with the street.
+import {utilityCovers} from '../island/castings.js';
 const surface = /* glsl */ `
   uniform sampler2D uPaving;
   uniform float uPavingOn;
@@ -92,6 +93,7 @@ export const roadWear = /* glsl */ `
     col=mix(col*(1.-surround*.33*strength),metal,iron*strength);
   }
 
+  ${utilityCovers}
   float streetWear(inout vec3 asphalt, inout float paint, vec3 p, vec4 a, vec4 b, vec2 aa){
     float eye = length(cameraPosition-p);
     vec2 local = vec2(dot(p.xz,vec2(.8746,.4848)),dot(p.xz,vec2(.4848,-.8746)));
@@ -167,6 +169,8 @@ export const roadWear = /* glsl */ `
           paint*=1.-afternoon*wear*.46*smoothstep(.25,.68,variation+.67*grit);
         }
 
+        if(p.y<.005&&b.w>-.5&&vHalfRoad>=2.9)
+          utilityRun(asphalt,a,b,pixel,near*endZone,grit,lengthKey,section);
         float gutter = vHalfRoad - abs(a.x);
         if(gutter<.76 && vHalfRoad>=3.25 && p.y<.005 && b.w>-.5){
           // Roughness, warm sediment and stains collect against the stone.

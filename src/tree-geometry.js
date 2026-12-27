@@ -85,13 +85,21 @@ function spray(out, p, direction, centre, half, aspect, tile, shade, roll, heigh
   const n = p.clone().sub(centre).normalize();
   const stem = p.clone().addScaledVector(vertical, -.69);
   const base = out.count;
-  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const v = p.clone().addScaledVector(side, x).addScaledVector(vertical, y);
-    const normal = n.clone().addScaledVector(side, x * 0.25).addScaledVector(vertical, y * 0.28).normalize();
+  // Fold about the midrib, with the stalk still exactly on the
+  // centreline at -.69. As a rider passes, a cluster seen edge-on
+  // now retains the other half instead of vanishing at one angle.
+  const fold = side.clone().cross(vertical).normalize();
+  const sign = fold.y < 0 ? 1 : -1;
+  const angle = .21 + .27 * (.5 + .5 * Math.sin(roll * 4.29));
+  for (const [x, y] of [[-1, -1], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 1]]) {
+    const bend = angle * (1 + .24 * x + .105 * y);
+    const v = p.clone().addScaledVector(side, x * Math.cos(bend)).addScaledVector(vertical, y)
+      .addScaledVector(fold, sign * Math.abs(x) * Math.sin(bend) * half);
+    const normal = n.clone().addScaledVector(side, x * .39).addScaledVector(vertical, y * .27).normalize();
     out.vertex(v, normal, (x + 1) / 2, (y + 1) / 2, tile, shade,
       (.36 + .22 * (y + 1)) * (stem.y / height) ** 2, stem);
   }
-  out.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  for (const i of [base, base + 2]) out.index.push(i, i + 2, i + 3, i, i + 3, i + 1);
   return stem;
 }
 
