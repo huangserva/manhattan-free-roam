@@ -1,3 +1,4 @@
+import {apertures} from './island/lofts.js';
 import {tailoring} from './neighbours/wardrobe.js';
 import {streetFragment,streetUniforms} from './cycle/street-probe.js';
 import {coatFragment} from './cycle/coach-paint.js';
@@ -522,6 +523,8 @@ export function buildingMaterial() {
         vec3 view = toCam / dist;
         float seed = vInfo.x, roof = vInfo.y, glass = vInfo.z;
         float code = floor(vInfo.w * 255.0 + 0.5);
+        float frontKind = floor(code / 64.);
+        code -= 64. * frontKind;
         float house = step(31.5, code);
         code -= 32.0 * house;
         float screens = step(15.5, code);
@@ -588,11 +591,23 @@ export function buildingMaterial() {
           else if (style > 2.5 && style < 3.5) { lo = vec2(0.035, 0.03); hi = vec2(0.965, 0.985); }
           else if (style > 3.5 && style < 4.5) { lo = vec2(0.03, 0.36); hi = vec2(0.97, 0.86); }
           else if (style > 4.5) { lo = vec2(0.1, 0.22); hi = vec2(0.9, 0.96); }
+          // The street batch uses the same openings as the distant shell.
+          ${apertures.slice(1).map(([x,y,t],i)=>
+            `if(frontKind==${i+1}.){lo=vec2(${x},${y});hi=vec2(${1-x},${t});}`).join('\n          ')}
           // the glass sits back from the face of the wall: seen from the side the reveal slides into view
           vec2 slide = vt.xy / vt.z * recess / vec2(bayM, fh) * near;
           vec2 fr = f - slide;
           float opening = box(f, lo, hi, aa);
           float pane = box(fr, lo, hi, aa);
+          if(frontKind==2.){
+            // Re-evaluate the soffit at the back of the reveal as well.
+            vec2 dx=(vec2(f.x,fr.x)-.5)/(.5-lo.x);
+            vec2 dy=.274/fh*(1.-sqrt(max(vec2(0.),1.-dx*dx)));
+            float edge=hi.y-aa.y;
+            vec2 mask=1.-smoothstep(edge,hi.y+aa.y,vec2(f.y,fr.y)+dy);
+            opening*=mask.x;
+            pane*=mask.y;
+          }
           float body = step(y, top - 0.9) * step(gf * (1.0 - house), y) * (1.0 - plant);  // parapets, the ground floor and plant floors have none
           float cover = (hi.x - lo.x) * (min(hi.y, 1.0) - lo.y);
           win = mix(opening * pane, cover, lod) * body;
@@ -627,6 +642,17 @@ export function buildingMaterial() {
           }
           // Keep the lower floors readable in the shade of their own stoop.
           if(house>.5)ao=mix(ao,.928,.625);
+          if(frontKind>0.){
+            float shade=smoothstep(.0,.11,min(f.x,1.-f.x));
+            if(frontKind==1.){
+              face=vColor*(.814+.122*shade+.045*line(f.y,.038,.016,aa.y));
+              face*=1.-.22*line(f.y,.936,.045,aa.y);
+            }else if(frontKind==3.){
+              float bodyPanel=box(f,vec2(lo.x,.0),vec2(hi.x,lo.y),aa);
+              face=mix(face,vec3(.218,.247,.235),bodyPanel);
+            }
+            ao=mix(ao,.87,.48);
+          }
           face *= ao * light;
           // the cornice: a pale band catching the light, a line of shadow under it
           if (masonry > 0.5) {
@@ -660,31 +686,47 @@ export function buildingMaterial() {
           float blind = step(0.42, r3) * step(1.0 - (0.15 + 0.6 * fract(r3 * 7.0)), inPane.y);
           vec3 blindCol = vec3(0.62, 0.6, 0.55) * (ambient * 0.9 + uSunCol * sunFace * lit0 * 0.6) * (0.9 + 0.1 * step(0.5, fract(inPane.y * 22.0)));
           blindCol = mix(blindCol, blindCol * 0.25 + tone * 0.55 * lit, uNight);
-          behind = mix(behind, blindCol, blind * near * (1.0 - glass * 0.6));
+          float loftClose=step(.5,frontKind)*(1.-smoothstep(19.,32.,dist))*step(.5,uStreetOrigin.w);
+          behind = mix(behind, blindCol, blind * near * (1.0 - glass * 0.6) * (1.-loftClose));
           // Look up from the pavement: nearby sash windows reflect the
           // opposite row and its trees. Skip the probe on walls, remote
           // skylines, skyscrapers and the covered ground floor.
-          if (house>.5 && win>.01 && y>=gf && dist<32. && uStreetOrigin.w>.5) {
+          if ((house>.5||frontKind>.5) && win>.01 && y>=gf && dist<32. && uStreetOrigin.w>.5) {
             float local=(1.-smoothstep(19.,32.,dist))*near;
             vec3 bend=gn+vec3(0.,.026*(step(.5,inPane.y)-.5),0.);
             vec3 ray=reflect(-view,normalize(bend));
             vec3 street=streetReflection(vWorld,ray,refl,uNight,uSnow,uAutumn);
             refl=mix(refl,street,local*.87);
             mirror=mix(mirror,clamp(.208+.14*r3+.583*pow(max(0.,1.-vt.z),2.1),.0,.95),local);
-            // Draw the curtains in room space, slightly behind the sash.
-            // Vary the draw and fabric per apartment, with a lit return.
-            vec2 cloth=inPane-.062*vt.xy/vt.z;
-            float drape=step(.376,r1)*(1.-step(.74,r3));
-            float gather=.058*exp(-52.*(cloth.y-.386)*(cloth.y-.386));
-            float open=.218+.161*r2+gather;
-            float seam=abs(cloth.x-.5)-open;
-            float width=aa.x*2.+.006;
-            float fold=.838+.143*sin(85.*seam)*(1.-smoothstep(.012,.066,width));
-            vec3 weave=mix(vec3(.51,.412,.293),vec3(.796,.76,.733),r1);
-            vec3 linen=weave*(.183+.407*ambient+.326*max(.0,sunFace)*lit0);
-            linen=mix(linen,weave*(.082+tone*.78*lit),uNight);
-            float amount=drape*smoothstep(-width,width,seam)*local;
-            behind=mix(behind,linen*fold,amount*.86);
+            if(frontKind>0.){
+              // Independently lowered canvas shades in the tall loft windows.
+              // The roller sits behind the glazing, not on the outside wall.
+              vec2 paper=inPane-.039*vt.xy/vt.z;
+              float blade=step(.252,r3);
+              float rim=.108+.78*fract(13.7*r3+.17*floor(3.*paper.x));
+              float fog=.004+aa.y;
+              float roll=smoothstep(rim-fog,rim+fog,paper.y)*blade;
+              float hem=1.-smoothstep(.0,.031+fog,abs(paper.y-rim));
+              vec3 linen=mix(vec3(.838,.779,.647),vec3(.56,.591,.557),r1);
+              vec3 cloth=linen*((.284+.511*ambient+.286*sunFace*lit0)*(1.-uNight)+(.072+.787*tone*lit)*uNight);
+              behind=mix(behind,cloth*(1.-.28*hem),roll*local);
+              mirror=mix(mirror,.315+.197*r3+.261*(1.-vt.z),local);
+            }else{
+              // Draw the curtains in room space, slightly behind the sash.
+              // Vary the draw and fabric per apartment, with a lit return.
+              vec2 cloth=inPane-.062*vt.xy/vt.z;
+              float drape=step(.376,r1)*(1.-step(.74,r3));
+              float gather=.058*exp(-52.*(cloth.y-.386)*(cloth.y-.386));
+              float open=.218+.161*r2+gather;
+              float seam=abs(cloth.x-.5)-open;
+              float width=aa.x*2.+.006;
+              float fold=.838+.143*sin(85.*seam)*(1.-smoothstep(.012,.066,width));
+              vec3 weave=mix(vec3(.51,.412,.293),vec3(.796,.76,.733),r1);
+              vec3 linen=weave*(.183+.407*ambient+.326*max(.0,sunFace)*lit0);
+              linen=mix(linen,weave*(.082+tone*.78*lit),uNight);
+              float amount=drape*smoothstep(-width,width,seam)*local;
+              behind=mix(behind,linen*fold,amount*.86);
+            }
             behind*=1.-.34*local*(1.-smoothstep(.0,.108,.5-max(abs(inPane.x-.5),abs(inPane.y-.5))));
           }
           vec3 tint = mix(vec3(1.0), mix(vec3(0.62, 0.74, 0.8), vColor * 1.25, 0.5), glass);
@@ -699,9 +741,17 @@ export function buildingMaterial() {
           }
           // glazing bars: a sash in old windows, thin mullions in ribbon windows
           float bars = 0.0;
-          if (style < 1.5) bars = max(line(inPane.y, 0.5, 0.03, aa.y / max(hi.y - lo.y, 0.1)), line(inPane.x, 0.5, 0.02, aa.x / max(hi.x - lo.x, 0.1)) * step(0.5, r3));
+          if(frontKind>0.){
+            // Wide iron shop windows, small industrial lights or twin sashes.
+            vec2 count=frontKind==1.?vec2(3.,2.):frontKind==2.?vec2(4.,4.):vec2(2.,2.);
+            vec2 panel=abs(fract(inPane*count+.5)-.5);
+            vec2 edge=aa*count/(hi-lo);
+            vec2 glaze=1.-smoothstep(vec2(.024)-edge,vec2(.024)+edge,panel);
+            bars=max(glaze.x,glaze.y)*(1.-smoothstep(.23,.55,max(edge.x,edge.y)));
+            if(frontKind!=2.)bars=max(bars,line(inPane.y,.726,.014,aa.y));
+          }else if (style < 1.5) bars = max(line(inPane.y, 0.5, 0.03, aa.y / max(hi.y - lo.y, 0.1)), line(inPane.x, 0.5, 0.02, aa.x / max(hi.x - lo.x, 0.1)) * step(0.5, r3));
           else if (style > 1.5 && style < 2.5) bars = line(inPane.x, 0.5, 0.03, aa.x * 2.0);
-          glassCol = mix(glassCol, face * 0.55 + 0.02, bars * near * 0.9);
+          glassCol = mix(glassCol, frontKind>0.?vec3(.138,.157,.157)*light:face*.55+.02, bars*near*.9);
           // sunlight flashing off the glass
           float spec = pow(max(dot(reflect(-uSunDir, gn), view), 0.0), 90.0);
           glassCol += uSunCol * spec * (0.5 + 1.6 * glass) * lit0 * (1.0 - uNight);

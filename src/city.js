@@ -6,6 +6,7 @@
 
 import { roadEdge, lampsAlong, lampSites } from './island/kerbs.js';
 import { callSheet } from './neighbours/places.js';
+import { loftPaint, orderOf } from './island/lofts.js';
 import { isRowHome } from './island/porches.js';
 import { housePaint, frontsOn, firstBay } from './island/stonework.js';
 import { address } from './midtown/sites.js';
@@ -42,7 +43,7 @@ function centroid(p) {
 }
 
 // ---------------------------------------------------------------- buildings
-function addBuilding(b, o) {
+function addBuilding(b, o, street=true) {
   const outer = signedArea(b.p) < 0 ? reversed(b.p) : b.p;
   const holes = (b.o || []).map((h) => (signedArea(h) > 0 ? reversed(h) : h));
   const base = b.m || 0;
@@ -51,7 +52,8 @@ function addBuilding(b, o) {
   const seed = Math.round((b.s / 1000) * 255);
   const glass = b.g ? 255 : 0;
   const row = isRowHome(b);
-  const exterior = row ? housePaint(b)[0] : b.c;
+  const order = street ? orderOf(b,row) : 0;
+  const exterior = row ? housePaint(b)[0] : order ? loftPaint(b,order) : b.c;
   const cr = (exterior >> 16) & 255, cg = (exterior >> 8) & 255, cb = exterior & 255;
   const rc = b.rc != null ? b.rc : null;
   const rr = rc != null ? (rc >> 16) & 255 : Math.round(cr * 0.35 + 78);
@@ -60,7 +62,7 @@ function addBuilding(b, o) {
   // how wide one bay of windows is, by facade style (see the building shader)
   const st = b.st || 0;
   const bay = [3.2, 2.7, 3.0, 1.6, 3.0, 1.8][st] * (0.9 + 0.2 * (((b.s / 1000) * 7.3) % 1));
-  const code = st + (b.cr ? 8 : 0) + (b.ts ? 16 : 0) + (isRowHome(b) ? 32 : 0), crownTop = b.t || b.h;
+  const code = st + (b.cr ? 8 : 0) + (b.ts ? 16 : 0) + (row ? 32 : 0) + 64*order, crownTop = b.t || b.h;
 
   const arcade = b.h === 20 && ((b.s === 920 && b.p[0] === 481.5) || (b.s === 637 && b.p[0] === 491.5));
   const wall = (ring) => {
@@ -181,9 +183,9 @@ function addBuilding(b, o) {
 
 // One mesh for a list of building records ({ p, h, c, s, st, g, m, ... } as in city.json), drawn with the
 // given building material. For anything that wants more buildings than the map holds (src/surroundings.js).
-export function buildingsMesh(records, material) {
+export function buildingsMesh(records, material, street=false) {
   const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [], bays: [] };
-  for (const b of records) addBuilding(b, o);
+  for (const b of records) addBuilding(b, o, street);
   return new THREE.Mesh(buildingGeometry(o), material);
 }
 

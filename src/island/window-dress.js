@@ -61,7 +61,7 @@ function valance(g,x,y,w,trim,arch){
   }
 }
 
-export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight){
+export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight,loft=false){
   if((b.st||0)>1||w<.85||hi>21)return;
   const g=B.g,code=houseKey(b,idx),key=mixSeed(code^Math.imul(i+1,2311)^Math.imul(k+1,8941)^idx);
   const [,trim,,,sash,iron]=housePaint(b,idx);
@@ -87,7 +87,7 @@ export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight){
       for(const d of pair)g.box(x+d*w*.405,lo-.159,.146,.113,.176,.134,trim,15);
     }
     if(k>=1&&key%9===4)g.face(x,lo+(hi-lo)*.77,.034,w,.026,sash);
-  }else if(!residential&&k===0&&key%3===1){
+  }else if(!residential&&!loft&&k===0&&key%3===1){
     g.box(x,hi+.153,.125,w+.291,.083,.116,0xb9a48a,15);
   }
   if(!flight&&key%(residential?17:11)===3&&(k!==0||!residential)){

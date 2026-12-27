@@ -40,7 +40,7 @@ export function housePaint(b,unit=0){
 
 // Draw a wedge between two concentric ellipses. Angled faces are in the
 // batch's local frame; the ring has two separate radii and a real intrados.
-function wedge(g,x,y,z,h,rx,ry,th,a,b,colour,block){
+export function wedge(g,x,y,z,h,rx,ry,th,a,b,colour,block){
   const u=Math.cos(a),v=Math.sin(a),U=Math.cos(b),V=Math.sin(b);
   const X=x+rx*u,Y=y+ry*v,A=x+rx*U,B=y+ry*V;
   const dx=th*u,dy=th*v;

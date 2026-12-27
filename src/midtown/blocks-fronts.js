@@ -1,3 +1,4 @@
+import {apertures,orderOf,loftLevels,loftBay} from '../island/lofts.js';
 import {districtAt} from '../island/boroughs.js';
 import {addPorch,isRowHome} from '../island/porches.js';
 import {openColumn,oriel} from '../island/oriel.js';
@@ -45,15 +46,17 @@ function steps(B,width,gf,fh,floors){
     }
   }
 }
-function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
+function windowTrim(B,b,idx,from,to,bay,offset,gf,top,order,last,venue=false){
   if(b.ts||b.cr)return;
-  const st=b.st||0,[,fh,jamb,sill,lintel]=WIN[st];
-  const n=Math.min(5,Math.floor((top-gf-.32)/fh));
-  if(!n)return;
+  const st=b.st||0,grid=WIN[st],fh=grid[1];
+  const [jamb,sill,lintel]=order?apertures[order]:grid.slice(2);
+  const n=Math.min(order?8:5,Math.floor((top-gf-(order?.9-(1-lintel)*fh:.32))/fh));
+  if(n<1)return;
   const residential=isRowHome(b),federal=residential&&(houseKey(b,idx)>>>8)%4===0;
   const g=B.g, trim=residential?housePaint(b,idx)[1]:st<3?(b.s%2?0xbda995:0xbebbb2):0x617480;
   const glass=st>=3;
-  const flight=st<2&&idx===0&&(!residential||houseKey(b)%4===1)&&b.s%4!==1&&n>=2&&B.clear(0,.77,1.8,gf,gf+n*fh);
+  const flight=!venue&&st<2&&idx===0&&(!residential||houseKey(b)%4===1)&&b.s%4!==1&&n>=2&&B.clear(0,.77,1.8,gf,gf+n*fh);
+  const loft=order&&loftLevels(B,b,order,(to-from)*bay,gf,fh,n,top);
   const seed=mixSeed(houseKey(b)^Math.imul(idx+1,37139));
   const deck=residential&&!flight&&to-from>=2&&seed%6===0
     ?from+((seed>>>8)%(to-from)):-1;
@@ -67,9 +70,13 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
       const lo=gf+(k+sill)*fh,hi=gf+(k+lintel)*fh;
       if(hi>top-.12)break;
       if(k===0&&i===deck&&balcony(B,x,gf+.148,bay,seed,b,w,hi-(gf+.148),idx))continue;
-      g.box(x,lo-.043,.096,w+.14,.115,.096,trim);
+      g.box(x,lo-.043,.096,w+.14,.115,.096,loft?loft.trim:trim);
       if(glass)continue;
-      const arched=dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight&&Math.abs(x)<2.17+w*.5);
+      const arched=dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight&&Math.abs(x)<2.17+w*.5,loft);
+      if(loft){
+        loftBay(loft,x,bay,w,lo,hi,k,i===0,i===last-1);
+        continue;
+      }
       if(residential){
         const sash=housePaint(b,idx)[4],edge=federal?.036:.06;
         if(!arched)g.box(x,hi+.073,.119,w+.22,.155,.118,trim,15);
@@ -87,7 +94,7 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top){
     }
   }
   if(flight){
-    steps(B,(to-from)*bay,gf,fh,n);
+    steps(B,(to-from)*bay,gf,fh,Math.min(n,5));
     B.stats.escapes++;
   }
 }
@@ -220,6 +227,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
     const b=city.buildings[id];
     if(!b||b.lm!=null||b.m||b.h<6.4||b.nr)continue;
     const district=districtAt(b.p[0],b.p[1]).id;
+    const order=orderOf(b,isRowHome(b),district);
     const p=b.p,st=b.st||0,gf=st<2?4.3:5.8;
     const step=WIN[st][0]*(.9+.2*(((b.s/1000)*7.3)%1));
     let area=0,accepted=false;
@@ -238,7 +246,16 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         const X=x+ux*off,Z=z+uz*off;
         if(!B.inside(X,Z)||reserved(X,Z))continue;
         const v=b.gameShop;
-        if(v&&Math.abs(v.d(X,Z))<.36&&Math.abs(v.u(X,Z))<width/2+3.73)continue;
+        if(v&&Math.abs(v.d(X,Z))<.36&&Math.abs(v.u(X,Z))<width/2+3.73){
+          // The opening and its interaction volume end at 4.16 m. Keep
+          // the exterior above it continuous, including on streamed shops.
+          if(order&&v.matches(x,z,p[j],p[j+1])){
+            B.g.frame(X,Z,ux,uz);
+            windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0),order,n,true);
+            accepted=true;
+          }
+          continue;
+        }
         // Times Square has several broad, pedestrian-only corners where
         // there is no motor road in front of a perfectly public shop.
         const road=B.street(X,Z,nx,nz)||(b.ts?{name:'Broadway',gap:7}:null);
@@ -251,7 +268,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         B.g.frame(X,Z,ux,uz);
         if(!addPorch(B,b,width,gf,key,road,cover,city,to-from,k))
           shop(B,width-.012,gf,shopType*4+Math.floor(key/8)%4,cover,key,district,road.gap);
-        windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0));
+        windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0),order,n);
         accepted=true;
       }
     }

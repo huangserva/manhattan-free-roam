@@ -23,7 +23,7 @@ const span=58,reach=76;
 const cell=v=>Math.floor(v/span);
 const code=(a,b)=>a*65536+b;
 const gap=(v,j)=>Math.max(j*span-v,0,v-(j+1)*span);
-const stats=()=>({shops:0,signs:0,balconies:0,porches:0,parlours:0,oriels:0,returns:0,hoods:0,archedParlours:0,archedSashes:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,stands:0,locked:0,canopies:0,covers:0,grates:0,guards:0,units:0,tanks:0,copings:0});
+const stats=()=>({shops:0,signs:0,balconies:0,porches:0,parlours:0,oriels:0,returns:0,hoods:0,archedParlours:0,archedSashes:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,stands:0,locked:0,canopies:0,covers:0,grates:0,guards:0,lofts:0,units:0,tanks:0,copings:0});
 
 function siteGrid(city){
   const cells=new Map();
