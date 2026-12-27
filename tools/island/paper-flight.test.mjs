@@ -83,3 +83,15 @@ test('traffic approaching from beyond the local parking query is included in a t
   assert.ok(Math.hypot(step.x-car.x,step.z-car.z)>8);
   assert.equal(openArc(arc,ctx),false);
 });
+
+test('a receding walker can clear the line, but a walker who might stop on it holds the delivery',()=>{
+  const ctx=setup(),arc=flight(start,step,0);
+  const person={x:step.x,z:step.z-1.85,h:0,state:'walk',speed:1.65};
+  ctx.peds.people.push(person);
+  assert.equal(openArc(arc,ctx),true);
+  person.h=Math.PI;
+  assert.equal(openArc(arc,ctx),false);
+  person.z=step.z-.22;
+  person.h=0;
+  assert.equal(openArc(arc,ctx),false);
+});

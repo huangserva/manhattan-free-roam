@@ -6,7 +6,7 @@ export class BlockBatch {
   constructor(){
     this.size=2048;this.reset();this.grow();
   }
-  reset(){this.count=0;this.frame(0,0,1,0);}
+  reset(){this.count=0;this.lights=[];this.frame(0,0,1,0);}
   grow(){
     this.size*=2;
     for(const [name,Type] of [['p',Float32Array],['n',Int8Array],['rgb',Uint8Array],['attrib',Uint8Array]]){
@@ -80,11 +80,30 @@ export class BlockBatch {
       }
     }
   }
+  // Keep the lamp with its own doorway. Store its position only once
+  // during construction, then bake a compact local vector per vertex.
+  // No new scene lights, render passes, textures or draw calls.
+  sconce(start,u,y,d){
+    this.lights.push({start,end:this.count,x:this.x+this.a*u-this.b*d,y,z:this.z+this.b*u+this.a*d});
+  }
+  lamps(){
+    const out=new Int8Array(this.count*3);
+    for(const {start,end,x,y,z} of this.lights){
+      const h=Math.round(y*32);
+      for(let i=start*3;i<end*3;i+=3){
+        out[i]=Math.max(-127,Math.min(127,Math.round((x-this.p[i])*8)));
+        out[i+1]=h;
+        out[i+2]=Math.max(-127,Math.min(127,Math.round((z-this.p[i+2])*8)));
+      }
+    }
+    return out;
+  }
   mesh(mat){
     if(!this.count)return null;
     const geo=new BufferGeometry(),n=this.count;
     for(const [key,source,norm] of [['position',this.p,false],['normal',this.n,true],['tint',this.rgb,true],['tile',this.attrib,false]])
       geo.setAttribute(key,new BufferAttribute(source.slice(0,n*3),3,norm));
+    if(this.lights.length)geo.setAttribute('sconce',new BufferAttribute(this.lamps(),3));
     const idx=new (n>65535?Uint32Array:Uint16Array)(n*1.5);
     for(let i=0,j=0;i<n;i+=4){
       idx[j++]=i;idx[j++]=i+1;idx[j++]=i+2;

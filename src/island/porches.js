@@ -1,6 +1,7 @@
 // A reversible layer over the OSM shells. Use the same BlockBatch, shadow
 // model, material and collision owner as the other street frontages.
 import {mixSeed as hash,houseKey,housePaint,fan,muted,cornice,downpipe,climber} from './stonework.js';
+import {entranceRoof,hallLight,grille,doorFurniture} from './entrances.js';
 import {buildGardenRoom,gardenPlan} from './garden-room.js';
 import {parlour,bayDepth,frontGarden} from './parlour.js';
 const rows=new WeakSet();
@@ -156,6 +157,12 @@ function stairs(B,x,width,n,run,stone,cap,iron,seed){
         g.box(u,top-(cheek?.217:.346),v+.033,.053,.079,.066,ornament?brass:iron,1,true);
       }
     }
+    if(ornament||(!cheek&&n>3&&seed%4===3)){
+      const dz=(z-Z)/(n-1),dy=(high-low)/(n-1);
+      for(let k=0;k<n-2;k++){
+        grille(g,u,high-.703-(k+.5)*dy,Z+(k+.5)*dz,dz,.656,-dy,iron);
+      }
+    }
     g.box(u,high-.03,Z,.061,.06,Z-.074,iron,1,true);
     post(g,u,y,Z,iron,iron);
     if(Z>.33)g.box(u,y+.414,.112,.049,.829,.049,iron,0,true);
@@ -301,23 +308,10 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style){
   if(!plain)g.box(x,top+.149,.384,wide+.38,.096,.339,trim,15);
   g.face(x,y+h+.175,.138,.373,.228,((21+s%77)<<16),13);
   }
-  g.face(x,y+.909,.107,w*.294,.061,brass,1);
-  g.box(x+w*.403,y+.98,.153,.079,.214,.059,brass,1,true);
-  g.box(x+w*.403,y+.98,.209,.079,.069,.06,brass,1,true);
-  if(s%7===0)g.face(x,y+1.584,.116,.516,.516,0x264b34,17);
-  else if(s%3!==0){
-    g.box(x,y+1.536,.127,.103,.152,.039,0x735327,1);
-    g.face(x,y+1.54,.136,.054,.047,0xeac37a,1);
-    g.box(x,y+1.496,.17,.085,.075,.042,brass,1);
-  }
+  doorFurniture(g,x,y,w,s);
   // Wall-mounted lantern. Its bracket touches the jamb.
   const side=s&1?-1:1,X=x+side*(w*.5+.11),Y=y+1.912;
-  g.box(X,Y+.172,.443,.052,.057,.258,iron);
-  g.box(X,Y,.524,.191,.311,.188,0xffcb80,2,true);
-  g.box(X,Y-.174,.551,.218,.044,.244,iron,1,true);
-  g.box(X,Y+.173,.558,.229,.047,.256,iron,1,true);
-  g.face(X,Y,.527,.021,.326,iron);
-  g.face(X,Y,.539,.176,.159,0xffedb3,2);
+  hallLight(g,X,Y,iron,soot,s);
 }
 
 export function addPorch(B,b,width,gf,key,road,cover,city,openings){
@@ -356,6 +350,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   }
   n=Math.max(0,n);
   const rise=n*.171;
+  const start=g.count;
   const band=.243+.075*((look>>>4)%4);
   const ashlar=look%12===8||style===3;
   const canted=bay>=2.276&&room>=bayDepth+.042&&(s>>>9)%7<4;
@@ -382,6 +377,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
   if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s);
   if(n>=3&&stairW>1.672)B.frontSteps?.(door,run,n,stairW,s,road.name);
   frontDoor(g,door,s,rise,doorW,trim,paint,iron,style);
+  entranceRoof(B,door,rise,doorW,run,s,iron,trim,style===2&&rise<1.26);
   const pick=door<0?slots-1:door>0?0:(s%2?0:slots-1);
   let projecting=false;
   if(garden){
@@ -417,6 +413,7 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings){
     if(h>1.2&&d>(projecting?.692:.57)&&s%7!==6&&space(B,city,mx,h,d+.067,1.18))
       frontFence(B,mx,h,d,iron,cap,hash(s+j*721),projecting);
   }
+  g.sconce?.(start,door+(s&1?-1:1)*(doorW*.5+.11),rise+1.912,.408);
   B.stats.porches=(B.stats.porches||0)+1;
   return true;
 }

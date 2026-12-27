@@ -1,3 +1,4 @@
+import {filigree} from '../island/filigree.js';
 import {porchAtlas,porchSurface} from '../island/porches-material.js';
 import {ShaderMaterial} from 'three';
 import {COMMON,env} from '../shaders.js';
@@ -8,18 +9,20 @@ import {streetUniforms,streetFragment} from '../cycle/street-probe.js';
 
 // Author colours in the city's display space, including bright windows.
 export function blockMaterial(map){
-  return new ShaderMaterial({
+  const mat=new ShaderMaterial({
     uniforms:{...env,...stoneUniforms,...streetUniforms,uRooms:{value:roomAtlas()},uDisplays:{value:map},uPorch:{value:porchAtlas()}},
     vertexShader:`
-      attribute vec3 tile,tint;
-      varying vec3 wp,wn,uvId,dye;
+      attribute vec3 tile,tint,sconce;
+      varying vec3 wp,wn,uvId,dye,lampVector;
       void main(){
+        lampVector=sconce.y>0.?vec3(sconce.x*.125,sconce.y/32.-position.y,sconce.z*.125):vec3(0.);
         wp=position; wn=normal; uvId=tile; dye=tint;
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }
     `,
     fragmentShader:COMMON+`
     ${streetMasonry}
+    ${filigree}
     uniform sampler2D uDisplays,uPorch,uRooms;
     uniform float uAutumn;
     ${streetFragment}
@@ -32,7 +35,7 @@ export function blockMaterial(map){
       vec3 town=streetReflection(pos,ray,sky,uNight,uSnow,uAutumn);
       return mix(town,env,smoothstep(15.,27.,d));
     }
-    varying vec3 wp,wn,uvId,dye;
+    varying vec3 wp,wn,uvId,dye,lampVector;
     float line(float d,float thickness,float aa){
       return 1.-smoothstep(thickness,thickness+aa,abs(d));
     }
@@ -48,6 +51,16 @@ export function blockMaterial(map){
       vec2 q=vec2(uvId.x,1.-uvId.y),p=q-.5;
       float id=floor(uvId.z+.5),facing=max(.035,dot(n,v));
       vec3 light=lambert(n,wp);
+      // Short-range warm bounce on this entry only. Decay towards the
+      // fence, leave the room behind the sash in its own lighting.
+      if(uNight>.01){
+        float r2=dot(lampVector,lampVector);
+        if(r2>.00001&&r2<11.56){
+          float front=max(0.,dot(n,lampVector)*inversesqrt(r2));
+          float fall=(.67-.67*smoothstep(3.8,11.56,r2))/(.67+r2);
+          light+=vec3(.885,.515,.253)*fall*(.312+.688*front)*uNight;
+        }
+      }
       vec3 col=dye*light;
       float aa=max(fwidth(q.x),fwidth(q.y))+.0001;
       if(id==250. || id==251.){
@@ -76,6 +89,17 @@ export function blockMaterial(map){
           col*=1.-.39*line(wall-.366,.006,aa);
           col=mix(col,light*vec3(.82,.88,.98),uSnow*.66);
         }
+      }else if(id==238. || id==239.){
+        float iron=casting(q,id);
+        if(iron>0.)discard;
+        col*=.82+.48*smoothstep(-.052,.0,iron);
+        col+=dye*(.096+.52*pow(1.-facing,3.));
+      }else if(id==240.){
+        vec2 edge=smoothstep(vec2(.0),vec2(.27,.18),.5-abs(p));
+        float frost=hash21(floor(q*vec2(17.,32.)));
+        vec3 amber=dye*(.516+.32*edge.x*edge.y+.115*frost);
+        vec3 flame=vec3(.985,.762,.457)*exp(-dot(p,p)*8.);
+        col=mix(amber*.72+light*dye*.28,amber*1.15+flame*.77,uNight);
       }else if(id>=230.&&id<238.){
         float k=id-230.;
         vec2 at=vec2(mod(k,4.),2.+floor(k*.25));
@@ -213,4 +237,6 @@ export function blockMaterial(map){
       gl_FragColor=vec4(applyFog(col,dist),1.);
     }`
   });
+  mat.defaultAttributeValues.sconce=[0,0,0];
+  return mat;
 }

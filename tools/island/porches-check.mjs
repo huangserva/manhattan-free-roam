@@ -60,7 +60,8 @@ function perryZone(x,z,margin=0){
 }
 // Match the 3 × 3 clearance lookup in the streaming renderer, including
 // trees just over a tile boundary.
-let treads=0,tight=0,worst=Infinity;const nearPerry=[];
+let treads=0,tight=0,worst=Infinity,sconces=0,frames=0,heads=0,under=Infinity;
+const nearPerry=[],hoods=[];
 const trees=new Map();
 for(let i=0;i<city.trees.length;i+=3){
   const x=city.trees[i],z=city.trees[i+1];
@@ -108,7 +109,16 @@ for(const [id,roads] of edges){
       return !c.hitPoint(x,z,y+.02,Y)&&!field.hit(x,z,y+.03,Y,r);
     },
     solid(name,u,y,d,w,h,depth){
-      if(!['brownstone plinth','stoop handrail','stoop tread','parlour bay','garden room','areaway','flower box','window garden'].includes(name))return;
+      if(name==='door hood'){
+        heads++;
+        const [x,z]=P(u,d);
+        const height=y-Math.round((y-2.368)/.171)*.171;
+        under=Math.min(under,height);
+        if(height<2.36||d+depth*.5>1.36||Math.abs(d-depth*.5)>.001||y+h>4.07)
+          bad('canopy clearance',[x,z]);
+        if(street(x,z)?.name==='Perry Street')hoods.push({x,z,y,w,d,h,yaw:-Math.atan2(g.b,g.a)});
+      }
+      if(!['door hood','brownstone plinth','stoop handrail','stoop tread','parlour bay','garden room','areaway','flower box','window garden'].includes(name))return;
       const [x,z]=P(u,d),yaw=-Math.atan2(g.b,g.a);
       solids.push([name,x,y,z,w,h,depth,yaw,current]);
       counts[name]=(counts[name]||0)+1;
@@ -151,6 +161,11 @@ for(const [id,roads] of edges){
   frontages(B,city,near,x0,z0,58,[]);
   total+=B.stats.porches;
   tri+=g.count/2;
+  for(let i=0;i<g.count;i+=4){
+    const id=g.attrib[i*3+2];
+    if(id===240)sconces++;
+    if(id===238)frames++;
+  }
   for(let i=0;i<g.count;i+=4)if(g.attrib[i*3+2]===250){
     flags++;
     for(let n=i;n<i+4;n++)assert.equal(g.n[n*3+1],127,'stone tread winding');
@@ -191,7 +206,7 @@ for(const r of city.roads){
     }
   }
 }
-console.log(JSON.stringify({treads,tight,worst,nearPerry,sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+console.log(JSON.stringify({treads,tight,worst,nearPerry,heads,hoods,under,sconces,frames,sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
 assert.equal(tight,0);assert(worst>.80);
 assert.equal(flags,counts['stoop tread']);
 assert.equal(total,counts['brownstone plinth']);

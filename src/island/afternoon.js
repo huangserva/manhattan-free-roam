@@ -1,3 +1,4 @@
+import {filigree} from './filigree.js';
 import {DepthTexture,LessEqualCompare,LinearFilter,WebGLRenderTarget,RedFormat,
   OrthographicCamera,ShaderMaterial,DoubleSide,Matrix4,Vector3} from 'three';
 
@@ -43,9 +44,11 @@ export class Afternoon{
         }`,
       fragmentShader:`
         varying vec3 panel;
+        ${filigree}
         void main(){
           float k=floor(panel.z+.5);
           if(k==14. || k==17. || (k>=108. && k<112.))discard;
+          if((k==238.||k==239.)&&casting(panel.xy,k)>0.)discard;
           if(k==12. && abs(fract(panel.x*8.)-.5)>.095)discard;
           gl_FragColor=vec4(1.);
         }`

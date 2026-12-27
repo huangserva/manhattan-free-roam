@@ -50,7 +50,7 @@ export function deliveryKit(model,press,ctx){
   roll.material=model.rear.material;
   const knuckle=model.rider.bones.LeftHandMiddle1.bone;
   const hand=new Vector3();
-  let arc=null,t=0,tried=false;
+  let arc=null,t=0,recheck=0;
   function update(rig,body,dt){
     if(arc){
       if(!arc.step.owner.visible){roll.visible=false;return;}
@@ -66,9 +66,10 @@ export function deliveryKit(model,press,ctx){
     hand.y-=.017;
     roll.position.copy(hand);
     roll.rotation.set(0,Math.PI*.5-body.yaw,0,'YXZ');
-    if(rig.greet<.075)tried=false;
-    if(!tried&&rig.greet>.75){
-      tried=true;
+    recheck=rig.greet<.075?0:Math.max(0,recheck-dt);
+    if(rig.greet>.75&&rig.salute<1.21&&!recheck){
+      // A pedestrian can clear the line while the hand is still raised.
+      recheck=.181;
       arc=doorstep(ctx,hand.clone(),body.yaw);
     }
   }
@@ -84,6 +85,6 @@ export function deliveryKit(model,press,ctx){
           }
         }
       }
-      bag.visible=roll.visible=false;arc=null;t=0;tried=false;
+      bag.visible=roll.visible=false;arc=null;t=0;recheck=0;
     }};
 }

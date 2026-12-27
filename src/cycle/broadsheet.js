@@ -40,8 +40,19 @@ export function openArc(arc,ctx){
     const px=player.pos.x+s*playerSpeed*t-q.x,pz=player.pos.z-c*playerSpeed*t-q.z;
     if(q.y<2.09&&Math.abs(px*c+pz*s)<.76&&Math.abs(px*s-pz*c)<1.51)return false;
     for(const p of peds?.people||[]){
-      if(Math.abs(q.x-p.x)>4.4||Math.abs(q.z-p.z)>4.4||q.y>(p.y||0)+2.18)continue;
-      if(Math.hypot(q.x-p.x,q.z-p.z)<.64+Math.max(.3,p.speed||1.54)*t)return false;
+      if(q.y>(p.y||0)+2.18||q.y<(p.y||0)-.17)continue;
+      const x=q.x-p.x,z=q.z-p.z;
+      const span=Math.max(0,p.speed??1.54)*t;
+      if(Math.abs(x)>span+1.21||Math.abs(z)>span+1.21)continue;
+      // Check every point between the pedestrian's current position and
+      // their predicted one. That includes a sudden stop at the curb.
+      if(!Number.isFinite(p.h)||p.crossing||p.state&&p.state!=='walk'){
+        if(Math.hypot(x,z)<.72+span)return false;
+      }else{
+        const a=Math.sin(p.h),b=-Math.cos(p.h);
+        const d=Math.min(span,Math.max(0,a*x+b*z));
+        if(Math.hypot(x-a*d,z-b*d)<.73+t*.28)return false;
+      }
     }
     for(const car of cars){
       const type=player.carTypes?.[car.type];
