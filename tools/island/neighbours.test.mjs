@@ -16,9 +16,9 @@ const clear={hitPoint:()=>false};
 const clampAngle=t=>Math.atan2(Math.sin(t),Math.cos(t));
 
 test('every district has a separate kerb and cycling target and a stable album id',()=>{
-  assert.equal(list.length,40);
+  assert.equal(list.length,45);
   assert.equal(new Set(list.map(p=>p.id)).size,list.length);
-  assert.equal(new Set(list.map(p=>p.kind)).size,9);
+  assert.equal(new Set(list.map(p=>p.kind)).size,14);
   assert.deepEqual(new Set(list.map(p=>p.district.id)),new Set(boroughs.map(b=>b.id)));
   assert.deepEqual(callSheet(),list);
   for(const s of list){
@@ -36,20 +36,20 @@ test('every district has a separate kerb and cycling target and a stable album i
   }
 });
 
-test('eight collectible prints use five distinct venues each, independent of sorting and retakes',()=>{
+test('nine collectible prints use five distinct venues each, independent of sorting and retakes',()=>{
   const album={taken:new Set()};
-  assert.deepEqual(totals(album),[0,8]);
+  assert.deepEqual(totals(album),[0,9]);
   for(let i=0;i<list.length;i++){
     const r=edition(list[i],album);
     assert.equal(r.next,list[i].key);
     assert.equal(r.complete,false);
     assert.equal(r.count,i%5);
     album.taken.add(list[i].id);album.taken.add(list[i].id);
-    assert.deepEqual(totals(album),[Math.floor((i+1)/5),8]);
+    assert.deepEqual(totals(album),[Math.floor((i+1)/5),9]);
   }
   const reverse=list.slice().reverse();
   assert.ok(reverse.every(s=>edition(s,album).complete));
-  assert.equal(new Set(reverse.map(s=>edition(s,album).no)).size,8);
+  assert.equal(new Set(reverse.map(s=>edition(s,album).no)).size,9);
   assert.equal(edition({key:'none'},album),null);
 });
 

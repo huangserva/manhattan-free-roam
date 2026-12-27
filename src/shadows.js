@@ -1,7 +1,7 @@
 // Sun shadows: a city depth map, plus a local autumn foliage pass.
 //
 // The city and canopy are redrawn when the rider leaves their patches.
-// Only the small rider pass needs to follow every frame of animation.
+// Only the small foreground shadows follow every frame of animation.
 // Layer 1 casts permanent structures, layer 11 the simplified tree crowns.
 
 import * as THREE from 'three';
@@ -33,12 +33,12 @@ export class SunShadow {
     env.uTrimOn.value=0;
     env.uShadowMap.value = depth;
     env.uLeafMap.value = env.uRiderMap.value = depth;
-    env.uRiderInfo.value.w = 0;
+    env.uRiderInfo.value.w = env.uStageInfo.value.w = 0;
     env.uLeafInfo.value.set(0,0,0,0);
   }
 
   // focus: the point to keep covered. altitude: how high the viewer is. night: 0 day .. 1 night.
-  update(focus, altitude, night, rig) {
+  update(focus, altitude, night, rig, performances) {
     env.uShadowInfo.value.w = 0.92 * (1 - night);
     const autumn = !!env.uAutumn.value;
     const detail = autumn && !!this.trees?.local && altitude < 46;
@@ -55,14 +55,23 @@ export class SunShadow {
       if(detail)this.camera.layers.disable(11);
       else this.camera.layers.enable(11);
     }
-    env.uRiderInfo.value.w = 0;
-    if(rig?.root?.visible && night < .98) {
-      if (this.rider?.source !== rig.root) {
+    env.uRiderInfo.value.w = env.uStageInfo.value.w = 0;
+    let stage=null,d2=28**2;
+    if(performances?.size&&night<.98&&altitude<11){
+      for(const a of performances.values()){
+        const dx=a.site.x-focus.x,dz=a.site.z-focus.z,d=dx*dx+dz*dz;
+        if(d<d2&&a.group.visible){stage=a.group;d2=d;}
+      }
+    }
+    const cycling=!!rig?.root?.visible;
+    if((cycling||stage) && night < .98) {
+      if (!this.rider||cycling&&this.rider.source!==rig.root) {
         this.rider?.dispose();
         this.rider = new RiderShadow(rig, env);
       }
-      this.rider.draw(this.renderer,autumn ? AUTUMN_SUN : SUN_DIR);
-    }
+      this.rider.draw(this.renderer,autumn ? AUTUMN_SUN : SUN_DIR,cycling,stage);
+      if(stage)env.uStageInfo.value.w=1-THREE.MathUtils.smoothstep(d2,19**2,28**2);
+    }else this.rider?.cast(null);
     const fine=this.scene.userData.trimShade && altitude<27 && night<.98;
     env.uTrimOn.value=fine?1:0;
     if(fine){

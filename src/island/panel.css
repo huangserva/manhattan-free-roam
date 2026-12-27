@@ -96,3 +96,17 @@ body.touch.riding #hud #minimap{display:block;width:94px;height:94px;right:12px;
 @media(max-width:800px),(max-height:550px){
   .mh-found .mh-instant:not([hidden]){width:clamp(65px,11vw,91px);border-width:3px;border-bottom-width:7px}
 }
+
+.mh-street .mh-study{
+  position:absolute;left:2px;top:calc(100% + 11px);
+  width:clamp(132px,14vw,202px);height:auto;pointer-events:none;
+  border-radius:4px;box-shadow:0 3px 13px #09172252;transform:rotate(-1.8deg);
+}
+.mh-street .mh-study[hidden]{display:none}
+@media(max-width:640px) and (orientation:portrait){
+  .mh-street .mh-study{width:clamp(104px,30vw,136px)}
+  #hud:has(.mh-found:not([hidden])) .mh-study{display:none}
+}
+@media(max-height:480px){
+  .mh-street .mh-study{width:min(25vh,110px)}
+}

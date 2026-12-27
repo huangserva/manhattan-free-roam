@@ -5,6 +5,7 @@ import {timeLabel} from './courses.js';
 import {nextTurn} from './turns.js';
 import {inkBadge,inkCaption} from './ink.js';
 import {voice} from '../neighbours/voices.js';
+import {scoreSlip} from '../neighbours/diagram.js';
 import {edition} from '../neighbours/editions.js';
 import './panel.css';
 
@@ -20,6 +21,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
   const where=create(box,'small','mh-address'),main=create(box,'strong'),sub=create(box,'small','mh-action');
+  const chessDiagram=scoreSlip(tag);
   const bar=create(hud,'div','mh-ride-hint');
   const passing=create(hud,'div','mh-found'),badgeInk=create(passing,'canvas'),b=create(passing,'b'),art=create(passing,'div');
   const instant=create(passing,'img','mh-instant');
@@ -102,6 +104,8 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
     bar.hidden=!active||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
+    chessDiagram(active&&ride&&!trial&&!hunt&&!site&&!book.task&&Math.abs(cycle.speed)<.18&&
+      !encounters.journal&&path.hidden?locals?.study:null);
     if(!active)return;
     if(!clock.hidden)put(clock,trial.coach?L('轻松跟骑','Guided ride'):trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
     step-=dt;
@@ -164,6 +168,59 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
       label=title(artist);
       hint=useTouch?L('点车铃，和街坊打招呼留影','Tap the bell for a portrait'):
         L('L 响铃，和街坊打招呼留影','L Ring to greet & photograph');
+      if(artist.kind==='wind'){
+        const stage=locals.performance;
+        const press=useTouch?L('点车铃','Tap bell'):L('按 L','Press L');
+        if(stage==='cue')hint=L('再','')+press+L('，提醒右边的人',' again to warn the neighbour');
+        else if(stage==='gust')hint=L('当心那阵风！','Watch the wind!');
+        else if(stage==='again'||stage==='air')hint=L('看那顶红帽子','Follow the red hat');
+        else if(stage==='caught')hint=L('正好接住了！','A perfect catch!');
+        else if(stage==='late')hint=L('差一点就掉在地上了','Just before it hit the ground');
+        else if(stage==='home'||stage==='reach')hint=L('物归原主','Back where it belongs');
+        else hint=press+L('，和他们打个招呼',' to say hello');
+      }
+      if(artist.kind==='kick'){
+        const stage=locals.performance;
+        const press=useTouch?L('点车铃','Tap bell'):L('按 L','Press L');
+        if(stage==='cue')hint=L('再','')+press+L('，请对面换脚踢',' again for a switch kick');
+        else if(stage==='again'||stage==='air')hint=L('注意接毽子的人','Watch the receiver');
+        else if(stage==='switch')hint=L('换脚接住了！接下来是快传','Switched feet! Two quick returns');
+        else if(stage==='watch')hint=L('等毽子飞起来','Wait for the high kick');
+        else if(stage==='carry')hint=L('下次趁毽子飞起再响一次铃','Ring again on the way up next time');
+        else hint=press+L('，请他们把毽子踢高',' for a high kick');
+      }
+      if(artist.kind==='chess'){
+        const stage=locals.performance;
+        const press=useTouch?L('点车铃','Tap bell'):L('按 L','Press L');
+        if(stage==='cue')hint=L('再','')+press+L('，提醒他看黑后',' again to hint at the queen');
+        else if(stage==='again')hint=L('他注意到了这条斜线','He sees the open diagonal');
+        else if(stage==='open')hint=L('白兵走到 g4，露出了空当','White pushes g4 and opens a line');
+        else if(stage==='think')hint=L('看黑棋怎么走','Watch Black’s reply');
+        else if(stage==='mate')hint=L('黑后走到 h4，将死！','Queen to h4. Checkmate!');
+        else if(stage==='miss')hint=L('黑马走到 f6，错过了将死的机会','Knight to f6. A missed mate!');
+        else if(stage==='reset')hint=L('棋手正在复盘，稍后可以再试','Setting up for another try');
+        else hint=press+L('，看看这盘快棋',' to watch a game of blitz');
+      }
+      if(artist.kind==='pass'){
+        const stage=locals.performance;
+        const press=useTouch?L('点车铃','Tap bell'):L('按 L','Press L');
+        if(stage==='cue')hint=L('再','')+press+L('，请他传回来',' again for a return pass');
+        else if(stage==='again')hint=L('马上回传！看另一边','Watch the other player');
+        else if(stage==='return')hint=L('这次两个人都跳起来接球','A pair of leaping catches');
+        else if(stage==='aim')hint=L('等球飞起来再响铃','Wait for the lob');
+        else if(stage==='land')hint=L('接住了！下次试试空中响铃','Caught! Ring in mid-air next time');
+        else hint=press+L('，请他们高抛传球',' for a lob');
+      }
+      if(artist.kind==='dutch'){
+        const stage=locals.performance;
+        const press=useTouch?L('点车铃','Tap bell'):L('按 L','Press L');
+        if(stage==='cue')hint=L('再','')+press+L('，请他转身跳',' again for a spin');
+        else if(stage==='again')hint=L('听到车铃了，准备转身','Watch the next jump');
+        else if(stage==='turn')hint=L('转身一周，双脚落地','Full turn and a clean landing');
+        else if(stage==='signal')hint=L('看中间，他要跳高了','Watch the jumper');
+        else if(stage==='bow')hint=L('下次跳起来时再响一次铃','Ring twice next time');
+        else hint=press+L('，请他们表演双绳跳',' for a Double Dutch trick');
+      }
       if(artist.kind==='diabolo'){
         const stage=locals.performance;
         const press=useTouch?L('点车铃','Tap bell'):L('按 L','Press L');

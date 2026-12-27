@@ -13,6 +13,7 @@
 | 自行车、分件地标、住宅门廊和凸窗、阳台、店铺、柜台游戏和活动装置 | `src/cycle/`、`src/island/`、`src/venues/`、`src/trades/`、`src/passing/` | 项目内代码搭建。骑手、配饰及汽车等沿用下列模型并调整装配 | 自制代码采用 MIT，已有模型和贴图沿用各自许可 |
 | 试玩封面与街区插图 | `src/island/perry.webp`、`docs/island/`、`src/midtown/maps/arrival.webp`、`docs/midtown/` | 本项目 WebGL 实机截图及游戏相册导出图。地图数据 © OpenStreetMap contributors，模型来源见下文 | 沿用本项目配图的 CC BY 4.0 许可，保留地图和模型归属 |
 | 店铺与剧院招牌、展柜、集市陈列、街区广告牌 | `src/midtown/` 下的 JS 模块 | 项目内代码绘制和装配，沿用下列圣诞道具与人物 | 程序随代码采用 MIT，原有模型和贴图的许可见下文 |
+| 街角搭档 | `src/neighbours/` 内的 dutch、pass、chess、diagram、kick、wind 等模块 | 沿用项目中的 Tripo 人物，以代码编排四肢和道具的位置。双绳、篮球、棋盘、棋子、棋钟、毽子和红帽由项目代码生成。车铃和互动声由游戏实时合成 | 自制代码采用 MIT，人物模型沿用各自许可 |
 | 街坊、骑友和街边小景 | `src/neighbours/`、`src/cycle/company.js`、`src/island/loggia.js` | 人物沿用下列 Tripo 模型，动作由游戏驱动。花箱、水壶、车架、纸张、纪念卡和街头道具由项目代码生成，照片取自当前游戏场景 | 自制代码采用 MIT，照片中的模型沿用各自许可 |
 | 住宅砖墙、石材、铺地和路面 | `src/midtown/maps/` | [ambientCG](https://ambientcg.com/) 的 Bricks074、PavingStones070、Concrete016、Asphalt023S。贴图经打包和压缩 | [CC0](https://docs.ambientcg.com/license/) |
 | 旧墙涂层、车辙和秋草 | `src/midtown/maps/` 内的 patina、repairs 和 turf | 依次来自 Poly Haven 的 [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall)（Amal Kumar）、[Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01)（Rob Tuytel）和 [Leafy Grass](https://polyhaven.com/a/leafy_grass)（Charlotte Baglioni）。工具 `tools/midtown/pack-weathering.mjs` 校验原始 1K 漫反射贴图，把前两张转为灰度，将三张都压缩成 WebP。 | [CC0](https://polyhaven.com/license) |

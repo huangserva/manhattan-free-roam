@@ -52,6 +52,8 @@ export const env = {
   uRiderMap: { value: null },
   uRiderMatrix: { value: new THREE.Matrix4() },
   uRiderInfo: { value: new THREE.Vector4(0,0,0,0) },
+  uStageInfo: { value: new THREE.Vector4(0,0,0,0) },
+  uStageMatrix: { value: new THREE.Matrix4() },
   uLeafMap: { value: null },
   uLeafSlope: { value: new THREE.Vector2() },
   uLeafInfo: { value: new THREE.Vector4() },
@@ -163,6 +165,8 @@ uniform highp sampler2DShadow uShadowMap; // compared and filtered by the GPU
 uniform highp sampler2DShadow uRiderMap;
 uniform mat4 uRiderMatrix;
 uniform vec4 uRiderInfo;
+uniform vec4 uStageInfo;
+uniform mat4 uStageMatrix;
 uniform highp sampler2DShadow uLeafMap;
 uniform highp sampler2DShadow uTrimMap;
 uniform mat4 uTrimMatrix;
@@ -193,6 +197,14 @@ vec3 applyFog(vec3 col, float dist) {
   return mix(col, uFogCol, 1.0 - exp(-f * f));
 }
 // 1 where the sun reaches this point, 0 where a building or tree is in the way (see shadows.js)
+// The moving shadow map is two square views stacked vertically in one depth
+// texture. Rotate taps in local texels before halving the Y coordinate.
+float nearSilhouette(vec3 uvz,float row){
+  vec3 d=vec3(.0024,.000425,0.),e=vec3(-.00085,.0012,0.);
+  vec3 t=vec3(uvz.x,(uvz.y+row)*.5,uvz.z-.0014);
+  return .25*(texture(uRiderMap,t+d)+texture(uRiderMap,t-d)+
+              texture(uRiderMap,t+e)+texture(uRiderMap,t-e));
+}
 float sunShadow(vec3 wp, vec3 n) {
   if (uShadowInfo.w <= 0.0) return 1.0;
   float r = uShadowInfo.z;
@@ -232,14 +244,18 @@ float sunShadow(vec3 wp, vec3 n) {
     vec3 relative = wp - uRiderInfo.xyz;
     if (dot(relative,relative) < 14.) {
       vec3 uvz = (uRiderMatrix * vec4(wp+n*.012,1.)).xyz;
-      if (all(greaterThan(uvz.xy,vec2(0.))) && all(lessThan(uvz.xy,vec2(1.)))) {
-        // Four rotated taps soften the spoke and helmet edges.
-        vec2 d=vec2(.0024,.00085);
-        vec3 test=uvz-vec3(.0,.0,.0014);
-        float bike=.25*(texture(uRiderMap,test+vec3(d,.0))+texture(uRiderMap,test-vec3(d,.0))+
-          texture(uRiderMap,test+vec3(-d.y,d.x,.0))+texture(uRiderMap,test-vec3(-d.y,d.x,.0)));
-        lit *= .1+.9*bike;
+      if (all(greaterThan(uvz.xy,vec2(.005))) && all(lessThan(uvz.xy,vec2(.995)))) {
+        lit*=.1+.9*nearSilhouette(uvz,0.);
       }
+    }
+  }
+  if(uStageInfo.w>.0 && lit>.0){
+    vec3 offset=wp-uStageInfo.xyz;
+    if(dot(offset,offset)<36.){
+      vec3 at=(uStageMatrix*vec4(wp+n*.018,1.)).xyz;
+      vec2 limits=abs(at.xy-.5);
+      float rim=max(limits.x,limits.y);
+      if(rim<.495)lit*=1.-.92*(1.-nearSilhouette(at,1.))*uStageInfo.w*(1.-smoothstep(.445,.495,rim));
     }
   }
   return mix(1.0, mix(lit, 1.0, edge), uShadowInfo.w);

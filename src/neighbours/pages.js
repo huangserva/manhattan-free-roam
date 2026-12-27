@@ -9,6 +9,11 @@ const activities={
   wash:['先找摄影师拍一张骑行照，再来请画家画你。','Visit a photographer first. The painter will turn your ride into a print.'],
   sweep:['看看扫帚边的叶子会飘到哪里。','Follow the leaves at the tip of the broom.'],
   bunch:['抬头看看手里那束气球。','Look up at the balloons tugging on their strings.'],
+  wind:['帽子离开手时，赶快响一次铃提醒他。','Ring once more when the cap takes flight.'],
+  kick:['等毽子过头顶时响铃，请他们换脚踢。','Ring again while the shuttle is high for a switch kick.'],
+  chess:['等白棋走完，再响一次铃，提醒黑棋看斜线。','Ring again after White moves. Will they spot the trap?'],
+  pass:['等篮球飞起来，再响一次铃，请他们高抛传回来。','Ring again on the lob for a second jumping catch.'],
+  dutch:['跳绳的人屈膝时，再响一次车铃，请他转身跳。','Ring a second time during the tuck for a spin.'],
   diabolo:['等空竹飞起来时再响一次铃，看他接住后抛得更高。','Ring again while it is in the air for a higher throw.'],
   toss:['看看三个橘子是怎么换手的。','Watch the three tangerines change hands.'],
   paper:['跟着纸飞机看看它能飞多远。','See how far the paper plane glides.']

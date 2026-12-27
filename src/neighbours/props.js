@@ -24,7 +24,7 @@ export function loose(group,name,build){
   m.material=suncloth;
   return m;
 }
-const suncloth=new T.ShaderMaterial({
+export const suncloth=new T.ShaderMaterial({
   uniforms:{...env},side:T.DoubleSide,
   vertexShader:`
     attribute vec3 shade;

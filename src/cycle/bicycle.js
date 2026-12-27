@@ -5,6 +5,7 @@ import { cycleFinish } from './finish.js';
 import { AXLE, RADIUS, CRANK, CHAIN_Y, CHAIN_Z } from './motion.js';
 import { fitRider } from './rider.js';
 import { speedometer } from './dial.js';
+import {BELL_TIME} from './bell.js';
 
 // Winter messenger. Metres, +X on the chain side, -Z down the road.
 // Divide at mechanical joints; everything rigid between two joints batches.
@@ -306,7 +307,7 @@ export function buildCycle(scene, people, props,guest=false) {
       finish.wet.value=wet;
       finish.brake.value=state.brake?1:0;
       const bell=state.ring||0;
-      finish.strike.value=bell*Math.sin((.37-bell)*72)*.021;
+      finish.strike.value=bell*Math.sin((BELL_TIME-bell)*72)*.021;
       tail.value=state.brake?2.12:.68;
       heading.value=state.steer;
       rider?.pose(state,feet,grips);

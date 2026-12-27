@@ -41,6 +41,11 @@ export const lines={
   sugar:['家里一人一个，蓝色的留给我。','One for everyone at home. Blue’s mine.'],
   washington:['下一场还差一个人，你来吗？','We need one more for the next game. You in?'],
   fort:['站在这儿，石墙刚好挡住逆光。','The wall cuts the glare just right from here.'],
+  'harlem-rope':['听到第二声铃，我就转一圈。','Two rings and I’ll do a spin.'],
+  'east-pass':['这球给你，接好了！','Coming your way!'],
+  'greenwich-chess':['我还以为他在看那辆自行车。','I thought he was watching that bike.'],
+  'chinatown-kick':['别让它落地！','Keep it in the air!'],
+  'seaport-wind':['当心，河边风大！','Watch out for that river breeze!'],
   inwood:['到北边了，它倒自己飞回去了。','All this way north, and it flies right back.']
 };
 export const voice=site=>L(...lines[site.key]);

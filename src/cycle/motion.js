@@ -1,6 +1,7 @@
 // The player remains on the same walkable world. A signed distance moves the
 // rear wheel; steer about the rear contact patch, not the head or camera.
 import {AXLE,RIDER_SAMPLES,walkingGap,rearGap,queueSpeed} from './clearance.js';
+import {BELL_TIME} from './bell.js';
 
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
 const wrap = a => a - Math.round(a / (2*Math.PI)) * (2*Math.PI);
@@ -86,7 +87,7 @@ export class Cycle {
 
   bell(){
     if(!this.mounted || this.ring>0)return false;
-    this.ring=.37;
+    this.ring=BELL_TIME;
     this.audio?.bikeBell?.();
     return true;
   }

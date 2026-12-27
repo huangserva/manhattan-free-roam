@@ -8,7 +8,8 @@ const runs=[
   ['中城街角','Midtown Corners','#4d3860','murray times kitchen fifty turtle'],
   ['中央公园两侧','Around the Park','#39553c','lincoln ues uws park mile'],
   ['一路向北','Going North','#315076','york valley spanish columbia harlem'],
-  ['高地的风','The Heights','#863c37','hamilton sugar washington fort inwood']
+  ['高地的风','The Heights','#863c37','hamilton sugar washington fort inwood'],
+  ['街角搭档','Partners on the Block','#9a451e','seaport-wind chinatown-kick greenwich-chess east-pass harlem-rope']
 ].map(([zh,n,ink,keys],i)=>({zh,n,ink,keys:keys.split(' '),no:String(i+1).padStart(2,'0')}));
 const byKey=new Map(runs.flatMap(r=>r.keys.map(k=>[k,r])));
 export function edition(site,album){

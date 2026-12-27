@@ -18,5 +18,5 @@ export async function guest(kit='hoodie',height=1.724){
   const map=new Texture();
   scene.traverse(o=>{if(o.isSkinnedMesh)o.material.map=map;});
   const actor=performer({rig:scene},height,kit,3);
-  return {actor,release(){actor.release();map.dispose();}};
+  return {actor,source:{rig:scene},release(){actor.release();map.dispose();}};
 }

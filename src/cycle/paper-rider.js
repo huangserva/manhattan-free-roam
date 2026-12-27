@@ -2,6 +2,7 @@
 // and course logic. They borrow the same skeleton and bicycle, never at
 // the same time. Keep the rider in the world through a dismount on foot.
 import {AXLE,RADIUS} from './motion.js';
+import {BELL_TIME} from './bell.js';
 import {fitsCarrier,paperLine,roomToPass} from './paper-route.js';
 import {deliveryKit} from './newsbag.js';
 
@@ -99,7 +100,7 @@ export function streetCarrier(ctx,borrow,press,prepare=deliveryKit){
     if(!seen&&started&&ahead>-7&&ahead<1&&Math.abs(side)<4){age=.4;seen=true;}
     const signal=age<.313&&age+dt>=.313;
     age+=dt;time+=dt;
-    if(signal){rig.ring=.37;audio?.streetSound?.('reply',.72);}
+    if(signal){rig.ring=BELL_TIME;audio?.streetSound?.('reply',.72);}
     rig.ring=Math.max(0,rig.ring-dt);
     const look=ease((age-.13)/.35)*ease((1.87-age)/.64);
     rig.glance+=(look*(side>0?-1.07:1.07)-rig.glance)*(1-Math.exp(-9*dt));

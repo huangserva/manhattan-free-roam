@@ -78,5 +78,5 @@ test('portrait starts follow their street direction and use the correct side of 
       .some(k=>Math.abs(k-offset)<.32),key+' marked lane');
     streetsChecked++;
   }
-  assert.equal(streetsChecked,39);
+  assert.equal(streetsChecked,44);
 });

@@ -6,14 +6,15 @@ import {env,COMMON} from '../shaders.js';
 const vec=(...a)=>new T.Vector3(...a), quat=()=>new T.Quaternion();
 const identity=quat(), yAxis=vec(0,1,0);
 const colourByMap=new WeakMap();
-function coat(map,kit,shade){
+function coat(map,kit,shade,track){
   let cache=colourByMap.get(map);
   if(!cache)colourByMap.set(map,cache=new Map());
-  const key=kit+'-'+shade;
+  const key=kit+'-'+shade+(track?'-track':'');
   if(cache.has(key))return cache.get(key);
   const m=new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:{...env,pigment:{value:map},
       uCloth:{value:shade?(cut[kit]||0):0},
+      uTrack:{value:track?1:0},
       uDye:{value:new T.Vector3(...(swatches[shade]||[1,1,1]))}},
     vertexShader:`
       #include <common>
@@ -36,7 +37,7 @@ function coat(map,kit,shade){
     fragmentShader:COMMON+`
       ${tailoring}
       uniform sampler2D pigment;
-      uniform float uCloth;
+      uniform float uCloth,uTrack;
       uniform vec3 uDye;
       varying vec3 pos,norm;
       varying vec2 st;
@@ -44,6 +45,11 @@ function coat(map,kit,shade){
       void main(){
         vec3 rgb=texture2D(pigment,st).rgb;
         rgb=dyedJacket(rgb,uDye,uCloth,vJacket);
+        if(uTrack>.5){
+          float navy=smoothstep(.018,.072,rgb.b-max(rgb.r,rgb.g)*1.025);
+          float cuff=smoothstep(.031,.072,vJacket.y)*(1.-smoothstep(.514,.54,vJacket.y));
+          rgb=mix(rgb,vec3(.083,.112,.158)*(.25+rgb.b),cuff*navy);
+        }
         vec3 n=normalize(norm),eye=cameraPosition-pos;
         if(dot(n,eye)<0.)n=-n;
         vec3 direct=lambert(n,pos);
@@ -84,7 +90,7 @@ export function limb(a,b,c,pole){
 
 // Local +Z faces the pavement edge. A clone shares the pre-existing
 // character geometry and textures, but never the animated bones.
-export function performer(source,height,kit='',shade=0){
+export function performer(source,height,kit='',shade=0,options={}){
   if(!source?.rig)return;
   const rig=clone(source.rig), skins=[];
   rig.traverse(o=>{if(o.isSkinnedMesh)skins.push(o);});
@@ -122,7 +128,7 @@ export function performer(source,height,kit='',shade=0){
     feet.push(foot);
     const palm=get('HandMiddle1').p.clone().sub(wrist.p),len=palm.length()*.74;
     palm.normalize();
-    const palmQ=quat(),goal=vec(),dir=vec(),start=vec(),contact=vec();
+    const palmQ=quat(),roll=quat(),goal=vec(),dir=vec(),start=vec(),contact=vec();
     hands.push(contact);
     sideFns.push((hand,index,strike)=>{
       start.copy(leg.p).add(shift);
@@ -134,6 +140,7 @@ export function performer(source,height,kit='',shade=0){
       start.copy(arm.p).sub(pivot).applyQuaternion(torso).add(pivot).add(shift);
       dir.set(hand[3]??0,hand[4]??-.8,hand[5]??.32).normalize();
       palmQ.setFromUnitVectors(palm,dir);
+      if(hand[6])palmQ.premultiply(roll.setFromAxisAngle(dir,hand[6]));
       goal.set(hand[0],hand[1],hand[2]).addScaledVector(dir,-len);
       elbows.y=hand[1]>height*.8?-.99:-.61;
       elbows.x=sign*(index?.7:.61);
@@ -143,7 +150,7 @@ export function performer(source,height,kit='',shade=0){
   for(const mesh of skins){
     const mat=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;
     if(!mat.map)return;
-    mesh.material=coat(mat.map,kit,shade);
+    mesh.material=coat(mat.map,kit,shade,options.track);
     mesh.frustumCulled=false;
   }
   const face=vec();
@@ -163,16 +170,22 @@ export function performer(source,height,kit='',shade=0){
     sideFns[0](right||[-.316,hip.y-.189,.1],0,walk?.feet[0]);
     sideFns[1](left||[.312,hip.y-.189,.096],1,walk?.feet[1]);
   };
-  // Curl just the first two knuckles. This turn uses local axes measured
-  // in the hand's own bind frame, preserving the thumb's original spread.
+  // Measure the hinge axes before the first joint moves. In particular
+  // a rope handle needs flexion across the palm, not a twist about the
+  // long axis of an outstretched finger.
   for(const label of ['Right','Left']){
-    for(const k of ['Middle','Index','Pinky','Ring'])for(const j of [1,2]){
+    const sign=label==='Right'?1:-1;
+    for(const k of ['Middle','Index','Pinky','Ring'])for(const j of [3,2,1]){
       const key=label+'Hand'+k+j;
       const b=rig.getObjectByName('mixamorig'+key)||rig.getObjectByName('mixamorig:'+key);
-      if(b)b.rotateOnAxis(yAxis,(label==='Right'?-1:1)*.18);
+      if(!b)continue;
+      if(options.grip){
+        const hinge=vec(0,0,sign).applyQuaternion(b.getWorldQuaternion(quat()).invert());
+        b.rotateOnAxis(hinge,options.grip*[0,1.09,1.22,.62][j]);
+      }else if(j<=2)b.rotateOnAxis(yAxis,-sign*.18);
     }
   }
-  return {rig,pose,face,hands,feet,height,hipHeight:pelvis.y,
+  return {rig,pose,face,look,hands,feet,height,hipHeight:pelvis.y,
     ankles:[bones.RightFoot.p.y,bones.LeftFoot.p.y],release(){
     for(const m of skins)m.skeleton.dispose();
   }};

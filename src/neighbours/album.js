@@ -24,9 +24,10 @@ export function portraitFrame(width,height,x,y,h){
 
 export function placeLens(lens,s,player,source,peds){
   const from=Math.atan2(player.pos.x-s.x,player.pos.z-s.z)-s.normal;
-  const angle=s.normal+Math.max(-.58,Math.min(.58,Math.atan2(Math.sin(from),Math.cos(from))));
-  const span=s.kind==='reader'?2.07:s.kind==='bunch'?4.02:s.kind==='paper'?2.79:s.kind==='diabolo'?2.87:s.kind==='toss'?2.61:2.36;
-  const x=s.x,z=s.z,eye=1.465,mid=span*.46;
+  const yawLimit=s.poseWidth?.124:.58;
+  const angle=s.normal+Math.max(-yawLimit,Math.min(yawLimit,Math.atan2(Math.sin(from),Math.cos(from))));
+  const span=s.poseWidth?s.poseWidth*11/16:s.kind==='reader'?2.07:s.kind==='bunch'?4.02:s.kind==='paper'?2.79:s.kind==='diabolo'?2.87:s.kind==='toss'?2.61:2.36;
+  const x=s.x,z=s.z,eye=1.465,mid=s.centre??span*.46;
   const reach=span*1.29;
   // Never let the camera sit beyond a parked van, a tree or a wall.
   let distance=0,yaw=angle;
@@ -40,9 +41,13 @@ export function placeLens(lens,s,player,source,peds){
     }
     return true;
   }
-  for(const test of [angle,(s.normal+angle)*.5,s.normal,s.normal+.55,s.normal-.55]){
-    let clear=.47;
-    for(let d=.63;d<=reach+.31;d+=.17){
+  const turn=s.poseWidth?.242:.55;
+  for(const test of [angle,(s.normal+angle)*.5,s.normal,s.normal+turn,s.normal-turn]){
+    // A turner's sweep or a café table occupies the space below the
+    // first metre. Our own low posts must not shorten the whole lens.
+    const start=s.poseWidth?1.78:.63;
+    let clear=start-.16;
+    for(let d=start;d<=reach+.31;d+=.17){
       const X=x+Math.sin(test)*d,Z=z+Math.cos(test)*d,w=player.colliders;
       if(!free(X,Z)||w.hitPoint(X,Z,.94,eye+.18)||w.contacts?.hit(X,Z,1.04,eye+.17,.23))break;
       clear=d;
@@ -54,6 +59,7 @@ export function placeLens(lens,s,player,source,peds){
   lens.position.set(x+Math.sin(yaw)*distance,eye,z+Math.cos(yaw)*distance);
   lens.far=source.far;
   lens.fov=Math.atan2(eye, distance)*180/Math.PI+Math.atan2(span-eye,distance)*180/Math.PI+1.6;
+  if(s.poseWidth)lens.fov=2*Math.atan2(span*.5,distance)*180/Math.PI+1.6;
   const side=s.kind==='wash'?-.254:s.kind==='bunch'?-.438:0;
   lens.lookAt(x+Math.cos(yaw)*side,mid,z-Math.sin(yaw)*side);
   lens.updateProjectionMatrix();lens.updateMatrixWorld(true);
@@ -110,7 +116,7 @@ export function portraits(entries,storage,show){
     }catch{/* Storage may not be available in an embedded tab. */}
   };
   for(const e of entries)if(saved(e.id))taken.add(e.id);
-  // Keep each subscriber once, outside the 40 numbered encounters.
+  // Keep each subscriber once, outside the numbered encounters.
   // The latest one already occupies the normal slot for the front page.
   const clippings=new Map();
   // Pre-newspaper saves have no byline. Reuse the first available print.
@@ -220,11 +226,12 @@ export function portraits(entries,storage,show){
   function frame(time,canvas,camera,visible,capture,ctx,pose){
     if(!pending)return;
     const s=pending.site,t=time-pending.time;
+    const limit=s.kind==='chess'?5.31:s.poseWidth?2.82:1.74;
     if(pending.read||pending.encoding){
-      if(t>3)finish();
+      if(t>limit+1.45)finish();
       return;
     }
-    if(!canvas||!camera||t>1.74||!visible||t<0){
+    if(!canvas||!camera||t>limit||!visible||t<0){
       finish();return;
     }
     if(s.kind==='lens'&&t>=.505&&capture&&ctx&&pose?.shutter&&!pending.tried&&!pending.reverse){
@@ -241,7 +248,7 @@ export function portraits(entries,storage,show){
       if(pose?.sketch)pending.sketch=pose.sketch;
       else if(pose?.preparing&&t>=.61&&t<1.28)return;
     }
-    if(t<pending.next)return;
+    if(t<pending.next&&!(s.poseWidth&&pose?.shot))return;
     pending.next=t+.104;
     if(!work){
       work=document.createElement('canvas');
@@ -250,7 +257,7 @@ export function portraits(entries,storage,show){
     // Use the same instant and pose, with a second lens at the kerb.
     // A short, fast pass can end before the gesture. In that case keep
     // the best real frame seen so far instead of making up a later one.
-    const delay=s.kind==='diabolo'?.806:s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
+    const delay=s.poseWidth?(pose?.shot?0:limit-.21):s.kind==='diabolo'?.806:s.kind==='paper'?.63:s.kind==='lens'?.7:s.kind==='court'&&pose?.spin<.95?1.357:.61;
     if(capture&&ctx&&t>=delay&&!pending.tried){
       pending.tried=true;
       pending.reverse?.drain();

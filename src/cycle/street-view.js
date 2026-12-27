@@ -32,16 +32,16 @@ export function streetView({player:p,cycle:b}){
     if(shot){
       // An encore extends a take without using the zoomed view as
       // the new home position. The user's own look always wins.
-      if(shot.site===site&&!shot.out)shot.end=shot.age+3.03;
+      if(shot.site===site&&!shot.out)shot.end=Math.max(shot.end,shot.age+3.03);
       return;
     }
     const {x,y,z}=lens.position;
     const d=Math.hypot(site.x-x,z-site.z);
     const yaw=wrap(Math.atan2(site.x-x,z-site.z)-p.yaw);
     if(d<2.55||d>21.2||Math.abs(yaw)>1.447||Math.abs(yaw-b.orbit)>1.21)return;
-    const centre=site.kind==='diabolo'?1.398:site.kind==='bunch'?1.54:1.135;
-    const span=Math.max(3.51,(site.poseHeight||2.04)*1.48);
-    shot={site,d,span,age:0,end:3.22,base:lens.zoom,yaw:p.yaw,orbit:b.orbit,pitch:b.pitch,
+    const centre=site.centre??(site.kind==='diabolo'?1.398:site.kind==='bunch'?1.54:1.135);
+    const span=Math.max(site.kind==='chess'?2.02:3.51,(site.poseHeight||2.04)*1.48,(site.poseWidth||0)/Math.max(lens.aspect,.72));
+    shot={site,d,span,age:0,end:site.hold||3.22,base:lens.zoom,yaw:p.yaw,orbit:b.orbit,pitch:b.pitch,
       prev:b.orbit,head:b.pitch,h:yaw,v:Math.atan2(y-centre,d)-.039+b.slope};
   }
   function update(dt,valid){

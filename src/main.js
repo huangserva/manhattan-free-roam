@@ -878,7 +878,7 @@ function tick(dt, pose, fine = false) {
     if (!fine) {
       // The reflection pass samples the same comparison texture as the
       // main camera. Allocate and update that shadow target before either.
-      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value, player.cycling ? player.cycle.rig : null);
+      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value, player.cycling ? player.cycle.rig : null, island?.locals.live);
       study?.mirror(camera);
     }
     // sound follows what the player is doing

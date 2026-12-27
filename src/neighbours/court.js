@@ -2,7 +2,7 @@ import {TorusGeometry} from 'three';
 import {properties,shade,pulse,white,ink,red,glass,gold,tau,smooth} from './props.js';
 
 const seam=new TorusGeometry(.12,.00194,5,38);
-function leather(b){
+export function leather(b){
   b.orb(0,0,0,.12,.12,.12,0xc75723,.016,.09,24);
   for(const a of [0,Math.PI*.5])b.solid(seam,0,0,0,1,1,1,ink,0,0,a);
   b.solid(seam,0,0,0,1,1,1,ink,0,0,[Math.PI*.5,0,0]);

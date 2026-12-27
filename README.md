@@ -34,6 +34,14 @@
 2. 继续往前骑约 70 米，在画架旁再响一次铃。打开「我的相册」，选画家，点「看画作」。画面取自刚才那张骑行照。
 3. 点「展出画作」，你就会来到照相馆的橱窗前。想换成骑行照，在摄影师的照片里点「看骑行照」和「展出骑行照」。想展出一张街坊照，选中后点「去照相馆看展」。往右走到店门口，进去看看柜台后的晾晒线。相册保存在当前浏览器中。
 
+### 响两次车铃，看街角的双绳跳
+
+[![哈莱姆西 125 街的双绳跳，点击进入游戏](docs/island/double-dutch.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=harlem-rope)
+
+[骑到哈莱姆](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=harlem-rope)，停下来按一次 `L`。看到提示时再按一次，中间的人会在两根绳子之间腾空转身。手机上点车铃就能玩。
+
+也可以去[南街海港接帽子](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=seaport-wind)、[华埠看踢毽子](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=chinatown-kick)、[东村看空中接力](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=east-pass)，或在[华盛顿广场旁看快棋](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&neighbour=greenwich-chess)。每处留一张照片，就能在「我的相册」里保存「街角搭档」纪念卡。
+
 ### 在苏荷，抬头看看消防梯
 
 [![斯普林街的铸铁立柱、宽窗和沿街店面，游戏内实机截图](docs/island/spring-street.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)
@@ -48,7 +56,7 @@
 
 在韩国城停好车，按一次 `L` 或点车铃。等空竹离开绳子，趁它还在空中再响一次铃。表演者接稳后会把空竹抛得更高。按 `T` 可以看夜场。
 
-全岛有 40 处街头偶遇。停稳后用第一人称向街坊响铃，视角会靠近几秒。转动视角或开始骑车，就能随时结束近看。骑行途中、第三人称或系统启用了「减少动态效果」时，镜头由你控制。有些招牌只作街景。想去店里玩，可以在全岛地图的「进店」列表选店。
+全岛有 45 处街头偶遇。停稳后用第一人称向街坊响铃，视角会靠近几秒。转动视角或开始骑车，就能随时结束近看。骑行途中、第三人称或系统启用了「减少动态效果」时，镜头由你控制。有些招牌只作街景。想去店里玩，可以在全岛地图的「进店」列表选店。
 
 ### 世贸广场，当石墙从里面亮起来
 
@@ -128,7 +136,7 @@
 
 - **曼哈顿主岛**　沿街道步行、骑车、开车，也可以自由飞行。游戏把主岛分成 36 个探索街区，底图包含 52,904 个建筑体块和 53,378 段道路与步道。街景随位置加载。
 - **2,987 处可以进门的地点**　西 50 街的 32 处加上散布在主岛的 2,955 处。进店可以做柜台小游戏，36 份街区委托各有两站。商家是虚构的，部分室内和玩法复用。普通住宅及多数办公楼只做了外观。
-- **骑行**　8 条计时路线、734 处骑行图鉴点、37 处街头动态小景，以及分布在 36 个街区的 40 次街坊留影和 8 张纪念卡。
+- **骑行**　8 条计时路线、734 处骑行图鉴点、37 处街头动态小景，以及分布在 36 个街区的 45 次街坊留影和 9 张纪念卡。
 - **找地标**　45 座原有的 Tripo 地标，加上用代码分件搭建的 13 处，包括联邦大厅、世贸中心一号楼、世贸交通枢纽和华盛顿广场拱门。按 `J` 还可以翻阅西 50 街的 18 条线索。
 - **夜景和拍摄**　按 `T` 切换昼夜，`G` 看灯光秀。可以设计运镜、录制视频，也可以把镜头导入 Blender 渲染。
 

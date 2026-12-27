@@ -11,7 +11,7 @@ const list=callSheet();
 const roll=(owned=list)=>({taken:new Set(owned.map(e=>e.id)),saved(id){return this.taken.has(id)?'print-'+id:null;}});
 
 test('each local can lead a real set of five, with space left for any missing prints',()=>{
-  assert.equal(list.length,40);
+  assert.equal(list.length,45);
   for(const site of list){
     const album=roll();
     const all=hangingOrder(site,album);

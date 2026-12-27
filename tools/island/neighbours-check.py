@@ -26,7 +26,7 @@ def album(page):
     page.keyboard.press("i")
     page.locator("#island-map[open] .mh-people").click()
     rows = page.locator(".mh-place")
-    assert rows.count() == 40, rows.count()
+    assert rows.count() == 45, rows.count()
     return rows
 
 
@@ -36,7 +36,7 @@ def run(page, url):
     page.set_default_timeout(20_000)
     begin(page, url)
     visited = set()
-    for index in range(40):
+    for index in range(45):
         rows = album(page)
         assert page.locator(".mh-place .mh-thumb").count() == index
         # The map sorts by distance on each open. Don't depend on list order.
@@ -57,7 +57,7 @@ def run(page, url):
           return !album.active && album.taken.has('local-' + key);
         }""", arg=site)
         visited.add(site)
-        print(f"{len(visited):02d}/40 {site}", flush=True)
+        print(f"{len(visited):02d}/45 {site}", flush=True)
 
     # A real reload tests persistence and the alternative primary button
     # for somebody who already has a photograph.
@@ -91,7 +91,7 @@ def run(page, url):
             editions.add(title)
         page.keyboard.press("Escape")
         lightbox.wait_for(state="detached")
-    assert len(editions) == 8, editions
+    assert len(editions) == 9, editions
     # Exercise both languages without relying on a particular button order.
     keys = rows.evaluate_all("rows => rows.map(b => b.site.key)")
     rows.nth(keys.index("village")).click()
@@ -130,7 +130,7 @@ def run(page, url):
       } finally {lab.release();}
     }""")
     assert not errors, errors
-    print("40 bell interactions, 40 photos after reload, 8 complete prints, verified shop window")
+    print("45 bell interactions, 45 photos after reload, 9 complete prints, verified shop window")
 
 
 if __name__ == "__main__":

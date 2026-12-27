@@ -1,5 +1,6 @@
 import {buildCycle} from './bicycle.js';
 import {RADIUS,AXLE} from './motion.js';
+import {BELL_TIME} from './bell.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const turn=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -126,7 +127,7 @@ export function parkRider(ctx,makeRig=buildCycle){
   function signal(dt){
     if(age<.307&&age+dt>=.307){
       audio?.streetSound?.('reply',.89);
-      rig.ring=.37;
+      rig.ring=BELL_TIME;
     }
     age+=dt;
     rig.ring=Math.max(0,rig.ring-dt);

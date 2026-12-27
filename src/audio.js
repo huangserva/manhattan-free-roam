@@ -428,7 +428,31 @@ export class GameAudio {
   streetSound(kind,level) {
     if (!this.#canPlay()||!(level>.009)) return;
     const t=this.#context.currentTime+.005,a=Math.min(1,level);
-    if(kind==='changeover'){
+    if(kind==='skip'){
+      this.#noiseHit(t,'highpass',5270,2570,.076*a,.003,.047);
+      this.#noiseHit(t+.018,'bandpass',1050,907,.112*a,.001,.021);
+    }else if(kind==='piece'){
+      this.#noiseHit(t,'bandpass',1320,517,.292*a,.001,.037);
+      this.#noiseHit(t+.009,'bandpass',467,282,.15*a,.002,.055);
+    }else if(kind==='gust'){
+      this.#noiseHit(t,'bandpass',378,927,.126*a,.299,1.736);
+      this.#noiseHit(t+.241,'highpass',2732,4121,.018*a,.377,1.347);
+    }else if(kind==='fabric'){
+      this.#noiseHit(t,'bandpass',946,383,.166*a,.007,.107);
+      this.#noiseHit(t+.052,'highpass',3051,1864,.037*a,.018,.127);
+    }else if(kind==='shuttle'){
+      this.#noiseHit(t,'bandpass',970,685,.197*a,.001,.039);
+      this.#noiseHit(t+.014,'highpass',2519,4631,.071*a,.009,.092);
+    }else if(kind==='clock'){
+      this.#noiseHit(t,'highpass',2880,2067,.102*a,.001,.024);
+      this.#noiseHit(t+.031,'bandpass',832,1317,.134*a,.001,.034);
+    }else if(kind==='leather'){
+      this.#noiseHit(t,'bandpass',381,196,.26*a,.004,.087);
+      this.#noiseHit(t+.009,'highpass',2131,2855,.061*a,.006,.065);
+    }else if(kind==='landing'){
+      this.#noiseHit(t,'lowpass',419,114,.164*a,.004,.074);
+      this.#noiseHit(t+.029,'bandpass',798,490,.068*a,.002,.035);
+    }else if(kind==='changeover'){
       this.#noiseHit(t,'bandpass',690,496,.236*a,.002,.084);
       this.#noiseHit(t+.099,'highpass',1494,1860,.082*a,.002,.033);
       this.#noiseHit(t+.141,'bandpass',1091,643,.176*a,.002,.08);

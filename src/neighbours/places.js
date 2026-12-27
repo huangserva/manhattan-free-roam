@@ -43,12 +43,17 @@ const cast=[
   ["sugar","bunch","带回家的气球","Five balloons for home","West 153rd Street",3556.717,-8066.19,3554.169,-8061.542,3566.0954,-8055.0054,-1.0694],
   ["washington","court","下一场比赛","Next game uptown","West 177th Street",4083.812,-9968.31,4086.374,-9972.95,4098.2797,-9966.3768,-1.0664],
   ["fort","lens","越过石墙的光","Light over the wall","Margaret Corbin Drive",4415.246,-11901.968,4419.322,-11898.58,4410.6279,-11888.1219,0.6936],
-  ["inwood","paper","北端回旋","North end circuit","Vermilyea Avenue",5194.194,-12125.202,5196.113,-12121.22,5208.3653,-12127.122,-2.0197]
+  ["inwood","paper","北端回旋","North end circuit","Vermilyea Avenue",5194.194,-12125.202,5196.113,-12121.22,5208.3653,-12127.122,-2.0197],
+  ["seaport-wind","wind","风里的帽子","Catch That Hat","Fulton Street",-1698.1982,5397.4587,-1702.3816,5399.8021,-1698.3644,5406.9736,-0.5106],
+  ["chinatown-kick","kick","毽子别落地","Keep It in the Air","Mulberry Street",-1242.0257,4393.1561,-1247.2632,4390.7352,-1250.7121,4398.1967,0.433],
+  ["greenwich-chess","chess","广场的快棋","Mate in Two","Washington Square South",-1156.9966,2923.8185,-1153.9118,2918.9423,-1160.8585,2914.5478,2.1348],
+  ["east-pass","pass","东村空中接力","Alley-Oop on A","Avenue A",53.9491,3326.9983,58.4681,3329.4579,62.3978,3322.2381,-2.6432],
+  ["harlem-rope","dutch","一二五街双绳跳","Double Dutch on 125th","West 125th Street",2741.2736,-5957.5098,2738.9628,-5953.2827,2746.1754,-5949.3398,-1.0705]
 ];
 const palette=[0x963c2e,0xe6a63a,0x26594f,0x297682,0xb65539,0xb9424c,0x366790];
 export function callSheet(){
   return cast.map(([key,kind,zh,n,street,tx,tz,x,z,sx,sz,yaw],index)=>{
-    const district=boroughs.find(b=>b.id===(key.startsWith('perry-')?'village':key));
+    const district=boroughs.find(b=>b.id===(key.startsWith('perry-')?'village':key.split('-')[0]));
     const seed=(Math.imul(Math.round(tx*100),70849)^Math.imul(Math.round(tz*100),98297))>>>0;
     return {key,id:'local-'+key,index,kind,zh,n,street,district,placeType:'neighbour',
       x,z,tx,tz,normal:Math.atan2(x-tx,z-tz),seed,paint:palette[seed%palette.length],

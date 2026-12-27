@@ -13,6 +13,14 @@ import {balloons,instant} from './press.js';
 import {airMail,painter} from './studio.js';
 import {sweeper} from './sweep.js';
 import {houseLights} from './lantern.js';
+import {groupLayout,players,answer} from './ensemble.js';
+import {passing} from './pass.js';
+import {chess} from './chess.js';
+import {kick} from './kick.js';
+import {wind} from './wind.js';
+import {dutch} from './dutch.js';
+
+const troupes={dutch,pass:passing,chess,kick,wind};
 
 // The same six Tripo rigs as the crowd. Each performance has a different
 // silhouette, reach and contact footprint. The last tuple is the carried
@@ -60,6 +68,8 @@ export function sight(site,player){
 }
 export function posture(site){
   const look=Math.atan2(site.lead.x-site.tx,site.lead.z-site.tz);
+  const show=troupes[site.kind];
+  if(show)return groupLayout(show,site,site.normal);
   const angle=site.normal+MathUtils.clamp(turn(look-site.normal),-.65,.65);
   const s=Math.sin(angle),c=Math.cos(angle);
   const [,height,,item]=cast[site.kind];
@@ -74,34 +84,47 @@ function build(ctx,site,album){
   const {player,people,scene}=ctx;
   const {bounds,angle}=posture(site);
   const w=player.colliders,field=w.contacts;
-  const [outfit,height,action]=cast[site.kind];
-  const kit=residents[site.key]||outfit;
-  const actor=performer(people.locals.get(kit)||people.locals.get(outfit),height,kit,
-    site.key==='village'||site.key==='perry-west'?0:1+(site.seed%5));
-  if(!actor)return;
-  const group=new Group(),props=new Group();
+  const group=new Group(),props=new Group(),show=troupes[site.kind];
+  const members=show&&players(group,people,show.roles);
+  let actor,play;
+  if(show){
+    if(!members)return;
+    actor=members[0].body;
+    play=show.show(props,site,members);
+  }else{
+    const [outfit,height,action]=cast[site.kind];
+    const kit=residents[site.key]||outfit;
+    actor=performer(people.locals.get(kit)||people.locals.get(outfit),height,kit,
+      site.key==='village'||site.key==='perry-west'?0:1+(site.seed%5));
+    if(!actor)return;
+    group.add(actor.rig);
+    play=action(props,site,actor,album);
+  }
   group.name='Portrait • '+site.key;group.position.set(site.tx,.039,site.tz);
   group.rotation.y=angle;
-  group.add(props,actor.rig);
+  group.add(props);
   const visible={...site,x:site.tx,z:site.tz,poseHeight:site.kind==='diabolo'?2.71:site.kind==='bunch'?3.18:site.kind==='foam'?2.56:2.04};
   // Picking, eye-line checks and the crop need the actor, not the bicycle
   // waypoint; the latter always stays on the routable side of the kerb.
-  const play=action(props,site,actor,album),visitor=new Vector3();
+  if(show)Object.assign(visible,{poseHeight:show.height,poseWidth:show.width,
+    centre:show.centre,hold:show.duration});
+  const visitor=new Vector3();
   const owner={visible:true};
-  const contacts=bounds.map(([x,z,r,h],i)=>field.post(i?'street equipment':'street performer',x,0,z,r,h,owner));
-  const poses={x:site.tx,y:0,z:site.tz,h:-angle,scale:1};
+  const contacts=bounds.map(([x,z,r,h],i)=>field.post(i>=(members?.length||1)?'street equipment':'street performer',x,0,z,r,h,owner));
+  const poses=members?members.map((m,i)=>({x:bounds[i][0],y:0,z:bounds[i][1],h:-angle-m.yaw,scale:1})):
+    [{x:site.tx,y:0,z:site.tz,h:-angle,scale:1}];
   scene.add(group);
   const state={
     t:(site.seed%231)/71,dt:0,age:-1,visitor,gaze:0,pace:0,
     sound(kind,volume){
       // Keep the response to this rider's bell audible at the far
       // end of its reach. Passing noises stay local and fall off faster.
-      const d=visitor.lengthSq(),reply=state.age>=0&&state.age<3.2;
+      const d=visitor.lengthSq(),reply=state.age>=0&&state.age<(show?.duration||3.2);
       if(d<(reply?22*22:196))ctx.audio?.streetSound?.(kind,volume/(1+d*(reply?.012:.095)));
     }
   };
   const a={
-    group,actor,site:visible,bounds,poses,state,
+    group,actor,site:visible,bounds,poses,state,members,
     animate(dt,p,speed){
       visitor.set(p.x-group.position.x,p.y-group.position.y,p.z-group.position.z);
       visitor.applyAxisAngle(up,-angle);
@@ -117,7 +140,9 @@ function build(ctx,site,album){
       owner.visible=false;
       for(const shape of contacts)field.remove(shape);
       scene.remove(group);
-      freeProps(props);actor.release();
+      freeProps(props);
+      if(members)for(const p of members)p.body.release();
+      else actor.release();
     }
   };
   a.animate(0,player.pos,0);
@@ -144,7 +169,7 @@ export function neighbourhood(ctx,storage,show){
     }
     if(!high)for(const site of list){
       const d=(site.tx-x)**2+(site.tz-z)**2;
-      if(d>53**2||d<1.4**2||live.has(site))continue;
+      if(d>53**2||d<(troupes[site.kind]?3.8:1.4)**2||live.has(site))continue;
       const a=build(ctx,site,album);
       if(a){live.set(site,a);changed=true;}
     }
@@ -153,7 +178,7 @@ export function neighbourhood(ctx,storage,show){
       const circles=[];
       if(lantern?.cart){extras.push(lantern.cart.pose);circles.push(...lantern.cart.avoid);}
       for(const a of live.values()){
-        extras.push(a.poses);
+        extras.push(...a.poses);
         for(const [x,z,r] of a.bounds)circles.push(x,z,r+.262);
       }
       peds?.setPerformers?.(circles);
@@ -191,7 +216,10 @@ export function neighbourhood(ctx,storage,show){
     }
     if(!close||!playing||!sight(close.site,player))return false;
     focus=close;reader=null;
-    if(focus.site.kind==='diabolo'){
+    const show=troupes[focus.site.kind];
+    if(show){
+      if(!answer(focus.state,focus.pose,show))return true;
+    }else if(focus.site.kind==='diabolo'){
       if(!cue(focus.state))return true;
     }else if(focus.state.age<0||focus.state.age>1.88)focus.state.age=0;
     album.record(focus.site,time);
@@ -210,5 +238,6 @@ export function neighbourhood(ctx,storage,show){
   return {list,live,update,ring,album,afterFrame,extras,crowd,stoops,stands,lantern,
     get subject(){return close?.site;},
     get performance(){return close?.pose?.stage;},
+    get study(){return close?.site.kind==='chess'?close.pose:null;},
     dispose(){high=true;sync(player.pos);stands.dispose();stoops.clear();list.length=0;close=null;}};
 }
