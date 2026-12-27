@@ -12,8 +12,8 @@ const V = (r, g, b) => new THREE.Vector3(r, g, b);
 const DAY = {
   sunDir: V(-0.38, 0.7, 0.6).normalize(),
   sun: V(0.8, 0.73, 0.62),
-  sky: V(0.5, 0.56, 0.66),
-  gnd: V(0.34, 0.33, 0.32),
+  sky: V(0.578, 0.605, 0.663),
+  gnd: V(0.405, 0.374, 0.353),
   fog: V(0.76, 0.84, 0.93),
   zenith: V(0.2, 0.43, 0.8),
 };
@@ -46,6 +46,7 @@ export const env = {
   uShowPalette: { value: 1 },
   // how much snow has settled, 0..1 (the Christmas edition: see xmas.js)
   uSnow: { value: 0 },
+  uAutumn: { value: 0 },
   uDistrict: { value: 0 },
   uPaving: { value: null }, uPavingOn: { value: 0 },
 };
@@ -181,7 +182,9 @@ vec2 showAt(vec2 xz) {
 // the ground, fading up the walls, weaker on faces that do not look up.
 vec3 streetLight(vec3 wp, vec3 n) {
   if (uNight <= 0.001) return vec3(0.0);
-  vec3 l = texture2D(uStreet, (wp.xz - uStreetBox.xy) * uStreetBox.zw).rgb;
+  vec2 streetUV=(wp.xz - uStreetBox.xy) * uStreetBox.zw;
+  vec3 l = texture2D(uStreet, streetUV).rgb;
+  l *= 1.-smoothstep(.435,.499,max(abs(streetUV.x-.5),abs(streetUV.y-.5)));
   l /= 1.0 + 0.55 * max(l.r, max(l.g, l.b)); // where many lamps overlap (junctions, Times Square) the eye has adapted: no burnt-out patches
   return l * (uNight * exp(-max(wp.y - 5.0, 0.0) / 7.0) * (0.5 + 0.5 * n.y));
 }
@@ -195,10 +198,20 @@ float hash21(vec2 p) {
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
 }
+// At Inwood distances fract(456.*metres) can collapse to just 0 or
+// 0.5. Mix the *integer* cell corners in parallel, then interpolate.
+// The continuous colour choices for the windows use their original hash.
 float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
+  highp uvec2 i = uvec2(ivec2(floor(p)));
+  highp uvec4 h = (i.x + uvec4(0u,1u,0u,1u)) * 2246822519u;
+  h ^= (i.y + uvec4(0u,0u,1u,1u)) * 3266489917u;
+  h ^= h >> 16u;
+  h *= 2146121005u;
+  h ^= h >> 15u;
+  vec4 corner = vec4(h & 0x00ffffffu) * (1.0 / 16777216.0);
+  vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+  return mix(mix(corner.x,corner.y,f.x),mix(corner.z,corner.w,f.x),f.y);
 }
 float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
@@ -215,7 +228,8 @@ const vec3 SNOW = vec3(0.8, 0.85, 0.93);
 float snowOn(vec3 n, vec3 wp, float keep) {
   if (uSnow <= 0.001) return 0.0;
   float up = smoothstep(0.45, 0.85, n.y);
-  float drift = 0.5 * vnoise(wp.xz * 0.13) + 0.3 * vnoise(wp.xz * 0.9 + 7.0) + 0.2 * vnoise(wp.xz * 4.7 + 3.0);
+  vec2 r = mat2(.801,.599,-.599,.801) * wp.xz;
+  float drift = 0.54 * vnoise(r * 0.137) + 0.27 * vnoise(wp.xz * 0.81 + 7.0) + 0.19 * vnoise(r.yx * 4.7 + 3.0);
   float t = 1.0 - keep * uSnow;
   return up * smoothstep(t - 0.16, t + 0.16, drift * 0.9 + 0.05);
 }
@@ -237,7 +251,7 @@ vec3 snowNight(vec3 wp) {
 vec3 snowColour(vec3 wp, float dist) {
   float near = clamp(1.0 - dist / 140.0, 0.0, 1.0);
   float grain = vnoise(wp.xz * 9.0) - 0.5;
-  float glint = step(0.992, hash21(floor(wp.xz * 37.0 + 0.5 * sin(wp.zx * 3.1)))) * near * near * near;
+  float glint = step(0.992, hash21(mod(floor(wp.xz * 37.0 + 0.5 * sin(wp.zx * 3.1)),251.))) * near * near * near;
   return (SNOW * (1.0 + 0.07 * grain * near) + glint * 0.16) * snowNight(wp);
 }
 `;
@@ -331,7 +345,7 @@ export function buildingMaterial() {
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       attribute vec4 aUv;    // x: bays along the wall, y: height above ground (m), z, w: this tier's base and top (m)
-      attribute vec4 aInfo;  // x: per-building seed, y: 1 = roof, z: 1 = glass facade, w: style (+8 plant-floor screen, +16 Times Square screens), over 255
+      attribute vec4 aInfo;  // x: per-building seed, y: 1 = roof, z: 1 = glass facade, w: style (+8 plant-floor screen, +16 Times Square screens, +32 row house), over 255
       attribute vec2 aB;     // x: the whole building's top (m), y: width of one bay (m)
       varying vec3 vWorld, vNormal, vColor;
       varying vec4 vUv4, vInfo;
@@ -432,6 +446,8 @@ export function buildingMaterial() {
         vec3 view = toCam / dist;
         float seed = vInfo.x, roof = vInfo.y, glass = vInfo.z;
         float code = floor(vInfo.w * 255.0 + 0.5);
+        float house = step(31.5, code);
+        code -= 32.0 * house;
         float screens = step(15.5, code);
         code -= 16.0 * screens;
         float plant = step(7.5, code), style = code - 8.0 * plant;
@@ -497,7 +513,7 @@ export function buildingMaterial() {
           vec2 fr = f - slide;
           float opening = box(f, lo, hi, aa);
           float pane = box(fr, lo, hi, aa);
-          float body = step(y, top - 0.9) * step(gf, y) * (1.0 - plant);  // parapets, the ground floor and plant floors have none
+          float body = step(y, top - 0.9) * step(gf * (1.0 - house), y) * (1.0 - plant);  // parapets, the ground floor and plant floors have none
           float cover = (hi.x - lo.x) * (min(hi.y, 1.0) - lo.y);
           win = mix(opening * pane, cover, lod) * body;
           float reveal = opening * (1.0 - pane) * body * near;
@@ -652,7 +668,7 @@ export function buildingMaterial() {
           }
 
           // ---- the ground floor: shop fronts, signs, doors, lobbies
-          if (y < gf && base < 0.5) {
+          if (y < gf && base < 0.5 && house < 0.5) {
             float yy = y / gf;
             float unit = u * 0.5, sid = floor(unit), sf = fract(unit);
             vec2 sa = vec2(fwidth(unit), fwidth(yy)) * 0.75 + 0.0015;
@@ -682,10 +698,19 @@ export function buildingMaterial() {
             // white wash of the office interior shader at the next junction.
             // Place lamps and shelving behind the pane in facade coordinates.
             vec2 streetAddress=westFifty(vWorld);
-            float nearbyStore=uDistrict*(1.-smoothstep(98.,163.,abs(streetAddress.y-25.)))*
-              smoothstep(-263.,-205.,streetAddress.x)*(1.-smoothstep(151.,221.,streetAddress.x));
+            float nearbyStore=max(1.-smoothstep(89.,148.,dist),uDistrict*(1.-smoothstep(98.,163.,abs(streetAddress.y-25.)))*
+              smoothstep(-263.,-205.,streetAddress.x)*(1.-smoothstep(151.,221.,streetAddress.x)));
+            shopCol*=1.-.48*uNight;
+            boardCol*=1.-.39*uNight;
             if(nearbyStore>.001){
               vec3 timber=h1<.38?vec3(.066,.165,.151):h1<.69?vec3(.252,.068,.043):vec3(.076,.094,.121);
+              timber=mix(timber,brand,.37*step(.57,pickC));
+              // An arcade, shutters and inset shelves remain below the
+              // contrast of the actual green OPEN lights at either side.
+              float shutter=step(.865,h2)*step(yy,.68);
+              float frames=step(.31,h1)*step(h1,.72);
+              float tubes=1.-smoothstep(.004,.016,abs(fract(sf*4.)-.5));
+              float halfTile=fract(yy*28.);
               vec3 bronze=vec3(.87,.57,.283),incandescent=vec3(1.,.637,.316);
               float power=mix(.19,1.,smoothstep(.05,.26,h2))*(.47+.53*uNight)*(.67+.52*h1);
               vec2 offset=vt.xy/max(.51,vt.z)*vec2(.111,.164);
@@ -715,7 +740,10 @@ export function buildingMaterial() {
               vec3 pilaster=mix(vec3(.242,.196,.157)*(.53+.51*(1.-uNight)),timber,trim);
               pilaster*=.9+.2*cos(sf*61.);
               pilaster+=bronze*line(yy,.922,.007,sa.y)*.64;
-              pane=mix(pane,timber*.72,metal)+bronze*relief*power*.7;
+              pane=mix(pane,timber*.72,max(tubes*frames,metal))+bronze*relief*power*.7;
+              vec3 slats=(.095+vec3(.072,.075,.064)*smoothstep(.13,.32,halfTile))*(.49+.46*light);
+              pane=mix(pane,slats+.087*shopRefl,shutter*(1.-smoothstep(.005,.044,sa.y)));
+              pane*=1.-.26*smoothstep(.51,.66,yy);
               float lintel=line(yy,.723,.004,sa.y)+line(yy,.876,.006,sa.y);
               vec3 fascia=timber*(.87+.55*power)+bronze*lintel*.96;
               float segments=step(.51,hash21(vec2(floor(sf*41.),sid+seed)));
@@ -832,6 +860,7 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
             base = mix(base, base * vec3(1.12, 1.06, 0.78), smoothstep(0.55, 0.8, fbm(vWorld.xz * 0.012 + 7.0)) * 0.5); // drier patches
           #elif SURFACE == 3
             // asphalt: grain, darker and lighter patches, a few sealed cracks
+            base *= mix(vec3(1.535,1.46,1.355),vec3(1.),max(uSnow,uNight));
             float grain = (vnoise(vWorld.xz * 31.0) - 0.5) * clamp(1.0 - eye / 22.0, 0.0, 1.0);
             float patches = vnoise(g * vec2(0.5, 0.07)) * 0.6 + vnoise(vWorld.xz * 0.045) * 0.4;
             base *= 0.9 + 0.2 * patches + 0.14 * grain;
@@ -870,6 +899,12 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
             divider *= 1.0 - smoothstep(0.33, 0.33 + ay / 9.0, fract(along / 9.0));
             // solid edge of the kerbside parking lane
             float edge = park > 0.0 ? 0.8 * (1.0 - smoothstep(0.06, 0.06 + ax, abs(abs(across) - park))) : 0.0;
+            if (park < 0.) {
+              float seam=1.-smoothstep(.055,.055+ax,abs(across+park));
+              float ends=(1.-smoothstep(.043,.043+ay,abs(mod(along,5.95)-2.96)))*
+                          (1.-smoothstep(.27,.30+ax,abs(across+park-.26)));
+              edge=max(seam,ends)*.67;
+            }
             paint = max(divider, edge) * open;
             // double yellow centre line on two-way streets
             float centre = (1.0 - oneWay) * open * (1.0 - smoothstep(0.06, 0.06 + ax, abs(abs(across) - 0.17)));
@@ -880,6 +915,35 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
             float stopStart = (1.0 - oneWay) * j0 * (1.0 - smoothstep(0.25, 0.25 + ay, abs(along - 9.3))) * step(across, 0.0);
             float stop = max(stopEnd, stopStart) * inLanes;
             if (stop > paint) { paint = stop; paintCol = vec3(0.86, 0.86, 0.83); }
+          }
+          // A mapped bike strip reserves its own kerb. The fourth component
+          // contains the side mask and half width, in metres, for these ways.
+          if(vMarkB.w < -64.0){
+            float code = floor(-vMarkB.w/64.);
+            float wing = mod(-vMarkB.w,64.);
+            float side = sign(across);
+            float activeSide = max(step(2.5,code),1.-step(0.4,abs(code-(1.5+.5*side))));
+            float room = min(1.94,wing*.48);
+            float inset = wing-abs(across);
+            float margin = min(inset-.09,room-inset);
+            float j0=mod(floor(flags/2.),2.), j1=mod(floor(flags/4.),2.);
+            float off = min(mix(80.,along,j0),mix(80.,len-along,j1));
+            float green = smoothstep(-ax,ax,margin)*activeSide*smoothstep(3.8,5.5,off);
+            base=mix(base,vec3(.155,.499,.394)*(.64+base.g),green*.80);
+            float border=1.-smoothstep(.032,.071+ax,abs(margin-.08));
+            vec2 q=vec2(inset-(room+.09)*.5,mod((along-len*.5)*mix(side,1.,mod(flags,2.))+11.,22.)-11.);
+            // A painted bicycle and directional chevron. No extra draw calls.
+            float aa=max(ax,ay);
+            float chevron=max(abs(q.x)-.43,abs(q.y+abs(q.x)*.82-1.54)-.072);
+            vec2 frame=vec2(q.x,abs(q.y));
+            float hoops=abs(length(frame-vec2(-.175,.548))-.226)-.039;
+            float tube=max(abs(frame.x*.79+frame.y*.61-.159)-.041,max(frame.y-.56,.006-frame.y));
+            float bar=max(abs(q.x-.17)-.047,abs(q.y)-.39);
+            float seat=max(abs(q.x-.305)-.05,abs(q.y+.276)-.103);
+            float handle=max(abs(q.x-.289)-.043,abs(q.y-.361)-.105);
+            float mark=min(min(chevron,hoops),min(min(tube,bar),min(seat,handle)));
+            float white=max(border,(1.-smoothstep(-.014,.016+aa,mark))*step(4.,len))*green;
+            if(white>paint){paint=white;paintCol=vec3(.91,.94,.88);}
           }
           // once a line is thinner than a pixel, fade it out rather than let it shimmer
           paint *= clamp(1.5 - max(ax, ay) * 3.0, 0.0, 1.0);
@@ -1120,12 +1184,16 @@ export function carMaterial(map, gloss = 0.25, glow = 0, snow = 0.85, bump = nul
             reflectance+=vec3(1.,.55,.239)*(.62*hall*under*closeShop+room*.48*step(4.63,wall.y))*(1.-sky)*(.28+.72*uNight);
             col+=reflectance*mask;
             col+=albedo*vec3(1.,.63,.37)*displayLight(vWorld,n)*uNight;
-            float red=smoothstep(.06,.32,.67*src.r-max(src.g,src.b))*step(.49,vLocal.y)*step(1.42,vLocal.z);
-            col+=vec3(.62,.036,.009)*red*uNight;
             #ifdef TRIMMED
               if(dist<35.)col=mix(col,trimBody(col,src,reflectance,cover),1.-smoothstep(25.,35.,dist));
+            #else
+              float red=smoothstep(.06,.32,.67*src.r-max(src.g,src.b))*step(.49,vLocal.y)*step(1.42,vLocal.z);
+              col+=vec3(.62,.036,.009)*red*uNight;
             #endif
           }
+          #ifdef TRIMMED
+            col=socketLights(col);
+          #endif
         #endif
         gl_FragColor = vec4(applyFog(col, dist), 1.0);
       }`,
@@ -1341,9 +1409,13 @@ export function glowMaterial() {
     polygonOffsetUnits: -2,
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
+      attribute float aSurfaceLamp;
       varying vec3 vColor;
       varying float vDist;
       void main() {
+        // A detailed model carries its own lenses. Keep the road fan, and
+        // collapse only its four distant proxy rectangles outside the view.
+        if(aSurfaceLamp>.5&&position.y>.1){gl_Position=vec4(2.,2.,2.,1.);return;}
         vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
         vColor = aColor;
         vDist = -mv.z;

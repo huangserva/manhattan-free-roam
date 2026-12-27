@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { flatMaterial } from './shaders.js';
 
 const QUEENSBORO = 'Queensboro Bridge';
-const SLAB_UNDERSIDE = 0.15 - 0.9; // addRibbon's raised offset minus addDeck's slab thickness
+const DECK_LIFT = 0.008;
+const SLAB_UNDERSIDE = DECK_LIFT - 0.9; // addRibbon's raised offset minus addDeck's slab thickness
 const PIER_SPACING = 32;
 const MERGE_DISTANCE = 13;
 const CELL = 48;
@@ -281,9 +282,9 @@ function addPiers(boxes, paths, decks, ground, water, towers) {
           right = Math.max(right, Math.min(14, q.offset + e.w * 0.43));
         }
         if (e.road.k === 0) {
-          const lower = clipHeight(e, 0.3, p.y - 0.75);
+          const lower = clipHeight(e, 0.3, p.y + SLAB_UNDERSIDE);
           if (lower) lowerRoads.push(lower);
-          const close = clipHeight(e, Math.max(0.3, capBase - 4.8 - 0.15), p.y - 0.75);
+          const close = clipHeight(e, Math.max(0.3, capBase - 4.8 - DECK_LIFT), p.y + SLAB_UNDERSIDE);
           if (close) lowClearance.push(close);
         }
       }
@@ -381,7 +382,7 @@ function queensboroProfile(ways, water) {
       upper = Math.max(upper, q.y);
       halfWidth = Math.max(halfWidth, Math.abs(q.offset) + e.w / 2 + 1.5);
     }
-    const bottom = lower + 0.15 - 0.35;
+    const bottom = lower + DECK_LIFT - 0.35;
     const clearance = Math.max(upper, Math.min(height, lower + 11)) + 8.5;
     let peak = 0;
     for (let i = 0; i < shores.length; i++) {

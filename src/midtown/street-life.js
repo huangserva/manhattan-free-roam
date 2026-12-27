@@ -23,9 +23,9 @@ export function visitors({player,people,peds,sites}){
   const staff=[];
   for(const o of sites)if([1,4,10,11,15,17].includes(o.id)){
     const c=Math.cos(o.heading),s=Math.sin(o.heading);
-    const u=[1,4,10].includes(o.id)?1.772:-.91,d=[1,4,10].includes(o.id)?-2.663:-1.576;
+    const u=o.mission?1.772:o.doorX+.684,d=o.mission?-2.663:-4.115;
     const x=o.x+c*u+s*d,z=o.z-s*u+c*d;
-    staff.push(Object.assign(character(o.id),{x,y:.067,z,h:Math.PI-o.heading+.24+(o.id%2?1:-1)*.35}));
+    staff.push(Object.assign(character(o.id===15?0:o.id),{x,y:.067,z,h:Math.PI-o.heading+.24+(o.id%2?1:-1)*.35}));
   }
   let prev=env.uTime.value;
   const free=(x,z,y=.05)=>!field.hit(x,z,y+.13,y+1.71,.264)&&!player.colliders.hit(x,z,y+.5,y+1.71,.268);
@@ -58,12 +58,12 @@ export function visitors({player,people,peds,sites}){
   wait(-94.03,46.063,0,10,-92.88,45.58,'taxi');
   wait(-93.08,46.18,1,4,-94.12,46.01,'taxi');
   wait(-89.67,48.054,5,0,-90.67,49.11,'cafe');
-  wait(-82.42,48.14,4,2,-81.36,48.04,'tickets');
-  wait(-81.51,48.089,1,10,-82.36,47.96,'tickets');
-  wait(-80.44,48.17,0,1,-79.56,48.8,'tickets');
-  wait(-79.59,48.038,2,5,-79.1,49.34,'tickets');
-  wait(-77.85,48.145,1,4,-78.36,48.67,'tickets');
-  wait(-76.87,48.096,5,0,-77.92,48.57,'tickets');
+  wait(-83.15,48.14,4,2,-81.36,48.04,'tickets');
+  wait(-82.21,48.089,1,10,-82.36,47.96,'tickets');
+  wait(-81.32,48.17,0,1,-79.56,48.8,'tickets');
+  wait(-80.21,48.038,2,5,-79.1,49.34,'tickets');
+  wait(-77.04,48.145,1,4,-78.36,48.67,'tickets');
+  wait(-76.13,48.096,5,0,-77.92,48.57,'tickets');
   wait(-76.65,46.11,0,11,-75.82,46.24,'matinee');
   wait(-75.643,46.27,2,8,-76.58,46.17,'matinee');
   wait(-74.79,46.016,1,3,-75.62,46.36,'matinee');
@@ -77,7 +77,7 @@ export function visitors({player,people,peds,sites}){
     [-146,30.26,3,1],[-136.24,30.85,0,1],[-121.26,30.88,2,-1],
     [-116.64,31.04,5,1],[-100.67,30.72,1,1],[-88.81,30.76,2,-1],[-63,30.87,3,1],
     [-42.48,31.14,5,-1],[29.31,32.07,2,1],[49.07,32.08,0,-1],
-    [57.26,32.14,4,1],[72.65,32.16,5,-1]]){
+    [56.04,32.14,4,1],[72.65,32.16,5,-1]]){
     wait(e,n,k,(k*3+4)%12,e+side,n+.33,'foyer');
     wait(e+side*.858,n+.27,(k+2)%6,(k+2)%12,e,n,'foyer');
   }

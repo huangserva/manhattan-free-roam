@@ -21,6 +21,7 @@ export async function avenue({city,faces,xmas,player,cars,traffic,loose,renderer
   const field=player.colliders.contacts;
   let before=performance.now();
   for(const face of faces){
+    if(face.site==='partition')continue;
     const {x0,x1,z0,z1,site,top,s:seed}=face,heading=Math.atan2(z1-z0,x0-x1);
     const c=Math.cos(heading),s=Math.sin(heading);
     const list=tenants(site,east((x0+x1)/2,(z0+z1)/2)),length=Math.hypot(x1-x0,z1-z0);
@@ -35,10 +36,11 @@ export async function avenue({city,faces,xmas,player,cars,traffic,loose,renderer
       const width=directory[id][5]*length/sum,m=run+.5*width;
       const x=x1+c*m,z=z1-s*m;
       const root=frame(group,x,0,z,heading);root.name=directory[id][0];
-      const context={x,z,heading,c,s,doors,parent:group,field,width,props:xmas.props,player,seed};
+      const entry={id,x,z,root,width,heading,name:directory[id][0],kind:directory[id][2]};
+      const context={site:entry,x,z,heading,c,s,doors,parent:group,field,width,props:xmas.props,player,seed};
       const bottom=boutique(root,kit,id,width,4.45,context);
       const upper=elevation(root,kit,id,width,top,directory[id][4],4.45,context);
-      sites.push({id,x,z,root,width,heading,bottom,upper});
+      sites.push(Object.assign(entry,{bottom,upper}));
       run+=width;
       if(performance.now()-before>15){
         await new Promise(resolve=>setTimeout(resolve,0));before=performance.now();
@@ -51,6 +53,10 @@ export async function avenue({city,faces,xmas,player,cars,traffic,loose,renderer
   group.userData.crossing=passers.intersection;
   group.userData.sidewalk=passers.walkers;
   group.userData.sites=sites;group.userData.doors=doors;
+  group.userData.inside=(pos,counter=false)=>{
+    for(const site of sites)if(counter?site.atCounter(pos):site.contains(pos))return site;
+    return null;
+  };
   group.userData.step=eye=>{
     plaza(eye);
     passers.step(eye);

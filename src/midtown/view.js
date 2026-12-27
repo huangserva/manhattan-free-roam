@@ -28,10 +28,13 @@ export function behindWall(box, eye, wall, near) {
 }
 
 export function winterView(scenery, avenue) {
-  const items = scenery.filter(item => item.role !== 'rig').map(item => item.node);
+  // The island is 20 km long. A single mesh from the Rockefeller display
+  // can contain a quarter million triangles even when it covers no pixel.
+  const items = scenery.filter(item=>item.role!=='rig').map(({node,role})=>({node,reach:role==='tree'?1200:
+    role==='balloon'?750:250}));
   const frame = new Frustum(), clip = new Matrix4(), transform = new Matrix4();
   const bounds = new Box3(), skipped = [];
-  function outside(node, eye, wall, near) {
+  function outside(node, eye, wall, near, reach) {
     const local = node.geometry.boundingBox;
     if (!local) return false;
     node.updateWorldMatrix(true, false);
@@ -42,7 +45,7 @@ export function winterView(scenery, avenue) {
         transform.premultiply(node.matrixWorld);
       } else transform.copy(node.matrixWorld);
       bounds.copy(local).applyMatrix4(transform).expandByScalar(.02);
-      if (frame.intersectsBox(bounds) && (!wall || !behindWall(bounds, eye, wall, near))) return false;
+      if (bounds.distanceToPoint(eye)<reach && frame.intersectsBox(bounds) && (!wall || !behindWall(bounds, eye, wall, near))) return false;
     }
     return true;
   }
@@ -54,8 +57,8 @@ export function winterView(scenery, avenue) {
       // Include the farthest corner of a shifted near plane (exposure jitter).
       const near = camera.near*Math.hypot(1, (1+Math.abs(m[8]))/m[0], (1+Math.abs(m[9]))/m[5]);
       const wall = avenue.on && avenue.mesh.userData.podium;
-      for (const node of items) {
-        if (node.layers.isEnabled(0) && outside(node, camera.position, wall, near)) {
+      for (const {node,reach} of items) {
+        if (node.layers.isEnabled(0) && outside(node, camera.position, wall, near, reach)) {
           node.layers.disable(0);
           skipped.push(node);
         }

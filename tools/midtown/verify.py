@@ -100,13 +100,20 @@ def run(browser, url, cfg):
         shops=page.evaluate((ROOT/'shops.js').read_text(encoding='utf-8'))
         result['shops']=shops
         print('shopfronts',shops['n'], 'open shops',shops['doors'], flush=True)
-        assert shops['n']==32 and shops['doors']==3
+        assert shops['n']==32 and shops['doors']==32
         for run in shops['all']:
             assert not any(run[k] for k in ('hit','camHits','camCar','wall')),run
             if run['pass']:
                 assert run['low']<-.65 and run['last']>1,run
             else:
                 assert run['low']>-.13,run
+        doors=page.evaluate((ROOT/'doors.js').read_text(encoding='utf-8'))
+        result['openDoors']=doors
+        print('walks to the counter and back',len(doors['routes']), 'failures',len(doors['failures']),flush=True)
+        assert doors['sites']==doors['doors']==32 and doors['missions']==3
+        assert len(doors['routes'])==64 and doors['cityMeshes']>0 and doors['rays']==288
+        assert doors['sightLines']==2304 and doors['streetChecks']>0 and doors['sideRays']==192
+        assert not doors['failures'],doors['failures']
         page.keyboard.press('4')
         motion=page.evaluate((ROOT/'motion.js').read_text(encoding='utf-8'))
         result['motion']=motion

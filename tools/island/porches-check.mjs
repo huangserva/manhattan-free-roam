@@ -1,0 +1,144 @@
+// Exercise the live facade builder on the game map. No browser, world
+// modifications, source extraction, downloads or stored test fixtures.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Colliders} from '../../src/collide.js';
+import {SolidField} from '../../src/contacts.js';
+import {expandCity} from '../../src/island/world.js';
+import {isRowHome} from '../../src/island/porches.js';
+import {walkFree} from '../../src/midtown/walkways.js';
+import {BlockBatch} from '../../src/midtown/blocks-geometry.js';
+import {frontages} from '../../src/midtown/blocks-fronts.js';
+
+const load=name=>JSON.parse(readFileSync('public/'+name+'.json','utf8'));
+const map=load('city'),core=map.buildings;
+const city=expandCity(map,load('island/island'),load('island/shops'),[]);
+const homes=city.buildings.filter(isRowHome);
+assert(homes.length>2000);
+assert(!core.some(isRowHome));
+assert(!homes.some(b=>b.gameShop||b.civic||b.ts||b.cr||!b.home));
+const c=new Colliders(city.buildings);
+const g=new BlockBatch(),field=c.contacts=new SolidField(),tiles=new Set(),edges=new Map();
+const tile=x=>Math.floor(x/58),key=(i,j)=>i*2048+j;
+for(const house of homes){
+  const p=house.p;
+  let x=Infinity,X=-Infinity,z=Infinity,Z=-Infinity;
+  for(let i=0;i<p.length;i+=2){
+    x=Math.min(x,p[i]);X=Math.max(X,p[i]);z=Math.min(z,p[i+1]);Z=Math.max(Z,p[i+1]);
+  }
+  for(let i=tile(x);i<=tile(X);i++)for(let j=tile(z);j<=tile(Z);j++)tiles.add(key(i,j));
+}
+for(const r of city.roads){
+  if(r.k!==0||r.c>2||r.w<4.25||r.y?.some(v=>v>.3))continue;
+  const p=r.p;
+  for(let i=0;i<p.length-2;i+=2){
+    const x=p[i],z=p[i+1],X=p[i+2],Z=p[i+3],len=Math.hypot(X-x,Z-z);
+    if(len<.12)continue;
+    const edge={x,z,ux:(X-x)/len,uz:(Z-z)/len,len,half:r.w/2,name:r.n};
+    for(let a=tile(Math.min(x,X)-30);a<=tile(Math.max(x,X)+30);a++)
+      for(let b=tile(Math.min(z,Z)-30);b<=tile(Math.max(z,Z)+30);b++){
+        const id=key(a,b);if(!tiles.has(id))continue;
+        if(!edges.has(id))edges.set(id,[]);
+        edges.get(id).push(edge);
+      }
+  }
+}
+let total=0,perry=0,tri=0,stepClearance=Infinity,checks=0;
+const counts={},errors=[];
+const bad=(type,r)=>{if(errors.length<12)errors.push([type,...r]);};
+const current={visible:true};
+const neighbourhood=new SolidField();
+const ux=Math.sin(1.3811),uz=-Math.cos(1.3811);
+function perryZone(x,z,margin=0){
+  const X=x+1842.85,Z=z-2359.45;
+  const u=X*ux+Z*uz,d=Z*ux-X*uz;
+  return u>-364-margin&&u<432+margin&&Math.abs(d)<11+margin;
+}
+for(const [id,roads] of edges){
+  const i=Math.round(id/2048),x0=i*58,z0=(id-i*2048)*58;
+  function street(x,z,nx,nz){
+    let best=18,r=null;
+    for(const s of roads){
+      const t=Math.max(0,Math.min(s.len,(x-s.x)*s.ux+(z-s.z)*s.uz));
+      const dx=s.x+s.ux*t-x,dz=s.z+s.uz*t-z,d=Math.hypot(dx,dz);
+      if(d-s.half>=best||(nx!==undefined&&dx*nx+dz*nz<d*.69))continue;
+      best=d-s.half;r=s;
+    }
+    return r?{...r,gap:best}:null;
+  }
+  const P=(u,d)=>[g.x+u*g.a-d*g.b,g.z+u*g.b+d*g.a];
+  const solids=[];
+  const B={g,street,stats:{shops:0,buildings:0,escapes:0,planters:0,rails:0,porches:0},
+    inside:(x,z)=>x>=x0&&x<x0+58&&z>=z0&&z<z0+58,
+    clear(u,d,r,y,Y){
+      const [x,z]=P(u,d);
+      if(y<2&&street(x,z)?.gap<r-.02)return false;
+      return !c.hitPoint(x,z,y+.02,Y)&&!field.hit(x,z,y+.03,Y,r);
+    },
+    solid(name,u,y,d,w,h,depth){
+      if(!['brownstone plinth','stoop handrail','stoop tread','areaway','flower box'].includes(name))return;
+      const [x,z]=P(u,d),yaw=-Math.atan2(g.b,g.a);
+      solids.push([name,x,y,z,w,h,depth,yaw,current]);
+      counts[name]=(counts[name]||0)+1;
+      if(name==='brownstone plinth'&&street(x,z)?.name==='Perry Street')perry++;
+      if(name==='brownstone plinth')return;
+      const n=Math.ceil(w/.3);
+      for(let k=0;k<=n;k++){
+        const [X,Z]=P(u+w*(k/n-.5),d+depth*.5),road=street(X,Z);
+        checks++;
+        const gap=road?.gap??Infinity;
+        if(name==='stoop tread')stepClearance=Math.min(stepClearance,gap);
+        if(gap<1.22)bad('curb',[name,X,Z,gap,road?.name]);
+        if(city.island.grid.reserved(X,Z,.15))bad('entrance',[name,X,Z]);
+      }
+    }
+  };
+  g.reset();
+  // Ignore unrelated shops and high-rises in this geometry test. The
+  // collision checks still use *all* the underlying building footprints.
+  const near={_cell:(x,z)=>c._cell(x,z)?.filter(id=>isRowHome(city.buildings[id])),
+    hitPoint:c.hitPoint.bind(c)};
+  frontages(B,city,near,x0,z0,58,[]);
+  total+=B.stats.porches;
+  tri+=g.count/2;
+  if(!g.p.subarray(0,g.count*3).every(Number.isFinite))bad('nonfinite',[x0,z0]);
+  for(const part of solids){
+    const s=field.box(...part);
+    if(!field.hit(s.x,s.z,s.y0,s.y1,.01))bad('collision',[s.x,s.z,s.name]);
+    if(perryZone(s.x,s.z,8))neighbourhood.box(...part);
+    field.remove(s);
+  }
+}
+// Follow the mapped sidewalks around Perry. Compare to the bare city
+// shell and use the pedestrian solver's actual lateral offsets.
+const route={contacts:neighbourhood,hitPoint:c.hitPoint.bind(c)};
+let sidewalk=0,detours=0,stalls=0;
+for(const r of city.roads){
+  if((r.k!==1&&r.k!==2)||r.y?.some(y=>y>.3))continue;
+  const p=r.p;
+  for(let i=0;i<p.length-2;i+=2){
+    const x=p[i],z=p[i+1],X=p[i+2],Z=p[i+3];
+    const len=Math.hypot(X-x,Z-z);
+    if(len<.3||!perryZone(x,z,len))continue;
+    const dx=(X-x)/len,dz=(Z-z)/len;
+    if(Math.abs(dx*ux+dz*uz)<.875)continue;
+    for(let d=0;d<=len;d+=.3){
+      const a=x+dx*d,b=z+dz*d;
+      if(!perryZone(a,b))continue;
+      const free=(w,o)=>[0,.47,.94].every(t=>walkFree(w,a-dz*o+dx*t,0,b+dx*o+dz*t));
+      if(!free(c,0))continue;
+      sidewalk++;
+      if(free(route,0))continue;
+      detours++;
+      if(![.36,.67,.98,1.29,1.6].some(o=>free(route,o)||free(route,-o))){
+        stalls++;
+        bad('sidewalk',[a,b]);
+      }
+    }
+  }
+}
+console.log(JSON.stringify({sidewalk,detours,stalls,homes:homes.length,total,perry,counts,checks,stepClearance,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+assert.equal(total,counts['brownstone plinth']);
+assert(perry>=15);
+assert.equal(errors.length,0);
+assert.equal(field.grid.size,0);

@@ -52,14 +52,14 @@ const names = {
 
 // A mark records the vicinity, not whether a building is in the photograph.
 // Several sites may qualify from the same viewpoint. Players pick the label.
-export function albumPlaces(landmarks) {
+export function albumPlaces(landmarks,icons=[]) {
   const list=[];
   const street = (id,zh,n,[x,y,z],reach) => list.push({
     id,zh,n,x,z,reach,placeType:'photo',special:true,
     ...(y>100 ? {altitude:y} : {})
   });
   street('west50','西 50 街','West 50th Street',grid(-138,47,0),34);
-  street('mercury','水星剧院','Mercury Theatre',grid(-39,47,0),28);
+  street('mercury','水星剧院','Mercury Theatre',grid(-78.53,47,0),28);
   street('gardens','天使长廊','Channel Gardens',grid(56,0,0),43);
   street('market','冬季市集','Winter Market',grid(4,23,0),26);
   street('deck','烟囱屋顶','Chimney Rooftop',[655.74,192,-289.43],33);
@@ -68,6 +68,9 @@ export function albumPlaces(landmarks) {
     if(!Object.hasOwn(names,tower.id))continue;
     const {x,z,id,h,L,W}=tower, [zh,n]=names[id];
     list.push({id,zh,n,x,z,h,reach:Math.hypot(L,W)/2+65,placeType:'photo'});
+  }
+  for(const {id,n,zh,x,z,h,view} of icons){
+    list.push({id:'isle-'+id,n,zh,x,z,h,reach:Math.max(72,Math.hypot(view[0],view[2])+28),placeType:'photo'});
   }
   return list;
 }

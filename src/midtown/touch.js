@@ -3,7 +3,7 @@ import './touch.css';
 
 // The pad, the look surface and held actions have independent pointer IDs.
 // All actions go through the same game functions as the keyboard.
-export function touchInput({player, winter, encounters, canvas, down, up}) {
+export function touchInput({player, winter, encounters, canvas, down, up, island}) {
   const pad = document.createElement('aside');
   pad.id = 'pad';
   pad.hidden = true;
@@ -31,6 +31,7 @@ export function touchInput({player, winter, encounters, canvas, down, up}) {
   // same touch land on Resume when the browser synthesises a click.
   const pause = control(head,'Escape','Ⅱ',L('暂停','Pause'));
   pause.addEventListener('click',()=>{ if (player.active) down('Escape'); });
+  const guide=island?.atlas?control(head,'KeyI',L('全岛','Guide')):null;
   const book = control(head,'KeyJ',L('手册','Notes'));
   const more = control(head,'menu','•••',L('操作和地点','Controls and places'));
   more.setAttribute('aria-expanded','false');
@@ -39,6 +40,7 @@ export function touchInput({player, winter, encounters, canvas, down, up}) {
   const knob = joy.firstElementChild;
   const actions = row('actions');
   const context = control(actions,'KeyQ','Q');
+  const cycle = control(actions,'KeyB',L('骑车','Bike'));
   const find = control(actions,'KeyK','K');
   const jump = control(actions,'Space',L('跳','Jump'));
   const enter = control(actions,'KeyE',L('上车','Drive'));
@@ -114,8 +116,24 @@ export function touchInput({player, winter, encounters, canvas, down, up}) {
     down(button.dataset.code);
     up(button.dataset.code);
   });
+  // Modal sheets open on the completed tap. Moving the controls out
+  // from under the finger on pointerdown may send a second, synthetic
+  // click to the puzzle. Preserve holds (flight, delivery, and timers).
+  const opensTrade=()=>player.mode==='walk'&&!player.cycling&&context.dataset.code==='KeyQ'&&island?.atTrade;
+  function tap(code){if(player.active){down(code);up(code);}}
+  guide?.addEventListener('click',()=>tap('KeyI'));
+  let pendingTrade=false;
+  context.addEventListener('click',()=>{
+    const shouldOpen=pendingTrade&&opensTrade();pendingTrade=false;
+    if(shouldOpen)tap('KeyQ');
+  });
+  context.addEventListener('pointercancel',()=>{pendingTrade=false;});
   pad.addEventListener('pointerdown', e => {
-    if (!player.active || e.target === pause || menu.contains(e.target)) return;
+    if (!player.active || e.target === pause || e.target===guide || menu.contains(e.target)) return;
+    if(e.target===context){
+      pendingTrade=!!opensTrade();
+      if(pendingTrade)return;
+    }
     e.preventDefault();
     if (joy.contains(e.target)) {
       if (walking !== null) return;
@@ -182,8 +200,10 @@ export function touchInput({player, winter, encounters, canvas, down, up}) {
     const select = !counter?.hidden && counter?.dataset.shop==='1';
     const journal = encounters.journal && !ride;
     const unpin = journal && encounters.selected === encounters.tracked;
-    const canEnter = car && player.speed<3 || walk && document.getElementById('prompt').classList.contains('show');
-    const tag = [player.mode,journal,unpin,select,canEnter,encounters.active,winter?.inShop].join('/');
+    const riding=player.cycling;
+    const shop=!!document.querySelector('.mh-street:not([hidden])')&&!!island?.shops?.length;
+    const canEnter = !riding&&(car && player.speed<3 || walk && document.getElementById('prompt').classList.contains('show'));
+    const tag = [player.mode,riding,shop,island?.modal,journal,unpin,select,canEnter,encounters.active,winter?.inShop].join('/');
     if (previous === tag) return;
     previous = tag;
     flip.hidden = !journal && !select;
@@ -196,14 +216,16 @@ export function touchInput({player, winter, encounters, canvas, down, up}) {
     fly.hidden = ride || car;
     sleigh.hidden = car;
     camera.hidden = !walk;
+    cycle.hidden=!walk||journal||select||!!winter?.inShop;
+    label(cycle,riding?L('下车','Off'):L('骑车','Bike'));
     context.hidden = car || journal;
     find.hidden = ride || (!journal && (!encounters.active || !!winter?.inShop));
-    context.dataset.code = ride ? 'KeyX' : 'KeyQ';
+    context.dataset.code = riding?'KeyL':ride ? 'KeyX' : 'KeyQ';
     label(book,journal?L('收起','Close'):L('手册','Notes'));
     label(enter,car?L('下车','Exit'):L('上车','Drive'));
     label(sleigh,ride?L('离开雪橇','Leave sleigh'):L('乘坐雪橇','Ride sleigh'));
-    label(jump,car?L('刹车','Brake'):walk?L('跳','Jump'):'↑');
-    label(context,ride?L('投递','Drop'):walk?'Q':'↓');
+    label(jump,car||riding?L('刹车','Brake'):walk?L('跳','Jump'):'↑');
+    label(context,riding?L('响铃','Bell'):ride?L('投递','Drop'):walk?'Q':'↓');
     label(find,journal?'K · '+(unpin?L('取消','Unpin'):L('追踪','Pin')):'K');
   }
   return {enabled:true, update, release};

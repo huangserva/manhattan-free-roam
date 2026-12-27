@@ -1,8 +1,9 @@
 import * as T from 'three';
-import {Batch,Bulbs,seeded,frame} from './batch.js';
+import {Batch,Bulbs,seeded} from './batch.js';
 import {directory} from './addresses.js';
 import {Glass} from './glasshouse.js';
-import {GLINT} from './winter-light.js';
+import {entrance,panels,connect} from './entrances.js';
+import {showroom} from './showrooms.js';
 import {carMaterial} from '../shaders.js';
 import {parts} from './elevation.js';
 import {title} from './signage.js';
@@ -94,64 +95,6 @@ function pilaster(b,x,h,tone,decorated){
   }
   if(decorated)for(const dx of [-.075,0,.075])b.box(x+dx,h*.53,.247,.032,h-.99,.037,0xc6af8d,-3);
 }
-function leaf(b,x,w,h,col,glass=true,level=.036){
-  b.box(x,level+h*.5,-.064,w,h,.076,col,-4,.097);
-  const width=(w-.17);
-  if(glass)b.box(x,level+h*.642,-.016,width,h*.54,.046,0x3b3227,.29,.21);
-  for(const left of [-1,1]){
-    const x1=x+width*.232*left;
-    b.box(x1,level+h*.189,-.017,width*.419,h*.277,.044,0x231e1b);
-    b.box(x1,level+h*.189,.013,width*.419-.054,h*.277-.056,.053,col,-4,.087);
-    if(!glass){
-      b.box(x1,level+h*.637,-.022,width*.419,h*.566,.052,ink);
-      b.box(x1,level+h*.637,.017,width*.419-.05,h*.566-.051,.048,col,-4,.088);
-    }
-    b.box(x+left*(w/2-.035),level+h/2,.006,.066,h,.083,col,-4,.06);
-  }
-  b.box(x,level+h*.346,.033,w,.059,.077,col,-4,.1);
-  b.box(x+w*.281,level+.991,.064,.079,.389,.014,brass,.01,.58);
-  b.orb(x+w*.281,level+1.01,.143,.061,.061,.064,gold,0,.58,8);
-  b.box(x,level+.066,.051,w-.112,.101,.02,brass,0,.39);
-}
-function doors(root,kit,id,w,colour,block,interactive,seed,ctx){
-  // A split pair of fully glazed pocket doors. Both the aperture and glass
-  // move, and a closed shop remains solid right up to the display pane.
-  const lefts=[],c=ctx.c,s=ctx.s,range=w*.5;
-  for(const side of [-1,1]){
-    const half=range-.006;
-    const leaf=frame(root,side*half/2,0,.03);
-    const b=new Batch(),g=new Glass();
-    for(const u of [-1,1])b.box(u*(half/2-.019),1.354,.0,.043,2.66,.057,brass,0,.36);
-    for(const y of [.107,2.638,1.045])b.box(0,y,0,half,.081,.065,colour,.04,.19);
-    b.tube(-side*.213,1.029,.074,-side*.213,1.45,.074,.022,gold,.015,.55);
-    g.pane(0,1.36,0,half,2.61,.3,0);g.build(leaf,kit.shop,true);
-    parts(b,leaf,kit,'Sliding brass and glass door',false);
-    lefts.push([leaf,side]);
-  }
-  const room={x:ctx.x,z:ctx.z,seed,id,progress:0,open(X,Z){
-    if(!ctx.parent.visible)return false;
-    const dx=X-ctx.x,dz=Z-ctx.z;
-    const u=Math.abs(dx*c-dz*s),v=dx*s+dz*c;
-    return v> -4.19&&v<.18&&u<ctx.width*.5-.205&&(v<-.21||u<range*room.progress-.016);
-  }};
-  ctx.player.colliders.doors.push(room);
-  const leaves=[];
-  for(const side of [-1,1])leaves.push(block('glass door',side*range*.5,.039,0,range,2.65,.095));
-  interactive.push({room,update(){
-    const p=ctx.player.pos,dx=p.x-ctx.x,dz=p.z-ctx.z,along=dx*c-dz*s,depth=dx*s+dz*c;
-    const near=ctx.player.mode==='walk'&&p.y<4.4&&Math.abs(along)<1.61&&depth> -3.42&&depth<2.143;
-    const now=kit.uniforms.time.value;
-    const dt=Math.min(.06,Math.max(.0,now-(room.time??now-.03)));room.time=now;
-    room.progress=T.MathUtils.clamp(room.progress+(near?1:-1)*dt*3.56,0,1);
-    const t=T.MathUtils.smoothstep(room.progress,0,1);
-    for(let i=0;i<2;i++){
-      const [leaf,side]=lefts[i],u=side*range*(.5+t);
-      leaf.position.x=u;leaves[i].x=ctx.x+c*u;leaves[i].z=ctx.z-s*u;
-    }
-  }});
-}
-
-
 export function boutique(root,kit,id,w,h,ctx){
   const [name,,kind,colour,style,,model]=directory[id],rng=seeded(72982+id);
   const b=new Batch(),l=new Bulbs(),f=new Batch(),glass=new Glass();
@@ -159,31 +102,33 @@ export function boutique(root,kit,id,w,h,ctx){
   const block=(label,x,y,z,width,height,depth,rot=0)=>{
     return ctx.field.box(label,wx+c*x+s*z,y,wz-s*x+c*z,width,height,depth,heading+rot,ctx.parent);
   };
-  const open=[1,4,10].includes(id),stoop=kind==='stoop',awning=['patisserie','cafe','florist'].includes(kind),
+  const layout=entrance(id,kind),{doorW,doorX,depth,floor,mission}=layout;
+  const stoop=kind==='stoop',awning=['patisserie','cafe','florist'].includes(kind),
     hotel=kind==='hotel',theatre=kind==='cinema',clockshop=kind==='clock';
   const panel=style==='deco'?0xd9c5a6:style==='stone'?0xbdac92:style==='loft'?0x634b39:0xaa8a69;
-  const edge=w*.5-.345,doorW=open?1.948:stoop?1.62:hotel?2.56:1.53;
-  const centre=open||hotel||theatre||stoop||clockshop||w<6;
-  const doorX=centre?0:(id%2?1:-1)*(edge-doorW*.5-.19);
-  const sections=[];
+  const edge=w*.5-.345,sections=[];
   const signZ=.296,signY=3.678;
-  // The west row is a shallow historic lot. Its rear polygon is 4.57 m
-  // back; keep shelving entirely inside it, out of the next OSM building.
-  const depth=open?4.323:2.174;
-  const interactive=ctx.doors;
   // Deep shop shell and recessed thresholds, with enclosed end walls.
-  b.box(0,.032,-depth*.5,w,.062,depth+.186,wood,-4);
-  b.box(0,h-.342,-depth*.5,w,.278,depth+.051,0x745137,.08);
-  b.box(0,1.88,-depth,w,3.85,.163,kind==='books'?0x482518:colour,.145);
-  if(open){
-    block('stockroom wall',0,0,-depth+.04,w,4.38,.14);
-    block('shop ceiling',0,3.51,-depth*.5,w,.89,depth+.1);
-    // plank joints stop at the doorway
-    for(let u=-edge;u<edge;u+=.27)f.box(u,.064,-depth*.5,.011,.004,depth,0x231913);
-  }
+  b.box(0,floor*.5,-depth*.5,w,floor,depth+.186,wood,-4);
+  block(stoop?'apartment floor':'shop floor',0,0,-depth*.5,w,floor,depth+.182);
+  b.box(0,3.954,-depth*.5,w,.908,depth+.103,stoop?0x745442:0x655343,.058);
+  // An uninterrupted ceiling hides the upper-storey shell at low angles.
+  // The moulded cornice returns down both party walls.
   for(const d of [-1,1]){
-    b.box(d*(w*.5-.081),h/2,-depth*.5,.16,h,depth,panel,-3);
-    if(open)block('party wall',d*(w*.5-.081),0,-depth*.5,.16,h,depth);
+    f.box(d*(w*.5-.233),3.397,-depth*.5,.153,.211,depth-.042,wood,-4);
+    f.box(d*(w*.5-.284),3.317,-depth*.5,.099,.047,depth-.083,brass,.061,.31);
+    const z=d<0?-depth+.15:-.144;
+    f.box(0,3.402,z,w-.318,.213,.203,wood,-4);
+    f.box(0,3.331,z-d*.091,w-.36,.047,.069,brass,.075,.334);
+  }
+  b.box(0,1.942,-depth,w,3.944,.163,kind==='books'?0x482518:colour,.145);
+  block('stockroom wall',0,0,-depth+.04,w,4.38,.14);
+  block('shop ceiling',0,3.51,-depth*.5,w,.89,depth+.1);
+  // plank joints stop at the doorway
+  for(let u=-edge;u<edge;u+=.27)f.box(u,floor+.001,-depth*.5,.011,.004,depth,0x231913);
+  for(const d of [-1,1]){
+    b.box(d*(w*.5-.132),h/2,-depth*.5,.264,h,depth,panel,-3);
+    block('party wall',d*(w*.5-.132),0,-depth*.5,.264,h,depth);
     pilaster(b,d*(w*.5-.181),h,panel,hotel||theatre||style==='stone');
     block('pier',d*(w*.5-.181),0,.084,.36,h,.39);
   }
@@ -232,7 +177,7 @@ export function boutique(root,kit,id,w,h,ctx){
       for(const k of [-.48,.07,.61])b.box(tx,1.92+k,.254,1.173,.044,.039,colour);
       for(let k=0;k<=8;k++)b.box(tx-.6+k*.15,1.08,.445,.021,.772,.023,iron);
       b.box(tx,1.447,.434,1.32,.041,.049,iron);
-      block('brownstone',tx,0,.104,edge-.62,3.31,.277);
+      block('brownstone',tx,0,-.094,edge-.62,3.31,.672);
     }
     for(let n=0;n<3;n++){
       const height=.18*(3-n)+.035;
@@ -246,7 +191,7 @@ export function boutique(root,kit,id,w,h,ctx){
       b.orb(d*slab,.994,.954,.071,.071,.071,brass,0,.34);
       block('handrail',d*slab,.05,.54,.079,1.21,.91);
     }
-    b.box(0,1.872,.117,1.635,2.525,.338,id===5?0x7e1e1f:colour,-4,.123);
+
   }else{
     for(const [x0,x1] of [[-edge,doorX-doorW*.5-.079],[doorX+doorW*.5+.079,edge]]){
       const span=x1-x0;if(span<.34)continue;
@@ -263,17 +208,11 @@ export function boutique(root,kit,id,w,h,ctx){
       }
       for(const dy of [.52,2.735,3.132])b.box(mid,dy,.064,span,.068,.126,colour,-4,.13);
       if(awning)canopy(b,l,mid,3.084,span-.011,id,colour,kind,block);
-      if(open&&(id===1||id===4)&&span>2.2&&mid>0){
+      if((id===1||id===4)&&span>2.2&&mid>0){
         print(kit,root,id===1?'reading':'railway',x0+.5*span/n,1.682,.062,.89,.481,0,.32,[512,256],true);
       }
       if(!hotel&&!theatre&&w>6)garland(f,l,mid,awning?2.672:2.93,span-.2,awning?1.106:.2,rng);
       block('display window',mid,.0,.043,span+.118,3.354,.195);
-    }
-    if(open)doors(root,kit,id,doorW,colour,block,interactive,ctx.seed,ctx);
-    else{
-      leaf(b,doorX,doorW,2.643,colour,true);
-      glass.pane(doorX,1.72,.038,doorW-.165,1.427,.315,.75);
-      block('door',doorX,0,0,doorW,3.31,.173);
     }
     b.box(doorX,.047,.169,doorW,.09,.371,0x857a67,-3);
     b.box(doorX,2.978,-.036,doorW,.456,.149,0x6b4c27,.41);
@@ -281,19 +220,23 @@ export function boutique(root,kit,id,w,h,ctx){
   }
   for(const d of [-1,1]){
     b.box(doorX+d*(doorW*.5+.029),1.625,.065,.123,3.23,.183,colour,-4,.163);
-    const u=centre?doorX+d*(doorW*.5+.06):d*(w/2-.201);
-    const v=centre?stoop?.567:.372:.494;
-    lantern(b,l,u,centre?2.171:2.155,v);
+    const u=doorX+d*(doorW*.5+.105);
+    const v=stoop?.567:.472;
+    lantern(b,l,u,2.171,v);
     block('wall lantern',u,1.949,v,.231,.545,.244);
   }
   b.box(doorX,2.704+.454*Number(stoop),.138,doorW+.316,.119,.321,colour,-4,.16);
   const displays=[];
-  dress({id,root,b,f,l,sections,depth,kind,colour,block,kit,open,w,hotel,theatre,stoop,model,rng,doorX,displays});
+  const fittings={id,root,b,f,l,sections,kind,colour,block,kit,w,hotel,theatre,stoop,model,rng,displays,...layout};
+  dress(fittings);
+  const details=mission?null:showroom(fittings);
   if(theatre||hotel)marquee({root,kit,id,b,f,l,block,w,colour,hotel,theatre,sections});
   if(stoop)brownstone({root,kit,id,b,f,l,w,panel,colour,doorW,block,displays});
+  const bind=panels(b,glass,layout,id===5?0x87201e:colour);
   const main=parts(b,root,kit,name+' • casing and lights'),small=parts(f,root,kit,name+' • merchandise and garlands',true,false);
   if(l.s.length)l.build(root,.28,.56);
-  glass.build(root,kit.shop,true);
+  const panes=glass.build(root,kit.shop,true);
+  connect(ctx.site,ctx,layout,block,bind(main,panes),kit.uniforms.time);
   const pieces=[];
   for(const {file,x,y,z,height,maxW,maxD,angle} of displays){
     const prop=ctx.props.get('xmas_'+file+'_hd.glb');
@@ -304,11 +247,12 @@ export function boutique(root,kit,id,w,h,ctx){
     if(!mat){mat=carMaterial(prop.map,.24,.626,0,prop.bump);kit.models.set(prop.file,mat);}
     const mesh=new T.Mesh(prop.geo,mat);
     mesh.name='Meshy • '+prop.file;mesh.position.set(x,y,z);mesh.rotation.y=angle;
-    mesh.scale.setScalar(scale);root.add(mesh);pieces.push(mesh);mesh.layers.enable(7);
-    if(open)block('display '+file,x,y,z,prop.size.x*scale,prop.size.y*scale,prop.size.z*scale,angle);
+    mesh.scale.setScalar(scale);root.add(mesh);pieces.push({mesh,reach:z< -1.55&&!mission?18:36});mesh.layers.enable(7);
+    block('display '+file,x,y,z,prop.size.x*scale,prop.size.y*scale,prop.size.z*scale,angle);
   }
   return distance=>{
     if(small)small.visible=distance<45;
-    for(const o of pieces)o.visible=distance<36;
+    if(details)details(distance);
+    for(const piece of pieces)piece.mesh.visible=distance<piece.reach;
   };
 }

@@ -256,6 +256,9 @@ export class People {
         mesh.count = 0;
         mesh.frustumCulled = false;
         this.scene.add(mesh);
+        // Keep the single player's original rig for live pedal and grip IK.
+        // The instanced walking crowd continues to use the baked textures.
+        if (name === 'player') this.rider = gltf.scene;
         this.models.set(name === "player" ? PLAYER_KIND : next++, { mesh, anim, clips: baked.clips, name });
         loaded.push(name);
       } catch (err) {

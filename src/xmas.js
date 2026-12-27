@@ -57,12 +57,14 @@ function snowfall({ count, box, size, fall, alpha, seed }) {
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...env, uBox: { value: box }, uSize: { value: size }, uFall: { value: fall }, uAlpha: { value: alpha }, uPx: { value: 450 } },
+    uniforms: { ...env, uShopFrame: { value: new THREE.Vector4(0,0,1,0) }, uShopBounds: { value: new THREE.Vector4(0,0,0,0) },
+      uBox: { value: box }, uSize: { value: size }, uFall: { value: fall }, uAlpha: { value: alpha }, uPx: { value: 450 } },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
       attribute vec3 aSeed; // size, phase, speed
       uniform float uTime, uBox, uSize, uFall, uPx, uSnow;
+      uniform vec4 uShopFrame,uShopBounds;
       varying float vAlpha;
       varying vec3 vWorld;
       void main() {
@@ -86,8 +88,18 @@ function snowfall({ count, box, size, fall, alpha, seed }) {
         if(vWorld.y<4.58){
           vec2 d=vWorld.xz-vec2(465.,-239.5);
           float e=dot(d,vec2(.8746,.4848)),n=dot(d,vec2(.4848,-.8746));
-          if(e>-193.&&e< -27.8&&n>48.685+.0018*(e+155.)&&n<54.1)vAlpha=0.;
+          if(e>-193.&&e< -27.8&&n>48.685+.0018*(e+155.)&&n<55.24)vAlpha=0.;
+          if(e>25.&&e<85.668&&n>50.108+.00332*(e-25.)&&n<56.3)vAlpha=0.;
+          if(e>25.4&&e<84.7&&n<30.355+.01104*(e-25.4)&&n>24.5)vAlpha=0.;
+          if(e> -193.6&&e< -172.5&&n>24.&&n<30.51)vAlpha=0.;
+          if(e>78.77&&e<84.98&&((n>12.55&&n<27.68)||(n> -26.61&&n< -11.45)))vAlpha=0.;
           if(e> -172.6&&e< -33.&&n<29.-.00394*(e+102.795)&&n>24.)vAlpha=0.;
+        }
+        // One extra streamed room can move anywhere on the island.
+        if(vWorld.y>=uShopBounds.x&&vWorld.y<uShopBounds.y){
+          vec2 d=vWorld.xz-uShopFrame.xy;
+          float u=dot(d,vec2(uShopFrame.z,-uShopFrame.w)),v=dot(d,uShopFrame.wz);
+          if(abs(u)<uShopBounds.z&&v> -uShopBounds.w&&v<.01)vAlpha=0.;
         }
         gl_Position = projectionMatrix * mv;
       }`,
@@ -445,40 +457,94 @@ function streetTreeLights(scene, city, trees) {
       bands.get(k).push(a);
     }
   }
-  const data = city.trees, r = rnd(77), PER = 46, street = [];
+  const data = city.trees, PER = 46, street = [];
   for (let i = 0; i < data.length / 3; i++) {
     const x = data[3 * i], z = data[3 * i + 1];
     if (bands.get(band(z))?.some((a) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1 && inside(a.p, x, z))) continue;
-    street.push(i);
+    if (data[3 * i + 2] > 0) street.push(i);
   }
-  const places = new Float32Array(street.length * PER * 3), colours = new Float32Array(places.length);
-  const warm = [1.0, 0.74, 0.38], cool = [0.8, 0.9, 1.0];
-  let cursor = 0;
-  for (const i of street) {
-    const x = data[3 * i], z = data[3 * i + 1];
-    const h = (trees && trees.heights && trees.heights[i]) || 10 * (data[3 * i + 2] || 1);
-    const tone = r() < 0.14 ? cool : warm;
-    for (let k = 0; k < PER; k++) {
-      if (k < 8) {
-        // wound up the trunk
-        const a = (k / 8) * 11 + i;
-        places[cursor] = x + Math.cos(a) * 0.5;
-        places[cursor + 1] = 0.5 + (k / 8) * h * 0.34;
-        places[cursor + 2] = z + Math.sin(a) * 0.5;
-      } else {
-        // draped over the outside of the crown
-        const a = r() * 6.283, v = r() * 1.7 - 0.7, s = Math.sqrt(Math.max(1 - v * v, 0)), out = 0.92 + 0.14 * r();
-        places[cursor] = x + Math.cos(a) * s * h * 0.27 * out;
-        places[cursor + 1] = h * 0.62 + v * h * 0.3 * out;
-        places[cursor + 2] = z + Math.sin(a) * s * h * 0.27 * out;
+  // Keep a seed for each tree, not an island's worth of vertices.
+  // Skip the earlier trees' draws, so walking away and returning, or
+  // exporting all the lights, gives the same winding and twinkle phase.
+  const bulbsAt = (ids) => {
+    const count = (ids ? ids.length : street.length) * PER;
+    const places = new Float32Array(count * 3), colours = new Float32Array(count * 3);
+    const seeds = ids && new Float32Array(count);
+    const warm = [1.0, 0.74, 0.38], cool = [0.8, 0.9, 1.0];
+    let cursor = 0;
+    for (let row=0; row<count/PER; row++) {
+      const index = ids ? ids[row] : row, i = street[index];
+      const r = rnd(77 + Math.imul(index * (1 + 3 * (PER-8)), 0x6d2b79f5));
+      if (seeds) {
+        const twinkle = rnd(street.length * PER + 7 + Math.imul(index * PER, 0x6d2b79f5));
+        for (let v=0; v<PER; v++) seeds[row * PER + v] = twinkle();
       }
-      colours.set(tone, cursor);
-      cursor += 3;
+      const x = data[3 * i], z = data[3 * i + 1];
+      const h = (trees && trees.heights && trees.heights[i]) || 10 * (data[3 * i + 2] || 1);
+      const tone = r() < 0.14 ? cool : warm;
+      for (let k = 0; k < PER; k++) {
+        if (k < 8) {
+          // wound up the trunk
+          const a = (k / 8) * 11 + i;
+          places[cursor] = x + Math.cos(a) * 0.5;
+          places[cursor + 1] = 0.5 + (k / 8) * h * 0.34;
+          places[cursor + 2] = z + Math.sin(a) * 0.5;
+        } else {
+          // draped over the outside of the crown
+          const a = r() * 6.283, v = r() * 1.7 - 0.7, s = Math.sqrt(Math.max(1 - v * v, 0)), out = 0.92 + 0.14 * r();
+          places[cursor] = x + Math.cos(a) * s * h * 0.27 * out;
+          places[cursor + 1] = h * 0.62 + v * h * 0.3 * out;
+          places[cursor + 2] = z + Math.sin(a) * s * h * 0.27 * out;
+        }
+        colours.set(tone, cursor);
+        cursor += 3;
+      }
     }
-  }
-  const lights = fairyLights(places, colours, { size: 0.14, power: 2.0, twinkle: 0.3, day: 0.05 });
+    return {places, colours, seeds};
+  };
+  // Off-line exporters request this once. Never allocate it during play.
+  Object.defineProperty(strings, 'street', {enumerable:true, configurable:true, get(){
+    return {...bulbsAt(null), origin:[0,0,0], radius:.07};
+  }});
+  const cell=128, cells=new Map(), key=(x,z)=>x*4096+z;
+  street.forEach((i,j)=>{
+    const id=key(Math.floor(data[3*i]/cell),Math.floor(data[3*i+1]/cell));
+    let ids=cells.get(id);
+    if(!ids) cells.set(id,ids=[]);
+    ids.push(j);
+  });
+  const lights = new THREE.Group(), nearby=new Map();
+  lights.name='Holiday tree lights';
+  const prototype = fairyLights(new Float32Array(0),new Float32Array(0),
+    {size:.14,power:2,twinkle:.3,day:.05,reach:285});
+  let cx=NaN,cz=NaN,high=false;
+  lights.userData.focus = (pos) => {
+    const x=Math.floor(pos.x/cell), z=Math.floor(pos.z/cell), far=pos.y>310;
+    if(cx===x && cz===z && high===far) return;
+    cx=x;cz=z;high=far;
+    for(const [id,t] of nearby) {
+      if(!far && Math.abs(x-t.x)<=4 && Math.abs(z-t.z)<=4) continue;
+      lights.remove(t.node);
+      t.node.geometry.dispose();
+      nearby.delete(id);
+    }
+    if(far)return;
+    for(let a=x-3;a<=x+3;a++)for(let b=z-3;b<=z+3;b++){
+      const id=key(a,b);
+      if(nearby.has(id)||!cells.has(id)) continue;
+      const {places,colours,seeds}=bulbsAt(cells.get(id));
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.BufferAttribute(places,3));
+      geometry.setAttribute('aColor',new THREE.BufferAttribute(colours,3));
+      geometry.setAttribute('aSeed',new THREE.BufferAttribute(seeds,1));
+      const node=new THREE.Points(geometry,prototype.material);
+      node.onBeforeRender=prototype.onBeforeRender;
+      node.renderOrder=20;
+      lights.add(node);
+      nearby.set(id,{x:a,z:b,node});
+    }
+  };
   scene.add(lights);
-  strings.street = { places: lights.geometry.attributes.position.array, colours: lights.geometry.attributes.aColor.array, origin: [0, 0, 0], radius: 0.07 };
   return lights;
 }
 
@@ -1258,6 +1324,16 @@ export async function createXmas({ scene, city, trees, bridge = null }) {
   const mid = snowfall({ count: 60000, box: 340, size: 0.17, fall: 2.8, alpha: 0.8, seed: 3 });
   const far = snowfall({ count: 70000, box: 1100, size: 0.55, fall: 3.2, alpha: 0.55, seed: 2 });
   scene.add(near, mid, far);
+  // Door at floor level, yaw rotates local +Z out into the street.
+  function shelter(door){
+    for(const layer of [near,mid,far]){
+      const {uShopFrame,uShopBounds}=layer.material.uniforms;
+      if(!door){uShopBounds.value.set(0,0,0,0);continue;}
+      const {x,y=0,z,yaw=0,width=7.2,height=4.2,depth=6}=door;
+      uShopFrame.value.set(x,z,Math.cos(yaw),Math.sin(yaw));
+      uShopBounds.value.set(y,y+height,width*.5,depth);
+    }
+  }
   const [tree, sleigh, pieces] = await Promise.all([rockefellerTree(scene), sleighRig(scene), cityPieces(scene)]);
   const treeLights = streetTreeLights(scene, city, trees);
   const drifts = poolDrifts(scene);
@@ -1266,7 +1342,7 @@ export async function createXmas({ scene, city, trees, bridge = null }) {
   return {
     scenery: [...placed,...standing],
     drifts, props: new Map(placed.filter(p => p.role === "prop").map(p => [p.model.file, p.model])),
-    tree, sleigh, pieces, treeLights, gifts, tour, snow: { near, mid, far },
+    tree, sleigh, pieces, treeLights, gifts, tour, snow: { near, mid, far, shelter },
     setSnow(v) {
       env.uSnow.value = v;
     },

@@ -154,7 +154,7 @@ export class Vehicle {
     }
     for (const off of [-this.len * 0.3, 0, this.len * 0.3]) {
       const u=x+sin*off,v=z-cos*off;
-      if(colliders.hit(u,v,this.y+.3,this.y+1.5,this.radius)
+      if((this.y<.5&&colliders.water?.(u,v)) || colliders.hit(u,v,this.y+.3,this.y+1.5,this.radius)
         ||colliders.contacts?.hit(u,v,this.y+.16,this.y+CAR_TYPES[this.type].h,this.radius))return true;
     }
     return false;

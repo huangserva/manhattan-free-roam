@@ -28,9 +28,11 @@
    s.keys.clear();
    all.push({id,third,u,hit,camHits,camCar,wall,low:+threshold.toFixed(2),last:+depth().toFixed(2),maxFeet:+maxFeet.toFixed(2),pass,path});
  }
- for(let id of [1,4,10]){
-   test(id,2.747,-2.71,true);test(id,2.747,-2.71,true,0,true);test(id,2.409,-1.7,false,2.02,true);
+ for(const {id,doorX,doorW} of R.sites){
+   test(id,2.343,-2.71,true,doorX);test(id,2.343,-2.71,true,doorX,true);
+   // Aim beyond the Mercury ticket queue. At the inner pane a shoulder
+   // can legitimately slide the visitor through the neighbouring doorway.
+   test(id,1.457,-1.7,false,id===7?3.43:doorX+doorW*.5+.6,true);
  }
- test(5,2.544,-1,false);test(5,2.544,-1,false,0,true);
  return {all, K:R.sites.map(o=>[o.id,o.x,o.z,o.width,o.heading]),n:R.sites.length,doors:R.doors.length};
 }

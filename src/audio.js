@@ -280,14 +280,20 @@ export class GameAudio {
       this.#gear = 0;
       this.#shiftUntil = 0;
       graph.engineGain.gain.setTargetAtTime(0, now, 0.06);
-      graph.roadGain.gain.setTargetAtTime(0, now, 0.08);
-      graph.tyreGain.gain.setTargetAtTime(0, now, 0.05);
+      const riding = state.mode === 'cycle' ? clamp(speed / 17.6, 0, 1) : 0;
+      if (riding) {
+        graph.roadFilter.frequency.setTargetAtTime(280 + 620 * riding, now, 0.1);
+        graph.tyreFilter.frequency.setTargetAtTime(1500 + 220 * riding, now, 0.1);
+        graph.tyreTone.frequency.setTargetAtTime(320 + 80 * riding, now, 0.06);
+      }
+      graph.roadGain.gain.setTargetAtTime(0.11 * riding, now, 0.08);
+      graph.tyreGain.gain.setTargetAtTime(state.handbrake ? .085 * riding : 0, now, 0.05);
     }
 
     const flying = state.mode === 'fly';
     const airborne = flying || (state.mode === 'walk' && !state.onGround);
     // Walking includes vertical speed, so the same layer swells naturally during a drop.
-    const airspeed = airborne ? clamp(speed / (flying ? 250 : 75), 0, 1) : 0;
+    const airspeed = state.mode === 'cycle' ? clamp(speed / 29, 0, 1) : airborne ? clamp(speed / (flying ? 250 : 75), 0, 1) : 0;
     const thin = altitude / (altitude + 370);
     graph.windGain.gain.setTargetAtTime(0.35 * airspeed ** 0.82 * (1 - 0.44 * thin), now, 0.11);
     graph.windHighpass.frequency.setTargetAtTime(65 + 285 * thin, now, 0.14);
@@ -415,6 +421,23 @@ export class GameAudio {
     filter.frequency.exponentialRampToValueAtTime(to, start + duration * 0.8);
     const offset = Math.random() * (source.buffer.duration - duration - 0.03);
     this.#voice(source, start, peak, attack, duration, filter, offset);
+  }
+
+  bikeBell() {
+    if (!this.#canPlay()) return;
+    const t = this.#context.currentTime + .009;
+    this.#noiseHit(t, 'bandpass', 2450, 1400, .13, .001, .047);
+    // A brass cup's two close resonances beat against each other after a tap.
+    for (const [f, level, length] of [[2185,.092,1.17],[2191,.047,.94],[5830,.018,.33]]) {
+      this.#tone(t+.005, 'sine', f, f, .02, level, .002, length);
+    }
+  }
+
+  bikeBump(impact) {
+    if (!this.#canPlay()) return;
+    const t = this.#context.currentTime + .009;
+    this.#tone(t, 'sine', 128, 48, .08, .19 * impact, .004, .14);
+    this.#noiseHit(t+.008, 'bandpass', 1600, 310, .22 * impact, .004, .15);
   }
 
   impact(strength) {

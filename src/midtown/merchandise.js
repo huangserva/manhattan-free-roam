@@ -1,7 +1,7 @@
 import {print} from './printshop.js';
 const walnut=0x542e1c,orange=0xf09743,brass=0xb9833b,book=[0x883828,0x174436,0x9e5832,0x264563,0xd1a168,0x411e26,0x796248,0x785241,0x402424];
 function pendant(b,l,x,z,y,k){
-  b.tube(x,3.46,z,x,y+.11,z,.014,0x372d26);
+  b.tube(x,3.514,z,x,y+.11,z,.014,0x372d26);
   b.tube(x,y,z,x,y+.222,z,.221,brass,.055,.39,10,.36);
   b.tube(x,y-.027,z,x,y+.014,z,.219,0xffcc83,.706);
   b.orb(x,y-.069,z,.107,.108,.107,0xffdb90,.824,0,8);
@@ -85,7 +85,7 @@ function stationer({b,f,root,kit,w,rear}){
     f.tube(-1.052,1.176,z-.057,-1.059,1.208,z-.066,.012,brass,.072,.39,7,.091);
   }
 }
-export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,hotel,theatre,stoop,model,rng,doorX,displays,id}){
+export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,mission,w,hotel,theatre,stoop,model,rng,doorX,displays,id}){
   if(stoop)return;
   const baker=kind==='patisserie'||kind==='cafe',bookseller=kind==='books';
   const rear=-depth+.152;
@@ -94,10 +94,16 @@ export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,ho
   for(let j=0;j<n;j++){
     const x=(j+.5-n*.5)*(w-.48)/n;
     b.box(x,1.84,rear,(w-.48)/n-.061,3.24,.088,bookseller?walnut:0x67422c,.135);
-    b.box(x,1.86,rear+.051,(w-.48)/n-.155,2.985,.057,bookseller?0x221814:baker?0xb87849:hotel?0x78573b:colour,.141);
-    if(j%2===id%2)pendant(b,l,x,Math.max(-2.245,rear+.673),2.46+rng()*.294,j);
+    b.box(x,1.86,rear+.051,(w-.48)/n-.155,2.985,.057,bookseller?0x221814:baker?0x915a3b:hotel?0x78573b:colour,.141);
+    if(j%2===id%2){
+      const z=Math.max(-2.245,rear+.673),h=2.46+rng()*.294;
+      if(mission||Math.abs(x-doorX)>1.79){
+        pendant(b,l,x,z,h,j);
+        block('pendant',x,h-.174,z,.441,.411,.441);
+      }
+    }
     if(id===10)continue;
-    if(open && Math.abs(x)<1.716){
+    if(mission && Math.abs(x)<1.716){
       const wide=(w-.48)/n;
       b.box(x,1.75,rear+.139,wide-.082,2.885,.1,0x3b2118,-4);
       for(const k of [-1,1])f.box(x+k*wide*.424,1.786,rear+.204,.03,2.7,.036,brass,.119,.18);
@@ -122,17 +128,26 @@ export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,ho
         if(bookseller)books(f,x,y+.024,rear+.209,(w-.78)/n-.061,rng);
         else for(let k=-1;k<2;k++){
           const u=x+k*.31;
-          f.tube(u,y+.06,rear+.162,u,y+.237,rear+.162,.117,k?0xefe4cd:0x5a3926,.19,.1);
+          f.tube(u,y+.06,rear+.162,u,y+.237,rear+.162,.117,k?0xb39877:0x5a3926,.076,.095);
           f.tube(u,y+.236,rear+.162,u,y+.287,rear+.162,.119,brass,.094,.22);
         }
       }
-    }else{
+    }else if(!mission&&(kind==='toys'||kind==='florist'||hotel)){
+      // Archival friezes are printed on the wall, not floating over an aisle.
+      if(j===0){
+        const width=Math.min(w-1.055,8.892);
+        b.box(0,1.712,rear+.126,width+.084,1.427,.107,brass,.064,.191);
+        b.box(0,1.712,rear+.182,width+.027,1.357,.036,walnut,-4);
+        const panel=hotel?'skyline':kind==='florist'?'herbarium':id===8||id===13?'alpine':'railmap';
+        print(kit,root,panel,0,1.712,rear+.207,width,1.314,0,.088,[1024,192]);
+      }
+    }else if(mission){
       b.box(x,1.79,rear+.111,(w-.45)/n*.83,1.225,.083,brass,.117,.22);
       b.box(x,1.79,rear+.16,(w-.45)/n*.78,1.139,.046,0x54261b,.219);
       b.box(x,1.79,rear+.195,(w-.45)/n*.674,1.037,.034,j%2?0x704c27:0x153739,.174);
     }
   }
-  if(open){
+  if(mission){
     block('shelving',0,.031,rear+.276,w-.31,3.0,.498);
     if(id===10)stationer({b,f,root,kit,w,rear});
     b.box(0,.081,-1.715,1.471,.029,3.1,id===10?0x174747:0x6a2420,.016);
@@ -159,7 +174,10 @@ export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,ho
     f.orb(-.212,1.034,-2.567,.058,.038,.058,walnut,-4,.11,12);
     f.box(.067,.804,-2.566,.241,.025,.141,0xf5dec7,.088,.05,.127);
     displays.push({file:id===4?'toy_train':id===1?'gift_box':'star_ball',x:.702,y:.789,z:-2.738,height:.692,maxW:.633,maxD:.51,angle:-.118});
-    for(const side of [-1,1])pendant(b,l,side*1.1,-1.429,2.697,1);
+    for(const side of [-1,1]){
+      pendant(b,l,side*1.1,-1.429,2.697,1);
+      block('pendant',side*1.1,2.523,-1.429,.441,.411,.441);
+    }
   }
   for(let j=0;j<sections.length;j++){
     const bay=sections[j],u=bay.x,span=bay.w;
@@ -170,7 +188,8 @@ export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,ho
     b.box(u,hi*.5,-.693,span-.122,hi,1.206,kind==='toys'?0x5a251c:walnut,-4,.085);
     b.box(u,hi-.038,-.721,span-.081,.109,1.291,baker?0xe4d0b4:0xa27847,.138,.29);
     b.box(u,hi-.143,-.097,span-.106,.022,.034,0xffc471,.58,.162);
-    if(open)block('display cabinet',u,.02,-.71,span-.079,hi,1.303);
+    const height=theatre?2.86:hotel?2.335:baker?1.635:kind==='florist'?1.601:hi+.428;
+    block('display cabinet',u,.02,-.71,span-.079,height,1.303);
     if(theatre||hotel)continue;
     const cap=Math.min(2.77,span-.261),mh=baker?.937:1.587;
     if(j===0){
@@ -199,7 +218,11 @@ export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,ho
     }
     for(let k=-1;k<2;k+=2){
       const x=u+span*.361*k;
-      if(span>2.4)pendant(b,l,x,-.525,2.543-.164*rng(),k);
+      if(span>2.4){
+        const h=2.543-.164*rng();
+        pendant(b,l,x,-.525,h,k);
+        block('pendant',x,h-.174,-.525,.441,.411,.441);
+      }
       if(bookseller &&span>2.8)books(f,x,hi+.016,-.623,.59,rng);
       if(!baker&&kind!=='florist'&&!bookseller&&span>2.51){
         for(let i=0;i<4;i++){
@@ -210,7 +233,7 @@ export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,ho
       }
     }
   }
-  if(bookseller&&open){
+  if(bookseller){
     for(const side of [-1,1]){
       const sx=side*(w*.5-.173);
       print(kit,root,side===1?'poster':'holiday',sx,1.935,-1.817,.787,1.237,-side*Math.PI*.5,.033,[512,832]);
@@ -220,11 +243,14 @@ export function dress({root,kit,b,f,l,sections,depth,kind,colour,block,open,w,ho
       }
     }
   }
-  if((bookseller||kind==='toys')&&sections.length&&open){
+  if(sections.length===2&&sections[1].w>.63&&!theatre&&!hotel){
     const tx=sections[1].x-sections[1].w*.5+.286;
     print(kit,root,'open',tx,1.119,-.038,.401,.175,0,.43,[400,168]);
     for(let x of [-.167,.167])f.tube(tx+x,1.19,-.047,tx+x,1.373,-.031,.007,brass);
   }
-  if(doorX!==0&&!open)pendant(f,l,doorX,-1.01,2.39,1);
+  if(doorX!==0){
+    pendant(f,l,doorX,-1.01,2.697,1);
+    block('pendant',doorX,2.523,-1.01,.441,.411,.441);
+  }
 }
 function goldTone(i){return i%2?0xf0c98a:0xdc9e47;}

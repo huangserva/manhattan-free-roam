@@ -1,0 +1,284 @@
+import {L} from '../lang.js';
+import {createTrades} from '../trades/index.js';
+import {streetStories} from '../passing/index.js';
+import {albumPlaces} from '../midtown/album-places.js';
+import {iconSites} from './icons-sites.js';
+import {districtAt,distance} from './boroughs.js';
+import {fieldBook,spotOf} from './passport.js';
+import {perry,courses,layout,onRoad,timeTrial,timeLabel} from './courses.js';
+import {markers} from './guidance.js';
+import {streetInk} from './ink.js';
+import {nextPrint,runIn} from './approach.js';
+import {rideJournal} from './journal.js';
+import {createAtlas} from './atlas.js';
+import {streetPanel} from './panel.js';
+
+const title=p=>L(p.zh||p.n,p.n);
+const num=n=>String(n).padStart(2,'0');
+export {perry};
+export function islandGame(ctx){
+  const {player,city,study,rooms,nav,cycle,leaveCar,toast,pause,start,nightNow,xmas,winter,useTouch}=ctx;
+  const shops=city.island?.shops||[];
+  const west=()=>study.avenue.mesh?.userData.sites||[];
+  let storage;
+  try{storage=localStorage;}catch{/* Some private sessions block storage entirely. */}
+  const book=fieldBook(shops,winter?west():[],storage,city.island?.prints);
+  const {wins,locations,found}=book;
+  const landmarks=albumPlaces(city.landmarks,city.island?iconSites:[]).filter(m=>m.altitude==null);
+  const plans=new Map();
+  const doc=document.body;
+  let atlas=null,trial=null,hunt=null,pending='',lastStamp=-1,wasTrial=0;
+  const stories=streetStories({...ctx,found,onFind(entry){
+    if(book.find(entry)){
+      panel.reveal(entry);
+      book.save();
+    }
+  }});
+  const journal=rideJournal(book.prints,book.ink,s=>{
+    const first=!book.printed.has(s.district.id);
+    if(book.stamp(s)){
+      book.save();panel.collect(s,first);
+      if(hunt&&hunt.district.id===s.district.id)nextStop();
+    }
+  });
+  const panel=streetPanel(ctx,book,stories,journal);
+  const printMarks=streetInk(ctx.scene,journal,book.ink);
+  const lines=markers(ctx.scene);
+  const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
+  const getPoint=place=>place?.spawn?spotOf(place):place;
+  nav.places.push(...locations.filter(s=>!s.mission).map(spotOf),
+    ...stories.entries.map(place=>({...place,reach:10,placeType:'story'})));
+  if(city.island){
+    nav.places.push(...book.prints,...book.districts.map(({x,z,zh,n})=>({x,z,zh,n,placeType:'district',reach:28})));
+  }
+  nav.wall=(x,z)=>player.colliders.hit(x,z,.4,1.85,.17)||player.colliders.water?.(x,z);
+  nav.drawSites=panel.pins;
+  function win(s){
+    const mark=book.win(s);
+    if(mark?.next){
+      nav.setDestination(spotOf(mark.next));
+      pending=L('第一站完成。出门后前往 ','First stop complete. Head for ')+mark.next.name;
+    }else if(mark?.finish){
+      nav.setDestination(null);
+      pending=title(mark.finish)+'  ·  '+L('委托完成','Delivered')+'  '+num(book.done.size)+' / '+book.jobs.length;
+    }else if(!pending) pending=s.name+L('  ·  已盖章','  ·  Stamped');
+  }
+  const trades=createTrades({onClose(){
+    start();
+    if(pending){ctx.audio?.door();toast(pending,3.2);pending='';}
+  },onWin:win});
+  function ride(first=false){
+    if(!player.startCycle()){
+      const reasons={
+        ground:L('回到平坦的街道再骑车。','Find level ground to ride.'),
+        water:L('岸边太近，先远离河水。','Move away from the water.'),
+        door:L('走到门外，再骑车。','Step outside before riding.'),
+        car:L('离车太近，挪到空地再骑。','Move clear of the car.'),
+        pedestrian:L('等行人走过再骑。','Give the pedestrian a moment.')
+      };
+      toast(reasons[cycle.reason]||L('车把两侧需要空间，挪两步再试。','Give the handlebars a little more room.'));
+      return false;
+    }
+    if(first){player.thirdPerson=false;player.update(0);}
+    nav.routeAge=9;
+    return true;
+  }
+  // Travelling, making a detour or trying a course never forfeits a stamp.
+  // A paid-off leg remains active until the player leaves or switches jobs.
+  function resetRoute(){
+    trial=null;hunt=null;nav.setDestination(null);
+  }
+  function cancel(){resetRoute();}
+  function abandon(){book.start(null);resetRoute();}
+  function guide(dest){
+    if(trial||hunt)resetRoute();
+    nav.setDestination(getPoint(dest));return true;
+  }
+  function weather(v,fall=false){
+    ctx.env.uAutumn.value=fall&&!v?1:0;
+    xmas.setSnow(v?1:0);
+    for(const n of ['near','mid','far'])xmas.snow[n].visible=!!v;
+  }
+  function go(dest,bike=false){
+    if(!dest||!Number.isFinite(dest.x)||!Number.isFinite(dest.z))return false;
+    if(player.mode==='drive'&&!leaveCar())return false;
+    if(player.mode==='sleigh')player.dismount();
+    player.stopCycle();
+    ctx.releaseControls();resetRoute();journal.reset();
+    player.mode='walk';player.vel.set(0,0,0);player.speed=0;
+    ctx.peds?.arrive(dest);ctx.traffic?.arrive(dest,bike?(dest.opening||108):0);
+    player.pos.set(dest.x,1.7,dest.z);
+    player.yaw=player.figure.h=dest.yaw??0;
+    player.pitch=dest.pitch??-.085;
+    player._follow=null;player.hideNear=false;player.onGround=true;player.figure.air=0;
+    study.update(player.pos);rooms?.update(0,player.pos,true);
+    player.thirdPerson=false;player.update(0);
+    study.update(player.camera.position);
+    if(bike&&!ride(true))return false;
+    if(book.target&&distance(book.target.spawn,dest)>4)guide(book.target);
+    return true;
+  }
+  const isFree=(x,z,r,dx,dz)=>{
+    if(!onRoad(x,z,r))return false;
+    const a=Math.atan2(dx,-dz);
+    // The wheel, bar and body checks already use each car's actual
+    // oriented footprint. A second, spherical car test used to forbid
+    // perfectly clear streets beside parallel parking bays.
+    return !cycle.obstacle(x,z,0,a);
+  };
+  function point(p){
+    const r=nav.streets.closest(p,{ground:true,prefer:'ride',filter:isFree});
+    if(!r||r.gap>260)return null;
+    return {...r,n:r.road.n||districtAt(r.x,r.z).n,placeType:'road',reach:9};
+  }
+  function spawnAt(p,bike){
+    const r=point(p);
+    if(!r)return false;
+    const d=distance(r,p);
+    if(p.yaw!=null&&d<12&&(!bike||p.placeType==='gate'||p===perry))r.yaw=p.yaw;
+    else if(d>4&&p.placeType==='photo')r.yaw=Math.atan2(p.x-r.x,r.z-p.z);
+    if(p.opening)r.opening=p.opening;
+    return go(r,bike);
+  }
+  function travel(p,bike){
+    if(!spawnAt(p,bike))return false;
+    if(p.placeType==='photo'&&distance(player.pos,p)>p.reach)guide(p);
+    return true;
+  }
+  function visit(site){
+    if(!go(site.spawn))return false;
+    if(site.mission){weather(true);nightNow(1);}
+    return true;
+  }
+  function begin(job,atDoor){
+    if(atDoor&&!visit(job.from))return false;
+    resetRoute();
+    book.start(job);
+    if(!atDoor)guide(job.from);
+    return true;
+  }
+  const blocked=(x,z,h)=>cycle.obstacle(x,z,0,h);
+  const opening=entry=>runIn(entry,point,blocked,nav.streets);
+  function approach(entry){
+    const p=opening(entry);
+    if(!p||!go(p,true))return false;
+    return guide(entry.placeType==='print'?entry:{...entry,reach:11,placeType:'story'});
+  }
+  function beginHunt(district,first){
+    const left=book.prints.filter(o=>o.district.id===district.id&&!book.ink.has(o.id));
+    if(!left.length)return false;
+    const p=player.vehicle||player.pos;
+    const target=first||nextPrint(book,nav.streets,distance(p,district)<950?p:district,player.yaw,district);
+    if(!target||!left.includes(target)||!approach(target))return false;
+    // Going past on foot must not finish a cycling objective.
+    hunt={district,target:{...target,reach:0},count:0,goal:Math.min(left.length,5)};
+    nav.setDestination(hunt.target);
+    toast(L('骑过紫色印章，下一站会自动出现。','Ride through each violet stamp. The next one appears as you go.'),3.4);
+    return true;
+  }
+  function nextStop(){
+    hunt.count++;
+    const {district,count,goal}=hunt;
+    const stop=count<goal&&nextPrint(book,nav.streets,player.pos,player.yaw,district);
+    if(stop){hunt.target={...stop,reach:0};nav.setDestination(hunt.target);}
+    else{
+      resetRoute();
+      toast(title(district)+L('  ·  漫骑完成  ','  ·  Trail complete  ')+count+'/'+goal,5);
+    }
+    ctx.audio?.bikeBell?.();
+  }
+  function planFor(course){
+    if(!plans.has(course.id))plans.set(course.id,layout(course,nav.streets));
+    return plans.get(course.id);
+  }
+  function race(course){
+    const plan=planFor(course);if(!plan)return false;
+    const first=plan.gates[0];
+    if(!spawnAt(first,true))return false;
+    trial=timeTrial(plan,player.pos,cycle.distance);wasTrial=0;
+    nav.setDestination(trial.gate);
+    return true;
+  }
+  function stopTime(){
+    if(!trial)return;
+    if(nav.dest===trial.gate)nav.setDestination(null);
+    trial=null;toast(L('计时结束。全岛地图可以重新出发。','Ride ended. Restart it in the city guide.'),2.25);
+  }
+  function timed(dt){
+    if(!trial)return;
+    if(nav.dest&&nav.dest!==trial.gate||nav.searching||!player.cycling)return stopTime();
+    const t=performance.now()/1000;
+    const state=trial.advance(player.pos,cycle.distance,wasTrial?t-wasTrial:dt,player.cycling);
+    wasTrial=t;
+    if(state==='cancel')stopTime();
+    if(state==='next'){
+      nav.setDestination(trial.gate);ctx.audio?.bikeBell?.();
+    }
+    if(state==='done'){
+      const {time,plan:{course}}=trial;
+      trial=null;nav.setDestination(null);
+      const best=book.logRun(course.id,time);
+      toast(title(course)+'  ·  '+timeLabel(time)+'   '+(best?L('个人最佳','Personal best'):L('全程完成','Finish')),5);
+      ctx.audio?.bikeBell?.();
+    }
+  }
+  function command(code){
+    if(code==='KeyI'&&atlas){atlas.open();return true;}
+    if(code==='KeyB'&&player.mode==='walk'){
+      if(player.cycling){player.stopCycle();stopTime();}else ride(true);
+      return true;
+    }
+    if(player.cycling&&code==='KeyL'){if(player.ringBell())stories.ring();return true;}
+    if(code==='KeyQ'&&rooms?.desk&&!rooms.desk.mission){
+      const t=rooms.desk;
+      pause();if(!trades.open(t))start();
+      return true;
+    }
+    if(/^Digit[1-6]$/.test(code)&&winter){
+      resetRoute();
+      if(code==='Digit1'||code==='Digit6'){nightNow(1);weather(true);}
+    }
+    return false;
+  }
+  function update(dt,hidden){
+    nav.riding=player.cycling;
+    const p=player.vehicle||player.pos;
+    const valid=active()&&!hidden;
+    stories.update(dt,!valid);
+    if(hunt&&nav.dest!==hunt.target)hunt=null;
+    if(valid&&player.cycling)journal.advance(player.pos,cycle.distance);
+    else if(!player.cycling)journal.reset();
+    if(valid){
+      const district=districtAt(p.x,p.z);
+      if((player.vehicle||player.pos.y<5)&&distance(p,district)<1680&&!player.colliders.water?.(p.x,p.z))book.mark(district);
+      if(rooms?.inside)book.visit(rooms.inside);
+      if(winter&&lastStamp!==winter.count){
+        for(const id of winter.stamps)book.win(book.sites.get('w'+id));
+        lastStamp=winter.count;
+      }
+      book.tick(dt,cycle.distance);
+    }
+    timed(dt);
+    printMarks(player.pos,valid&&player.cycling&&!trial&&!doc.classList.contains('no-hud'));
+    panel.update(dt,hidden,trial,hunt);
+    lines(ctx,valid&&player.mode==='walk'&&!rooms?.inside&&!doc.classList.contains('no-hud'),trial);
+  }
+  function pauseClock(){wasTrial=0;}
+  const api={command,update,journal,go,ride,trades,shops,courses,wins,book,stories,locations,landmarks,visit,begin,guide,cancel,abandon,planFor,race,
+    daylight:nightNow,weather,travel,approach,point,opening,beginHunt,pauseClock,
+    get hunt(){return hunt;},
+    get atTrade(){return !!rooms?.desk&&!rooms.desk.mission;},get atlas(){return atlas;},get trial(){return trial;},get modal(){return trades.active||atlas?.active;},
+    perry(){
+      if(!city.island)return false;
+      nightNow(0);weather(false,true);
+      if(!go(perry,true)&&!spawnAt(perry,true))return false;
+      return true;
+    }};
+  if(city.island){
+    if(book.target&&!nav.dest)guide(book.target);
+    atlas=createAtlas(ctx,api);
+    doc.classList.add('has-island');
+  }
+  window.addEventListener('pagehide',()=>book.flush());
+  return api;
+}

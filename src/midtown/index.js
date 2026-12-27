@@ -29,9 +29,17 @@ export function districtStudy({scene, city, xmas, camera, player, peds, original
   let stack, originalMaterial, localMaterial;
   function setAvenue(on){
     for(const f of faces){
-      const attr=f.geometry.attributes.position;
-      attr.setY(f.start,on?f.top:0);attr.setY(f.start+1,on?f.top:0);
-      attr.addUpdateRange(f.start*3,6);attr.needsUpdate=true;
+      // A shared internal wall may also be the taller volume's exterior
+      // above a setback. Remove only its ground-floor strip and keep the
+      // upstairs UVs exactly on the original storeys.
+      const {position,aUv}=f.geometry.attributes;
+      const join=f.site==='partition',base=on?(join?4.4:f.top):0;
+      position.setY(f.start,base);position.setY(f.start+1,base);
+      position.addUpdateRange(f.start*3,6);position.needsUpdate=true;
+      if(join){
+        aUv.setY(f.start,base);aUv.setY(f.start+1,base);
+        aUv.addUpdateRange(f.start*aUv.itemSize,2*aUv.itemSize);aUv.needsUpdate=true;
+      }
     }
     avenue.mesh.visible=avenue.on=on;
     player.colliders.visitors=player.visitors=on?avenue.mesh.userData.visitors:null;

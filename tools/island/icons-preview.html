@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Island architecture · in-engine survey</title>
+<style>
+html,body{background:#13202b;color:#f8f3ec;font:14px system-ui;margin:0;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;object-fit:contain}
+form{position:absolute;top:12px;left:12px;display:flex;gap:.4em;padding:.56em;background:#12202edb;border-radius:.6em;align-items:center}
+select,button{font:inherit;color:inherit;padding:.47em;background:#384854;border:none;border-radius:.3em}
+</style>
+<form><select aria-label="Site"></select><button id="light">Dusk</button><button id="alt">Change view</button> <output>Loading city…</output></form>
+<script type="module">
+import * as T from 'three';
+import { addIslandIcons, iconSites, filterIconBuilding, clearIconApproaches } from '../../src/island/icons.js';
+import { worldPoint } from '../../src/island/icons-kit.js';
+import { buildCity } from '../../src/city.js';
+import { Trees } from '../../src/trees.js';
+import { SunShadow } from '../../src/shadows.js';
+import { createPost } from '../../src/post.js';
+import { env, bakeClouds, bakeStreetLight, skyMaterial, setNight } from '../../src/shaders.js';
+import { SolidField } from '../../src/contacts.js';
+
+const $ = s => document.querySelector(s);
+$('form').onsubmit = e=>e.preventDefault();
+for(const site of iconSites)$('select').add(new Option(site.n,site.id));
+
+const p=new URLSearchParams(location.search);
+const w=Number(p.get('w'))||1280,h=Math.round(w*9/16);
+const renderer = new T.WebGLRenderer({preserveDrawingBuffer:true});
+renderer.setSize(w,h,false);
+document.body.append(renderer.domElement);
+bakeClouds(renderer);
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(70,w/h,.4,20000);
+const post=createPost(renderer,scene,camera);
+post.samples=2;
+post.setSize(w,h,1);
+const sky=new T.Mesh(new T.SphereGeometry(1,32,16),skyMaterial());
+sky.scale.setScalar(9000);
+sky.renderOrder=-100;
+sky.frustumCulled=false;
+scene.add(sky);
+const [main,island]=await Promise.all(['city.json','island/island.json'].map(path=>fetch('/'+path).then(r=>r.json())));
+const city={meta:{...main.meta,bounds:island.bounds},buildings:[],roads:[],areas:[],trees:[]};
+// Culling the test harness to nearby OSM features avoids initializing traffic,
+// interactions and custom interiors. No landmark geometry is substituted.
+const subset=p.get('only')?.split(',')||[];
+const sites=iconSites.filter(s=>!subset.length||subset.includes(s.id));
+function near(x,z,d=390){return sites.some(s=>Math.abs(x-s.x)<d&&Math.abs(z-s.z)<d);}
+for(const data of [main,island]){
+  for(const k of ['buildings','roads','areas'])for(const shape of data[k]){
+    if(k==='buildings'&&filterIconBuilding(shape))continue;
+    for(let j=0;j<shape.p.length;j+=2)if(near(shape.p[j],shape.p[j+1])){
+      city[k].push(shape);break;
+    }
+  }
+  for(let t=data.trees,i=0;i<t.length;i+=3)
+    if(near(t[i],t[i+1],185))city.trees.push(t[i],t[i+1],t[i+2]);
+}
+city.trees=clearIconApproaches(city.trees);
+const world=await buildCity(city,scene,m=>$('output').value=m);
+const lit=[];
+for(let i=0,a=world.lamps.position;i<a.length;i+=3)
+  lit.push(a[i],a[i+2],...(a[i+1]<6?[7,1.1,.86,.56]:[13,1.55,1.18,.76]));
+bakeStreetLight(renderer,island.bounds,lit);
+const shadow=new SunShadow(renderer,scene);
+const trees=new Trees(scene,city.trees);
+await trees.loadModels();
+trees.build();
+const contacts=new SolidField();
+const start=performance.now();
+const icons=addIslandIcons({scene,contacts});
+window.elapsed=performance.now()-start;
+const views={
+  clinton:[0,3,0,51,24,21], exchange:[19,14,10,30,1.7,28],
+  oculus:[0,19,0,-34,2,42], oneWorld:[0,237,0,-10,2,57],
+  arch:[0,10.4,0,1,1.7,16], jefferson:[4,21,-6,29,1.7,7],
+  spiral:[-7,12,8,-34,1.7,8], low:[0,12,11,-10,1.7,44],
+  apollo:[-9.64,9,29.3,-25,1.7,39], grant:[0,19,0,-12,1.7,33],
+  beacon:[0,5,0,10,2,6], cloisters:[0,13,0,-8.3,1.7,51]
+};
+function view(id,day,alt=0){
+  const ref=iconSites.find(s=>s.id===id);
+  const [u,v,y,tx,ty,tz]=views[id];
+  const vector=Array.isArray(alt)?alt:alt?
+    [tx,ty,tz,u,id==='oneWorld'?18:v*.75,y] : [...ref.view,u,v,y];
+  const [x,z]=worldPoint(ref,vector[0],vector[2]), [a,b]=worldPoint(ref,vector[3],vector[5]);
+  camera.position.set(x,vector[1],z);
+  camera.fov=vector[6]||70;
+  camera.updateProjectionMatrix();
+  camera.lookAt(a,vector[4],b);
+  camera.updateMatrixWorld();
+  sky.position.copy(camera.position);
+  setNight(day);env.uSnow.value=.5*day;
+  env.uTime.value=3;
+  icons.update(camera.position);
+  trees.update(camera.position);
+  world.lights.material.uniforms.uScale.value=h/(2*Math.tan(camera.fov*Math.PI/360));
+  world.lights.visible=day>0;
+  shadow.update(camera.position,camera.position.y,day);
+  post.render();
+  $('output').value=id+' · '+x.toFixed(1)+', '+z.toFixed(1);
+  return renderer.domElement.toDataURL('image/jpeg',.92);
+}
+let night=0,alt=false;
+$('select').value=sites[0].id;
+const update=()=>view($('select').value,night,alt);
+$('select').onchange=update;
+$('#light').onclick=()=>{night=night?0:1;$('#light').textContent=night?'Day':'Dusk';update();};
+$('#alt').onclick=()=>{alt=!alt;update();};
+window.iconView=view;
+window.state={scene,camera,icons,contacts,city};
+update();
+</script>
+</html>

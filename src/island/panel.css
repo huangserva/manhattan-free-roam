@@ -1,0 +1,81 @@
+body.mh-away #winter-route,body.mh-away #winter-travel,body.riding .finds.finds-small,
+body.mh-away #help,body.mh-away #brand,body:has(.mh-atlas[open]) #overlay,body.riding #prompt{display:none!important}
+#hud [hidden]:is(.mh-street,.mh-found,.mh-turn,.mh-race,.mh-ride-hint){display:none}
+.mh-street,.mh-found,.mh-turn,.mh-race,.mh-ride-hint{
+  position:fixed;display:flex;align-items:center;color:#fcfaef;
+  background:linear-gradient(110deg,#0a242cef,#0b202bdb);
+  border:1px solid #f9f5dd33;border-radius:14px;box-shadow:0 3px 15px #05101b26;
+  font:550 14px/1.4 system-ui,-apple-system,sans-serif;text-align:left;
+  text-shadow:none;pointer-events:none;font-variant-numeric:tabular-nums
+}
+.mh-street{top:21px;left:23px;gap:13px;padding:12px 18px 12px 12px;max-width:min(42vw,410px)}
+.mh-street div,.mh-found div{display:grid;min-width:0;gap:3px}
+.mh-street :where(strong,small),.mh-turn span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mh-address{font:620 11px/1.21 system-ui;color:#a5e6d2;letter-spacing:.04em}
+.mh-street strong{font-size:17px}
+.mh-action{font-size:12px;color:#f7e8bd}
+.mh-roundel{
+  width:39px;height:39px;display:grid;place-items:center;background:#9de8d5;
+  flex:none;border-radius:50%;color:#162b33;font:780 16px/1 system-ui
+}
+.busy .mh-roundel{background:#ffd267}
+.trail .mh-roundel{background:#d9c7ff}
+.mh-found{right:22px;top:21px;gap:14px;max-width:min(36vw,365px);padding:12px 16px}
+.mh-found.ink{animation:mh-in .28s ease-out both}
+.mh-found b{font-size:12px;white-space:nowrap;color:#ffda84}
+.mh-found strong{font-size:15px}
+.mh-found small{font-size:12px;color:#edf1ec}
+.mh-turn,.mh-ride-hint,.mh-race{gap:10px;padding:8px 15px;transform:translateX(-50%);left:50%;top:22px;max-width:min(30vw,345px)}
+.mh-turn b{font:750 24px/1 system-ui;color:#87f6c6}
+.mh-turn.race b{color:#ffda84}
+.mh-race{top:auto;bottom:42px;font:650 21px/1.2 ui-monospace,monospace;white-space:nowrap;color:#ffda84}
+.mh-ride-hint{top:auto;bottom:92px;font-size:12px;max-width:50vw}
+.mh-away:not(.riding) .mh-turn{top:135px}
+body:has(.mh-found:not([hidden])) .finds:not(.finds-open){visibility:hidden}
+body:not(.winter).mh-away #hud #status{display:none}
+body.no-hud #hud .mh-street,body.no-hud #hud .mh-found{visibility:hidden}
+@keyframes mh-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media(max-width:1100px){
+  .mh-street{top:13px;left:13px;max-width:33vw;gap:9px;padding:9px 13px}
+  .mh-found{top:12px;right:12px;max-width:34vw;gap:8px}
+  .mh-turn{top:119px;max-width:54vw}
+  .mh-ride-hint{bottom:130px}
+}
+@media(max-width:750px),(max-height:550px){
+  .mh-turn,.mh-away:not(.riding) .mh-turn{top:100px;max-width:38vw;font-size:12px;padding:6px 10px}
+  .mh-street{max-width:43vw}
+  .mh-street strong,.mh-found strong{font-size:14px}
+  .mh-found{max-width:42vw;padding:9px}
+  .mh-address,.mh-action,.mh-found small{font-size:10px}
+  .mh-roundel{width:30px;height:30px;font-size:13px}
+  .mh-ride-hint{display:none}
+}
+body.touch .mh-street{left:10px;top:9px;padding:8px 10px;gap:8px;max-width:min(330px,48vw)}
+body.touch .mh-found{top:61px;max-width:min(290px,35vw)}
+body.touch .mh-race{font-size:16px;bottom:32px}
+body.touch.riding #hud #minimap{display:block;width:94px;height:94px;right:12px;bottom:112px}
+@media(max-width:640px) and (orientation:portrait){
+  body.touch .mh-street{top:55px;max-width:80vw}
+  body.touch .mh-turn,body.touch.mh-away:not(.riding) .mh-turn{top:144px;max-width:75vw}
+  body.touch .mh-found{top:191px;max-width:75vw}
+  body.touch.riding #hud #minimap{bottom:168px}
+}
+@media(max-height:490px){
+  body.touch.riding #hud #minimap{width:75px;height:75px;bottom:110px}
+  body.touch .mh-race{font-size:13px}
+  body.touch .mh-found{top:50px;right:10px;max-width:34vw}
+  body.touch .mh-turn,body.touch.mh-away:not(.riding) .mh-turn{top:93px}
+  body.touch .mh-found small{display:none}
+}
+.mh-turn div{display:grid;min-width:0;line-height:1.35}
+.mh-turn small{color:#c3dfda;white-space:nowrap}
+.mh-turn span{font-weight:690}
+.mh-found canvas{width:48px;height:48px;flex-shrink:0}
+.mh-found canvas[hidden],.mh-found b[hidden]{display:none}
+.mh-found:has(canvas:not([hidden])){background:linear-gradient(117deg,#fff9eafa,#fff5dff2);color:#123344;border-color:#fff9e7d0;gap:11px}
+.mh-found:has(canvas:not([hidden])) small{color:#43635f}
+.mh-found:has(canvas:not([hidden])) :is(strong,small){overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:800px),(max-height:480px){
+  .mh-found canvas{width:32px;height:32px}
+  .mh-found:has(canvas:not([hidden])){gap:6px}
+}

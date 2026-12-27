@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { loadModel, modelManifest } from './web-models.js';
 import { mergeGeometries, deinterleaveAttribute } from 'three/addons/utils/BufferGeometryUtils.js';
+import {wheelBatch} from './cycle/wheels.js';
 import {fitTrim,carMark} from './midtown/coachwork.js';
 import { flatMaterial, glowMaterial, carMaterial } from './shaders.js';
 
@@ -215,7 +216,12 @@ function normalise(scene, dims, flip) {
 }
 
 // ---------------------------------------------------------------- instancing
-const CHUNK = 250, NEAR = 170, CLOSE = 120, FAR = 1500, CAP = 640;
+const CHUNK = 250, NEAR = 100, CLOSE = 76, FAR = 990, CAP = 640;
+// Conservative footprint around the road-plane pivot, including the mirrors,
+// roof sign and rolling tyres. Keep a wider sphere for a moving vehicle's
+// headlight fan. inView also protects the reflection below a wet road.
+const bodyRange = Object.fromEntries(Object.entries(CAR_TYPES).map(([type,d]) =>
+  [type, Math.hypot(d.w * .57, d.h, d.len * .51) + .32]));
 const UNPAINTED = [1, 1, 1];
 const m4 = new THREE.Matrix4(), s4 = new THREE.Matrix4(), tint = new THREE.Color();
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -247,7 +253,10 @@ export class Cars {
       }
       this.dynamic[type] = pair;
     }
+    this.wheels = wheelBatch(scene);
     this.lights = new THREE.InstancedMesh(lightsGeometry(), glowMaterial(), CAP * 2);
+    this.surfaceLamp = new THREE.InstancedBufferAttribute(new Uint8Array(CAP * 2), 1);
+    this.lights.geometry.setAttribute('aSurfaceLamp', this.surfaceLamp.setUsage(THREE.DynamicDrawUsage));
     this.lights.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.lights.count = 0;
     this.lights.frustumCulled = false;
@@ -331,7 +340,9 @@ export class Cars {
 
   updateParked(cam) {
     for (const chunk of this.chunks.values()) {
-      const show = Math.hypot(chunk.x - cam.x, cam.y, chunk.z - cam.z) < FAR;
+      const show = (chunk.x-cam.x)**2+cam.y**2+(chunk.z-cam.z)**2 < FAR**2;
+      if(show===chunk.on) continue;
+      chunk.on=show;
       for (const mesh of Object.values(chunk.types)) mesh.visible = show;
     }
     // A camera cut or fast travel can span several chunks in a single tick.
@@ -380,10 +391,14 @@ export class Cars {
   // cars: [{ type, tint, x, y, z, h }], re-uploaded every frame.
   drawDynamic(cars, cam, night, visible) {
     for (const pair of Object.values(this.dynamic)) pair.hi.count = pair.lo.count = 0;
+    this.wheels.begin();
     let lamps = 0;
     for (const c of this.closeList.length ? cars.concat(this.closeList) : cars) {
       const d2 = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 + cam.y * cam.y;
-      if(visible && d2>324 && !visible(c,night>.02&&!this.closeSet.has(c)?26:6.79)) continue;
+      if (visible && d2 > 16) {
+        const lit = night > .02 && !c.dark && !this.closeSet.has(c);
+        if (!visible(c, lit ? Math.max(26, CAR_TYPES[c.type].len * 4 + .5) : bodyRange[c.type])) continue;
+      }
       const close = d2 < NEAR * NEAR;
       const mesh = this.dynamic[c.type][close ? 'hi' : 'lo'];
       if (mesh.count >= CAP) continue;
@@ -391,10 +406,16 @@ export class Cars {
       place(c);
       mesh.setMatrixAt(mesh.count, m4);
       mesh.setColorAt(mesh.count, tint.setRGB(paint[0], paint[1], paint[2]));
-      if(close&&this.models[c.type].plates)carMark(this.models[c.type].plates,mesh.count,c,!c.dark&&!this.closeSet.has(c));
+      if (close && this.models[c.type].plates) {
+        const parked = this.closeSet.has(c);
+        const axle = mesh.material.uniforms.uAxle.value;
+        const wheels = axle.z > 0 && this.wheels.place(c, m4, axle, d2, parked);
+        carMark(this.models[c.type].plates, mesh.count, c, !c.dark && !parked, wheels);
+      }
       mesh.count++;
       if (night > 0.02 && !c.dark && !this.closeSet.has(c) && lamps < CAP * 2) { // (parked cars stand dark)
         const t = CAR_TYPES[c.type];
+        this.surfaceLamp.setX(lamps, close && this.models[c.type].plates ? 1 : 0);
         this.lights.setMatrixAt(lamps++, m4.multiply(s4.makeScale(t.w, Math.min(t.h / 1.45, 1.5), t.len)));
       }
     }
@@ -404,6 +425,8 @@ export class Cars {
         mesh.instanceColor.needsUpdate = true;
       }
     for(const m of Object.values(this.models))if(m.plates)m.plates.needsUpdate=true;
+    this.wheels.end();
+    if (lamps) this.surfaceLamp.needsUpdate = true;
     this.lights.count = lamps;
     this.lights.visible = lamps > 0;
     this.lights.instanceMatrix.needsUpdate = true;
@@ -431,12 +454,21 @@ export function parkCars(graph, available = [], seed = 7) {
       // on a two-way street the far kerb's cars face the other way
       const de = side === 1 || e.oneway ? e.fwd : e.rev;
       const lat = (side === 1 || !e.oneway ? 1 : -1) * (e.w / 2 - 1.12);
+      // Narrow one-way side streets need an open approach to stoops,
+      // shops and hydrants. Alternate the longer loading gaps by block.
+      const narrow=e.oneway && e.cls===2 && e.w<9.3;
+      const front=narrow && (Math.floor(e.pts[0]*.35+e.pts[1]*.63)&3)===1 ? -1 : 1;
+      const use=narrow ? side===front ? .425 : .096 : fill;
       for (let s = 13 + rnd() * 3; s < e.len - 13; s += 5.9 + rnd() * 0.9) {
-        if (rnd() > fill) continue;
+        const occupied=rnd();
+        if (occupied > fill) continue;
         graph.pose(de, s, lat, p);
         const r = rnd();
         const type = r < 0.44 ? 'sedan' : r < 0.76 ? 'suv' : r < 0.86 ? 'van' : r < 0.92 ? 'taxi' : extra.pickup ? 'pickup' : 'sedan';
-        list.push({ x: p.x, y: 0, z: p.z, h: p.h + (rnd() - 0.5) * 0.04, type, tint: paintFor(type, rnd()), dark: true });
+        // Consume the same seeded variations even where the kerb is reserved.
+        const car={x:p.x,y:0,z:p.z,h:p.h+(rnd()-.5)*.04,type,tint:paintFor(type,rnd()),dark:true};
+        if(occupied<=use && e.bikeway!=='both' && e.bikeway!==(side===1?'right':'left')&&
+           !graph.onCrossing?.(car,CAR_TYPES[type]))list.push(car);
       }
     }
   }

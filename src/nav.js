@@ -1,12 +1,14 @@
 // Finding your way: the round minimap, place search, and a route with a light beam at the destination.
 
+import {toDoor} from './island/turns.js';
+import {Streets} from './island/streets.js';
 import {photoHeightLimit} from './midtown/album-places.js';
 import { placeMatches, hasArrived } from './midtown/guide.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
 import { env } from './shaders.js';
 
-const S = 0.4; // map pixels per metre in the pre-drawn city map
+export const S = 0.19; // map pixels per metre in the pre-drawn city map
 const MARGIN = 400;
 const AREA_FILL = { water: '#1b3c58', pier: '#3d434c', plaza: '#363c45' };
 
@@ -67,7 +69,8 @@ export class Nav {
       c.strokeStyle = pass ? 'rgba(170, 178, 190, 0.25)' : '#a3adbd';
       for (const r of this.city.roads) {
         if ((r.k === 0) === !!pass || r.k === 2) continue;
-        c.lineWidth = pass ? 0.7 : Math.max(1.2, r.w * S * 0.75);
+        c.strokeStyle=r.bk?'#4dc3a7':pass?'rgba(170, 178, 190, 0.25)':'#a3adbd';
+        c.lineWidth = r.bk?Math.max(1.4,r.w*S*.77):pass ? 0.7 : Math.max(1.2, r.w * S * 0.75);
         c.beginPath();
         c.moveTo((r.p[0] - this.x0) * S, (r.p[1] - this.z0) * S);
         for (let i = 2; i < r.p.length; i += 2) c.lineTo((r.p[i] - this.x0) * S, (r.p[i + 1] - this.z0) * S);
@@ -208,46 +211,14 @@ export class Nav {
     }
   }
 
-  _nearestNode(x, z) {
-    let best = null, bd = Infinity;
-    for (const n of this.graph.nodes) {
-      const d = (n.x - x) ** 2 + (n.z - z) ** 2;
-      if (d < bd) { bd = d; best = n; }
+  get streets(){ return this.paths ??= new Streets(this.city.roads); }
+  _route(from,to,driving){
+    if(!driving){
+      const direct=toDoor(from,to,this.wall);
+      if(direct)return direct;
     }
-    return best;
-  }
-
-  // Shortest way along the streets. Driving obeys one-way streets; on foot or in the air it need not.
-  _route(from, to, driving) {
-    const nodes = this.graph.nodes, n = nodes.length;
-    const a = this._nearestNode(from.x, from.z), b = this._nearestNode(to.x, to.z);
-    if (!a || !b) return null;
-    const dist = new Float32Array(n).fill(Infinity), done = new Uint8Array(n), via = new Array(n), prev = new Int32Array(n).fill(-1);
-    dist[a.id] = 0;
-    for (;;) {
-      let u = -1, best = Infinity;
-      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
-      if (u < 0 || u === b.id) break;
-      done[u] = 1;
-      for (const link of driving ? nodes[u].out : nodes[u].adj) {
-        const v = link.to.id, d = best + link.edge.len;
-        if (d < dist[v]) { dist[v] = d; prev[v] = u; via[v] = link; }
-      }
-    }
-    if (dist[b.id] === Infinity) return null;
-    const links = [];
-    for (let v = b.id; v !== a.id; v = prev[v]) links.push(via[v]);
-    links.reverse();
-    const pts = [from.x, from.z];
-    for (const link of links) {
-      const p = link.edge.pts, count = p.length / 3;
-      for (let i = 0; i < count; i++) {
-        const j = link.forward ? i : count - 1 - i;
-        pts.push(p[3 * j], p[3 * j + 1]);
-      }
-    }
-    pts.push(to.x, to.z);
-    return { pts, length: dist[b.id] };
+    const roads=driving?(this.motor ??= new Streets(this.city.roads,true)):this.streets;
+    return roads.route(from,to,!!this.riding);
   }
 
   // focus: { x, z } where the player (or their car) is. heading: which way "up" on the map should be.
@@ -255,9 +226,14 @@ export class Nav {
     if (this.dest) {
       const d = Math.hypot(this.dest.x - focus.x, this.dest.z - focus.z);
       this.routeAge += dt;
-      if (this.routeAge > 2.5) {
+      const door=d<24&&(this.dest.placeType==='shop'||this.dest.placeType==='stamp');
+      if (this.routeAge > (door ? .16 : this.riding ? .95 : 2.5)) {
         this.routeAge = 0;
-        this.route = this._route(focus, this.dest, driving);
+        if(!this.route||Math.hypot(focus.x-this.route.pts[0],focus.z-this.route.pts[1])>(door ? .54 : 2.5)||this.riding!==this.routedOnBike||driving!==this.routedDriving){
+          this.route = this._route(focus, this.dest, driving);
+          this.routedOnBike=this.riding;
+          this.routedDriving=driving;
+        }
       }
       const name = L(this.dest.zh || this.dest.n,this.dest.n);
       hudDest.row.hidden = false;
@@ -272,7 +248,8 @@ export class Nav {
       if (goal.spot?.air && mode !== 'fly') hint += L(' · 请飞行',' · Fly');
       if (d<50 && goal.placeType==='stamp' && mode!=='walk') hint += L(' · 请步行',' · Walk');
       hudDest.text.textContent = name+' · '+hint;
-      if (hasArrived(goal,focus,mode,d)) {
+      const entering=goal.placeType==='shop'||goal.placeType==='stamp';
+      if ((!entering||(!this.riding&&mode==='walk'&&focus.y<4))&&hasArrived(goal,focus,mode,d)) {
         this.setDestination(null);
         this.arrived = 4;
         if (goal.placeType==='photo') this.onPhoto?.(goal);
@@ -318,6 +295,7 @@ export class Nav {
 
     // things drawn the right way up: destination pin (held at the rim when far), north mark, player arrow
     const cos = Math.cos(-heading), sin = Math.sin(-heading);
+    this.drawSites?.({ctx,focus,cos,sin,k:S*k,rim,c,size});
     if (this.dest) {
       const dx = (this.dest.x - focus.x) * S * k, dz = (this.dest.z - focus.z) * S * k;
       let sx = dx * cos - dz * sin, sy = dx * sin + dz * cos;

@@ -4,15 +4,17 @@
 // Traffic keeps a pool of cars alive around the player: each follows its lane, keeps a gap to the car
 // ahead, and takes turns at junctions (one approach gets a short green at a time).
 
+import { crossingTest } from './island/crosswalks.js';
 import { phase } from './midtown/crossing.js';
 import { CAR_TYPES, paintFor } from './cars.js';
 
-const KEY = (x, z) => Math.round(x * 10) * 100003 + Math.round(z * 10);
+const KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10);
 const GRID = 150;
 const PARK = 2.25; // kerbside strip kept free for parked cars
 
 export class RoadGraph {
   constructor(roads) {
+    this.onCrossing=crossingTest(roads);
     const list = roads.filter((r) => r.k === 0 && r.c <= 2 && r.p.length >= 4);
     const use = new Map();
     for (const r of list)
@@ -57,7 +59,7 @@ export class RoadGraph {
     const len = cum[count - 1];
     if (len < 1) return;
     const a = node(pts[0], pts[1]), b = node(pts[3 * count - 3], pts[3 * count - 2]);
-    const e = { id: this.edges.length, pts, cum, len, w: r.w, cls: r.c, lanes: r.l || 1, oneway: !!r.o, elevated, name: r.n };
+    const e = { id: this.edges.length, pts, cum, len, w: r.w, cls: r.c, lanes: r.l || 1, oneway: !!r.o, elevated, name: r.n, bikeway:r.bk };
     e.fwd = { id: e.id * 2, edge: e, forward: true, from: a, to: b, cars: [] };
     a.out.push(e.fwd);
     if (!e.oneway) {
@@ -135,23 +137,46 @@ export class Traffic {
     return 'sedan';
   }
 
+  // A district jump can be kilometres long. Fill its road graph at once
+  // without changing the ordinary offscreen-only spawn rule while riding.
+  arrive(dest,runway=0) {
+    this._arrival={x:dest.x,z:dest.z,s:Math.sin(dest.yaw||0),c:Math.cos(dest.yaw||0),runway};
+  }
+  // Remove only the initial parallel queue at a fresh bike start. Later
+  // turns and cross traffic are live and can still stop the rider.
+  _inPath(c,d){
+    if(!d?.runway||c.y>2.8)return false;
+    const x=c.x-d.x,z=c.z-d.z,along=x*d.s-z*d.c;
+    return along>0&&along<d.runway&&Math.abs(x*d.c+z*d.s)<3.35&&
+      Math.abs(Math.sin(c.h)*d.s+Math.cos(c.h)*d.c)>.65;
+  }
   // focus: where the player is. obstacles: [{ x, z }] things traffic should stop behind (the player's car).
   update(dt, focus, obstacles = []) {
     this.time += dt;
     const radius = 420 + Math.min(focus.y, 500) * 0.8;
     const want = Math.min(420, Math.round(130 * (radius / 420) ** 2));
 
+    const dest=this._arrival;
+    this._arrival=null;
+    const jumped=dest && (focus.x-dest.x)**2+(focus.z-dest.z)**2<12**2 ? dest : null;
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const c = this.cars[i];
-      const far = (c.x - focus.x) ** 2 + (c.z - focus.z) ** 2 > (radius + 160) ** 2;
-      if (far || c.done) {
+      const dist = (c.x - focus.x) ** 2 + (c.z - focus.z) ** 2;
+      const far = dist > (radius + (jumped ? 0 : 160)) ** 2;
+      if (far || c.done || (jumped && (dist<17**2||this._inPath(c,jumped)))) {
         this._leave(c);
         this.cars[i] = this.cars[this.cars.length - 1];
         this.cars.pop();
       }
     }
     // the first fill may appear anywhere; later arrivals only at the rim, out of sight
-    for (let tries = this.filled ? 8 : 4000; tries > 0 && this.cars.length < want; tries--) this._spawn(focus, radius, !this.filled);
+    if(jumped){
+      // Prefer a few visible vehicles, clear of the initial bike path.
+      const goal=Math.min(want,this.cars.length+3);
+      for(let i=0;i<160 && this.cars.length<goal;i++)this._spawn(focus,94,true,jumped,true);
+    }
+    const first=!this.filled || !!jumped;
+    for (let tries = first ? 4000 : 8; tries > 0 && this.cars.length < want; tries--) this._spawn(focus, radius, first,jumped);
     this.filled = true;
 
     for (const c of this.cars) this._drive(c, dt, obstacles);
@@ -162,7 +187,7 @@ export class Traffic {
     if (i >= 0) list.splice(i, 1);
   }
 
-  _spawn(focus, radius, anywhere) {
+  _spawn(focus, radius, anywhere,arrival,near=false) {
     const g = this.graph;
     const ang = Math.random() * Math.PI * 2;
     const r = radius * (anywhere ? Math.sqrt(Math.random()) : 0.62 + 0.38 * Math.random());
@@ -184,6 +209,16 @@ export class Traffic {
       x: 0, y: 0, z: 0, h: 0,
     };
     g.pose(de, s, car.lat, tmp);
+    if(arrival){
+      const x=tmp.x-arrival.x,z=tmp.z-arrival.z,d2=x*x+z*z;
+      const forward=x*arrival.s-z*arrival.c;
+      if(d2<17**2 || (near && (d2>69**2 || forward<8 || tmp.y>3)))return;
+      if(this._inPath(tmp,arrival))return;
+      if(d2<33**2 && forward>0 && Math.abs(x*arrival.c+z*arrival.s)<2.8)return;
+      if(d2<72**2)for(const other of this.cars) {
+        if(Math.abs(tmp.y-other.y)<2 && (tmp.x-other.x)**2+(tmp.z-other.z)**2<(car.half+other.half+.8)**2)return;
+      }
+    }
     car.x = tmp.x; car.y = tmp.y; car.z = tmp.z; car.h = tmp.h;
     de.cars.push(car);
     this.cars.push(car);

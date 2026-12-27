@@ -143,13 +143,16 @@ const GRADE = /* glsl */ `
     c = min(c, 0.8) + 0.2 * (1.0 - exp(-over * 3.2));
     // a little more contrast and colour than the raw frame
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(l), c, 1.1);
-    c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+    c = mix(vec3(l), c, mix(.969,1.1,uNight));
+    c = mix(c, c * c * (3.0 - 2.0 * c), mix(.086,.22,uNight));
+    // Bounce from the open sky in the street canyons. Roll off the
+    // mids before the sunlit walls so materials retain their colour.
+    c += (1.-uNight)*.079*(1.-smoothstep(.23,.68,l))*sqrt(c);
     // warm the lights and cool the shadows, more at night
     c *= mix(vec3(0.985, 0.995, 1.03), vec3(1.03, 1.0, 0.96), smoothstep(0.1, 0.75, l));
     // the corners fall off a little, as through a lens
     vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
-    c *= 1.0 - (0.2 + 0.1 * uNight) * smoothstep(0.35, 1.05, length(d));
+    c *= 1.0 - (.134 + .166 * uNight) * smoothstep(0.35, 1.05, length(d));
     // fine grain hides banding in skies and night gradients
     float g = fract(sin(dot(vUv * 1000.0 + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     c += g * 0.012;

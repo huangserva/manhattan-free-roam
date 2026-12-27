@@ -1,7 +1,16 @@
 import { L } from './lang.js'; // (first: it puts the page into the visitor's language)
 import * as THREE from 'three';
 import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shaders.js';
-import { buildCity } from './city.js';
+import { buildCity, buildingsMesh } from './city.js';
+import { buildingMaterial } from './shaders.js';
+import {cityFocus} from './island/draw.js';
+import { loadCity, waterfront } from './island/world.js';
+import { roomStream } from './island/rooms.js';
+import { localLightMap } from './island/lighting.js';
+import { addIslandIcons, iconSites } from './island/icons.js';
+import { streetContacts } from './cycle/contact.js';
+import { installCycle } from './cycle/index.js';
+import { islandGame } from './island/game.js';
 import { Colliders, Tops } from './collide.js';
 import { SolidField } from './contacts.js';
 import { Player } from './player.js';
@@ -9,6 +18,8 @@ import { Cars, parkCars, CAR_TYPES } from './cars.js';
 import { RoadGraph, Traffic } from './traffic.js';
 import { Vehicle } from './drive.js';
 import { Nav } from './nav.js';
+import { parkTrail } from './island/park-trail.js';
+import { leafFall } from './island/autumn.js';
 import { Trees } from './trees.js';
 import { SunShadow } from './shadows.js';
 import { LightShow } from './lightshow.js';
@@ -118,12 +129,12 @@ let city = null;
 let nightTarget = 0;
 let bellTime = 0;
 let sleighSince = -100; // when the player last took the sleigh's reins (the hint shows for a few seconds)
-let study, winter, blocks, encounters, market, album;
+let study, winter, blocks, encounters, market, album, island, icons, rooms, relight;
 let paused = false, pauseMute = false, showMap = null;
-let directorUI = null; // the shot-design panel (B)
+let directorUI = null; // the shot-design panel (F9)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
 let nav = null; // minimap, search, route
-let trees = null;
+let trees = null, windfall=null, parks=null;
 let shadow = null;
 let people = null; // draws passers-by and the player's figure
 const crowd = [];
@@ -137,6 +148,7 @@ function inView(o,r){
   subject.center.y=-subject.center.y;
   return frameBounds.intersectsSphere(subject);
 }
+let contact = null;
 let peds = null; // passers-by (simulation only; people draws them)
 const movers = [], yieldTo = [];
 const myCar = { x: 0, y: 0, z: 0, h: 0, v: 0 }, myFeet = { x: 0, y: 0, z: 0 }, pedFocus = { x: 0, y: 0, z: 0 };
@@ -305,6 +317,7 @@ function pause() {
   releaseControls();
   player.active = false;
   paused = true;
+  island?.pauseClock();
   pauseMute = audio.muted;
   audio.setMuted(true);
   overlayTitle.textContent = L('已暂停', 'Paused');
@@ -315,6 +328,7 @@ function pause() {
   document.body.classList.add('paused');
   if (locked()) document.exitPointerLock?.();
 }
+let rideStart = !!document.body.dataset.ride;
 function start() {
   if (!player || !overlay.classList.contains('ready') || nav?.searching) return;
   if (paused) {
@@ -323,6 +337,7 @@ function start() {
     document.body.classList.remove('paused');
     clock.getDelta();
   }
+  if(rideStart){if(!player.cycling)island?.perry();rideStart=false;}
   player.active = true;
   audio.unlock();
   overlay.classList.add('hidden');
@@ -337,6 +352,7 @@ function start() {
   }
 }
 overlay.addEventListener('click', e => {
+  if(e.target.closest('#ride-now'))rideStart=true;
   if (!e.target.closest('a') && (!paused || e.target.closest('#overlay-text'))) start();
 });
 canvas.addEventListener('click', () => {
@@ -357,7 +373,7 @@ window.addEventListener('mousemove', (e) => {
   if (locked() || dragging) player.look(e.movementX, e.movementY);
 });
 window.addEventListener('keydown', (e) => {
-  if (album?.open || !player || !recorder || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  if (atlasActive() || album?.open || !player || !recorder || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
   if (recorder.busy && !recorder.playing) {
     // nothing may disturb a recording; Esc ends it early and keeps what was recorded
     // (a played-through capture, tools/xmas-capture.mjs, is the exception: its keys are the player's)
@@ -373,6 +389,7 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat && !nav?.searching && !e.target.closest?.('a') &&
         ['Enter', 'Space'].includes(e.code) && overlay.classList.contains('ready')) {
       e.preventDefault();
+      if(e.target.closest('#ride-now'))rideStart=true;
       start();
     }
     return;
@@ -382,7 +399,11 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   command(e.code,e);
 });
+function atlasActive(){return island?.modal;}
 function command(code, e) {
+  if(atlasActive())return;
+  if(!recorder?.busy&&island?.command(code))return;
+  if(player?.cycling && (['KeyE','KeyR','KeyV'].includes(code)||/^Digit[1-6]$/.test(code)))player.stopCycle();
   if (code === 'Escape') return pause();
   if (code === 'KeyP' && album && player.active && !recorder.busy) {
     pause();
@@ -405,7 +426,7 @@ function command(code, e) {
     showMap = !document.body.classList.contains('show-map');
     return;
   }
-  if (code === 'Space' && player.mode === 'walk' && player.onGround) queuedJump = true;
+  if (code === 'Space' && player.mode === 'walk' && !player.cycling && player.onGround) queuedJump = true;
   player.keys.add(code);
   if (code === 'KeyF') {
     document.body.classList.remove('no-hud');
@@ -546,7 +567,7 @@ function updateHud(fps) {
   const m = city.meta;
   const lat = m.lat0 - player.pos.z / m.mz, lon = m.lon0 + player.pos.x / m.mx;
   hud.mode.textContent = player.mode === 'drive' ? L('驾驶', 'Driving') : player.mode === 'sleigh' ? L('雪橇', 'Sleigh') : player.mode === 'fly' ? L('飞行', 'Flying') : player.onGround ? L('步行', 'On foot') : L('下落中', 'Falling');
-  const canEnter = player.mode === 'walk' && player.active && carInReach();
+  const canEnter = player.mode === 'walk' && !player.cycling && player.active && carInReach();
   const canExit = player.mode === 'drive' && player.speed < 3;
   const rideTip = player.mode === 'sleigh' && env.uTime.value - sleighSince < (useTouch?4.5:9);
   const tip = canEnter ? (useTouch ? L('轻点「上车」驾驶', 'Tap Drive to get in') : L('按 E 上车','E to get in')) :
@@ -660,9 +681,10 @@ function tick(dt, pose, fine = false) {
     if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix();}
     // A complete tap can fit between two frames on a busy device. Keep it
     // through both the physics step and the street encounter that observes it.
-    const tap = queuedJump && player.mode === 'walk' && !player.keys.has('Space');
+    const tap = queuedJump && !player.cycling && player.mode === 'walk' && !player.keys.has('Space');
     queuedJump = false;
     if (tap) player.keys.add('Space');
+    rooms?.update(dt,camera.position);
     player.update(dt);
     if (toastUntil && env.uTime.value > toastUntil) {
       toastUntil = 0;
@@ -696,10 +718,15 @@ function tick(dt, pose, fine = false) {
       const reach = Math.min(look.y < -0.02 ? camera.position.y / -look.y : Infinity, 450 + camera.position.y);
       eye = filmed.set(camera.position.x + look.x * reach, camera.position.y, camera.position.z + look.z * reach);
     } else if (directorUI.update(dt)) eye = camera.position;
-    else winter?.opening();
+    else if(!player.cycling)winter?.opening();
     winter?.update(dt);
+    if(xmas?.sleigh.rig)xmas.sleigh.rig.visible=camera.position.distanceToSquared(xmas.sleigh.rig.position)<1200**2;
+    icons?.update(camera.position);
+    relight?.(camera.position);
+    windfall?.(camera.position,rooms?.inside);
+    if(!fine)island?.update(dt,!!eye);
     encounters?.update(dt, !!eye || !!pose || recorder?.busy || directorUI?.open ||
-      winter?.inShop || document.body.classList.contains('winter-finale'));
+      winter?.inShop || rooms?.inside || document.body.classList.contains('winter-finale'));
     if (tap) player.keys.delete('Space');
     touch?.update();
     sky.position.copy(camera.position);
@@ -729,6 +756,7 @@ function tick(dt, pose, fine = false) {
     if (player.mode === 'walk') {
       myFeet.x = player.pos.x; myFeet.y = player.pos.y - 1.7; myFeet.z = player.pos.z;
       yieldTo.push(myFeet);
+      if(player.cycling)yieldTo.push(...player.cycle.wheels);
     }
     for (const p of peds.people) if (p.crossing) yieldTo.push(p);
     if(player.visitors)for(const p of player.visitors)if(p.crossing)yieldTo.push(p);
@@ -748,22 +776,27 @@ function tick(dt, pose, fine = false) {
         }
       }
     }
-    if (!fine) cars.updateParked(camera.position);
+    if (!fine) {
+      cars.updateParked(camera.position);
+      world.focus(camera.position);
+    }
     let visible=null;
-    if(study?.avenue.on&&camera.position.y<48){
+    if(!fine&&camera.position.y<90){
       camera.updateMatrixWorld(true);
       frameBounds.setFromProjectionMatrix(projView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       visible=inView;
     }
     cars.drawDynamic(loose.length ? traffic.cars.concat(loose) : traffic.cars, camera.position, env.uNight.value,visible);
     if (!fine) {
-      const guided = !!nav.dest || nav.arrived > 0 || !!encounters?.tracked;
+      const guided = player.cycling || !!nav.dest || nav.arrived > 0 || !!encounters?.tracked;
       const autoMap = useTouch ? !!nav.dest || nav.arrived > 0 : !winter || player.mode !== 'walk' || guided;
       const mapVisible = (showMap ?? autoMap) && !nav.searching && !document.body.classList.contains('winter-finale');
       document.body.classList.toggle('show-map', mapVisible);
       nav.update(dt, v || player.pos, v ? player.camH + player.orbit : player.yaw, player.flying ? player.pos.y : 0, !!v, hudDest, mapVisible, player.mode);
       trees.update(camera.position);
+      xmas?.treeLights.userData.focus(camera.position);
       if (street) street.update(camera.position);
+      parks?.(camera.position);
     }
     study?.update(camera.position);
     blocks?.update(camera.position, dt);
@@ -775,6 +808,7 @@ function tick(dt, pose, fine = false) {
     if(player.visitors)crowd.push(...player.visitors);
     market?.update(camera.position,crowd,study.enabled);
     people.draw(crowd, dt, camera.position,visible);
+    contact?.update(camera.position,crowd,visible);
     if (!fine) {
       // The reflection pass samples the same comparison texture as the
       // main camera. Allocate and update that shadow target before either.
@@ -788,13 +822,13 @@ function tick(dt, pose, fine = false) {
     }
     if (!fine) {
       audio.update(dt, {
-        mode: player.mode === 'sleigh' ? 'fly' : player.mode,
+        mode: player.cycling ? 'cycle' : player.mode === 'sleigh' ? 'fly' : player.mode,
         speed: player.speed,
         altitude: v ? v.y : player.flying ? player.pos.y : Math.max(0, player.pos.y - 1.7),
         onGround: player.onGround,
         throttle: v && player.active ? (player.key('KeyW') || player.key('ArrowUp') ? 1 : 0) - (player.key('KeyS') || player.key('ArrowDown') ? 1 : 0) : 0,
         boost: player.active && (player.key('ShiftLeft') || player.key('ShiftRight')),
-        handbrake: !!v && player.active && player.key('Space'),
+        handbrake: player.cycling ? player.cycle.brake : !!v && player.active && player.key('Space'),
         slip: v ? Math.abs(v.vx * Math.cos(v.h) + v.vz * Math.sin(v.h)) : 0,
         night: env.uNight.value,
       });
@@ -818,12 +852,10 @@ function tick(dt, pose, fine = false) {
 // ---------------------------------------------------------------- boot
 async function boot() {
   overlayText.textContent = L('下载城市数据…', 'Fetching the city…');
-  const res = await fetch((import.meta.env?.BASE_URL ?? '/') + 'city.json'); // (relative to where the site is served from)
-  if (!res.ok) throw new Error(`city.json: HTTP ${res.status}（先运行 npm run data 生成数据）`);
-  city = await res.json();
+  city=await loadCity(import.meta.env?.BASE_URL ?? '/',new URLSearchParams(location.search).get('island')!=='0');
   // The map gives the Queensboro Bridge's two towers as thin slabs 110 m high standing across the roadway. Put
   // up as buildings they are two office blocks astride the bridge, which has its own towers (bridges.js): left out.
-  city.mapped = city.buildings.length;
+  city.mapped ??= city.buildings.length;
   city.buildings = city.buildings.filter((b) => {
     if (b.h < 100 || b.p.length !== 8) return true;
     const dx = (b.p[0] + b.p[4]) / 2 - 2091, dz = (b.p[1] + b.p[5]) / 2 + 280, along = dx * 0.875 + dz * 0.485, off = Math.abs(dz * 0.875 - dx * 0.485);
@@ -854,7 +886,9 @@ async function boot() {
       lit.push(x, z, 20, c[0] * 0.3, c[1] * 0.3, c[2] * 0.3);
     }
     lit.push(...xmasStreetLights());
-    bakeStreetLight(renderer, city.meta.bounds, lit);
+    if(city.island){
+      relight=localLightMap(renderer,lit);relight({x:0,z:0});
+    }else bakeStreetLight(renderer, city.meta.bounds, lit);
   }
   const bridges = addBridgeStructures(scene, city); // piers under raised roads, and the Queensboro truss
   overlayText.textContent = L('种树…', 'Planting trees…');
@@ -866,6 +900,11 @@ async function boot() {
   await new Promise((r) => setTimeout(r));
   const colliders = new Colliders(city.buildings);
   const contacts=colliders.contacts=new SolidField();
+  if(city.island){
+    icons=addIslandIcons({scene,contacts});
+    colliders.venues=city.island.grid;
+    colliders.water=waterfront(city);
+  }
   for(let i=0;i<trees.count;i++){
     const h=trees.heights[i];
     if(h>0)contacts.post('tree trunk',city.trees[i*3],0,city.trees[i*3+1],Math.min(.39,Math.max(.09,h*.022)),h*.67);
@@ -878,7 +917,9 @@ async function boot() {
   overlayText.textContent = L('布置屋顶…', 'Fitting out the roofs…');
   await new Promise((r) => setTimeout(r));
   const roofs = addRoofDetails(scene, city.buildings, colliders, landmarks);
-  addSurroundings(scene, city);
+  world.focus = cityFocus(scene);
+  if(city.island)scene.add(buildingsMesh(city.island.banks,buildingMaterial()));
+  else addSurroundings(scene, city);
   overlayText.textContent = L('停车、发车…', 'Parking cars, starting traffic…');
   await new Promise((r) => setTimeout(r));
   const graph = new RoadGraph(city.roads);
@@ -934,7 +975,7 @@ async function boot() {
   p.nearVehicles=(x,z,y,range=8)=>{
     if(y<4)cars.parkedNear(x,z,range,localParked); else localParked.length=0;
     for(const c of loose)if((c.x-x)**2+(c.z-z)**2<range*range)localParked.push(c);
-    if(y<5)for(const c of traffic.cars)if((c.x-x)**2+(c.z-z)**2<range*range)localParked.push(c);
+    if(y<5||p.cycling)for(const c of traffic.cars)if((c.x-x)**2+(c.z-z)**2<range*range)localParked.push(c);
     return localParked;
   };
   p.carTypes=CAR_TYPES;
@@ -986,7 +1027,7 @@ async function boot() {
   }
   nav.places = city.places.concat(districtPlaces(winter ? study.avenue.mesh.userData.sites : []));
   album = souvenirAlbum({
-    landmarks:city.landmarks, source:canvas, post, nav, player,
+    landmarks:city.landmarks, icons:city.island?iconSites:[], source:canvas, post, nav, player,
     leave:start,
     follow:place=>{
       document.body.classList.remove('no-hud');
@@ -1001,21 +1042,44 @@ async function boot() {
   blocks = cityBlocks({scene, city, player, world, study, camera, xmas, renderer, street});
   encounters = streetEncounters({scene, city, player, study, xmas, camera, world,
     traffic, peds, toast, lightShow, graph, nav, audio, winter});
+  const cycle=installCycle({player,scene,people,audio,env,city,peds,props:xmas.props});
+  contact=streetContacts({scene,cars,traffic,loose,player,study});
+  if(city.island){
+    rooms=roomStream({scene,city,contacts,player,xmas,study});
+    windfall=leafFall(scene,trees,city,player);
+    if(street)parks=parkTrail({scene,city,player,env});
+    cycle.door=rooms.atDoor;cycle.water=colliders.water;
+  }
+  island=islandGame({player,city,scene,study,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
+    cycle,env,leaveCar,audio,toast,releaseControls,pause,start,nightNow,useTouch});
   if (useTouch) {
     const {touchInput} = await touchModule;
-    touch = touchInput({player,winter,encounters,canvas,down:command,up:keyOff});
+    touch = touchInput({player,winter,encounters,canvas,down:command,up:keyOff,island});
   }
+  if(rideStart&&city.island)island.perry();
   // Start drawing once the scene is assembled, not behind the opaque loading card.
   frame();
   const s = world.stats;
   $('counts').textContent = L(`${s.buildings.toLocaleString()} 栋楼 · ${s.roads.toLocaleString()} 段路 · ${s.trees.toLocaleString()} 棵树 · ${cars.parkedCount.toLocaleString()} 辆停着的车`, `${s.buildings.toLocaleString()} buildings · ${s.roads.toLocaleString()} road segments · ${s.trees.toLocaleString()} trees · ${cars.parkedCount.toLocaleString()} parked cars`);
-  overlayText.textContent = winter ? L('走上西 50 街','Enter West 50th') :
+  if(rideStart&&!city.island){
+    rideStart=false;
+    delete document.body.dataset.ride;
+    $('district-name').textContent='MANHATTAN   /   WEST 50TH';
+    overlayTitle.textContent=L('西 50 街','West 50th Street');
+    document.querySelector('.quarter-script').textContent=L(
+      '全岛地图未载入。你可以先在中城骑行，或刷新页面重试。',
+      'The island map did not load. Ride in Midtown or reload to try again.');
+    if(!useTouch)document.querySelector('.quarter-help').textContent=L(
+      'W A S D 移动　B 骑行　Q 柜台互动　Esc 暂停',
+      'W A S D  Move　B  Ride　Q  Shop counter　Esc  Pause');
+  }
+  overlayText.textContent = rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :
     entry === 'xmas' ? L('走进广场','Enter the gardens') : L('开始飞行','Start flying');
   overlayText.disabled = false;
   overlay.classList.add('ready');
 
   // handy for debugging from the console
-  window.__game = { Vehicle, study, winter, blocks, encounters, album, tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
+  window.__game = { island, icons, rooms, cycle, Vehicle, study, winter, blocks, encounters, album, tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
 }
 
 boot().catch((err) => {

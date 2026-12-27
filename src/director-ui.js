@@ -434,7 +434,7 @@ export function createDirectorUI({ director, camera, player, extras = [] }) {
   }
 
   const bindings = [
-    ['KeyB', 'B', '开关面板', () => setOpen(panel.hidden)],
+    ['F9', 'F9', '开关面板', () => setOpen(panel.hidden)],
     ['KeyN', 'N', '新镜头', newShot],
     ['KeyK', 'K', '在当前视角加关键帧', addKey],
     ['Backspace', '⌫', '删掉最后一个关键帧', removeKey],
@@ -479,7 +479,7 @@ export function createDirectorUI({ director, camera, player, extras = [] }) {
       return true;
     }
     if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return false;
-    if (panel.hidden && event.code !== 'KeyB') return false;
+    if (panel.hidden && event.code !== 'F9') return false;
     const action = shortcuts.get(event.code);
     if (!action) return false;
     event.preventDefault();

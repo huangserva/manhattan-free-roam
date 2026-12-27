@@ -37,7 +37,7 @@ def run(browser,url,cfg):
         }""")
         shot('photo')
         button('save').click()
-        assert '1 / 51' in button('back').inner_text()
+        assert '1 / 63' in button('back').inner_text()
         with p.expect_download(timeout=12000) as download:
             p.locator('.souvenir a').click()
         file=download.value
@@ -46,7 +46,8 @@ def run(browser,url,cfg):
         if cfg.shots:
             file.save_as(cfg.shots/file.suggested_filename)
         button('back').click()
-        assert p.locator('.contact-sheet article').count()==51
+        assert p.locator('.contact-sheet article').count()==63
+        assert '57' in p.locator('.collection p').first.inner_text()
         wait('document.querySelector(".contact-sheet img")?.naturalWidth > 0')
         shot('album')
         p.locator('button[data-site="deck"]').click()
@@ -60,10 +61,10 @@ def run(browser,url,cfg):
         button('save').click()
         key('Escape')
         wait('__game.player.active && !__game.album.open')
-        print('desktop: postcard, JPEG, 51 locations, roof navigation',flush=True)
+        print('desktop: postcard, JPEG, 63 locations, roof navigation',flush=True)
         open_game('?lang=en')
         assert p.evaluate('__game.encounters.count>0')
-        for width in [1150,1280,1440]:
+        for width in [1150,1280,1399,1400,1440,1536,1600,1719,1720,1920]:
             p.set_viewport_size(dict(width=width,height=720))
             a=p.locator('#key-strip').bounding_box()
             b=p.locator('#winter-travel').bounding_box()
@@ -71,7 +72,7 @@ def run(browser,url,cfg):
             if width==1150:
                 shot('street-en')
         key('p')
-        assert '2 / 51' in button('back').inner_text()
+        assert '2 / 63' in button('back').inner_text()
         button('back').click()
         assert p.locator('.contact-sheet img').count()==2
         key('p')
@@ -89,7 +90,7 @@ def run(browser,url,cfg):
         p.locator('#pad-menu [data-code="KeyP"]').tap()
         wait('__game.album.open')
         button('save').tap()
-        assert '1 / 51' in button('back').inner_text()
+        assert '1 / 63' in button('back').inner_text()
         shot('phone')
         p.set_viewport_size(dict(width=390,height=844))
         shot('portrait')

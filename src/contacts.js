@@ -111,6 +111,11 @@ export class SolidField {
     });
     return o;
   }
+  moveShape(o,x,z){
+    if(!this.remove(o))return false;
+    o.x=x;o.z=z;this._add(o);
+    return true;
+  }
   remove(o) {
     if (!o) return false;
     let removed = false;

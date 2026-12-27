@@ -51,7 +51,7 @@ export function marquee({root,kit,id,b,f,l,block,w,colour,theatre,hotel,sections
       const sign=u+Math.sign(u)*.37;
       b.box(sign,1.686,-.26,1.253,1.912,.216,iron);
       b.box(sign,1.686,-.126,1.216,1.861,.088,gold,.11,.215);
-      print(kit,root,(i++?'poster':'holiday'),sign,1.689,-.078,1.134,1.787,0,.284,[512,832]);
+      print(kit,root,(id===30?'roxy-':'')+(i++?'poster':'holiday'),sign,1.689,-.078,1.134,1.787,0,.284,[512,832]);
       for(const side of [-1,1]){
         b.box(sign+side*.651,1.698,-.175,.041,1.97,.076,gold,.42,.24);
         for(let h=.825;h<2.644;h+=.166)l.dot(sign+side*.651,h,-.116,.123,.67);
@@ -88,10 +88,10 @@ export function marquee({root,kit,id,b,f,l,block,w,colour,theatre,hotel,sections
       f.orb(tx,2.299,-.631,.094,.103,.092,gold,.118,.491);
       for(let k=0;k<3;k++){
         const ty=.944+.262*k,u0=tx+Math.sin(k*4)*.061,a=.837-k*.081;
-        f.box(u0,ty,-.527,a,.254,.463,[0x722e19,0x2b453c,0x9f5a29][k],.021,.137);
+        f.box(u0,ty,-.527,a,.254,.463,[0xe96546,0xd5a371,0x86cbac][k],.021,.137);
         f.box(u0,ty+.049,-.527,a+.023,.021,.474,wood,.018,.085);
         for(const s of [-1,1]){
-          f.box(u0+a*.31*s,ty,-.527,.048,.266,.479,0xd39949,.049,.242);
+          f.box(u0+a*.31*s,ty,-.527,.048,.266,.479,wood,.049,.127);
           f.box(u0+a*.31*s,ty,-.278,.085,.068,.026,brass,.11,.47);
         }
         f.box(u0,ty,-.261,.184,.038,.063,wood);
@@ -113,8 +113,8 @@ export function brownstone({root,kit,id,b,f,l,w,panel,colour,doorW,block,display
   b.box(0,4.077,.145,w-.716,.218,.224,panel,-3);
   // Raised door surround and the fanlight under a keyed arch.
   b.box(0,3.584,.153,2.1,.933,.122,panel,-3);
-  b.tube(0,3.196,.207,0,3.196,.243,.795,0x653621,.151,.06,44);
-  b.box(0,2.648,.258,1.78,1.106,.045,redDoor,-4,.07);
+  b.box(0,3.595,.22,1.631,.814,.039,0x653621,.151,.06);
+  b.box(0,3.149,.258,1.78,.107,.045,redDoor,-4,.07);
   for(let i=0;i<=14;i++){
     const a=i*Math.PI/14,s=Math.sin(a),c=Math.cos(a),r=.9;
     b.box(r*c,3.199+s*r,.274,.231,.195,.33,i===7?0xe8d4b7:panel,-3,0,[0,0,a]);
@@ -150,20 +150,8 @@ export function brownstone({root,kit,id,b,f,l,w,panel,colour,doorW,block,display
       if(k%5===0)l.dot(x,y,z+.049,.126,.78);
     }
     block('stone window box',pot,.238,.45,1.105,.787,.39);
-    for(const ty of [.957,2.216]){
-      const ht=ty<1?.471:1.404;
-      for(const k of [-1,1]){
-        f.box(d*.338+k*.26,ty,.311,.033,ht,.034,0x591815,-4,.139);
-        f.box(d*.338,ty+ht*.5*k,.307,.556,.044,.043,0x4c2116,-4,.09);
-      }
-      f.box(d*.338,ty,.305,.466,ht-.048,.086,redDoor,-4,.103);
-    }
   }
-  b.box(0,1.263,.336,.416,.146,.049,0xd49442,.087,.552);
-  f.box(0,1.266,.363,.346,.037,.021,0x301e1a);
-  f.box(.487,1.544,.305,.094,.349,.073,brass,.067,.411);
-  f.orb(.487,1.626,.405,.067,.067,.082,gold,.151,.433,12);
-  displays.push({file:'wreath',x:0,y:1.864,z:.389,height:.805,maxW:.914,maxD:.402,angle:0});
-  block('residential door',0,.607,.167,1.638,2.56,.389);
+  // Keep the wreath on the fanlight-side masonry, off the moving panels.
+  displays.push({file:'wreath',x:-(w*.5-.345+outer)*.5,y:1.81,z:.476,height:.799,maxW:.894,maxD:.394,angle:0});
 }
 const ink=0x141a21;

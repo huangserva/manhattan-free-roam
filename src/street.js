@@ -7,6 +7,8 @@
 // The whole of Midtown would be millions of triangles, so only the ground near the camera exists: the
 // map is cut into squares of CHUNK metres, each square's pieces are listed once (cheap), and its meshes
 // are made when the camera comes within NEAR and thrown away beyond FAR.
+import { roadEdge } from './island/kerbs.js';
+import { isRowHome } from './island/porches.js';
 import { here as atFifth } from './midtown/crossing.js';
 import { address, east, north } from './midtown/sites.js';
 import * as THREE from 'three';
@@ -21,7 +23,7 @@ const hash = (a, b = 0, c = 0) => {
   const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
   return s - Math.floor(s);
 };
-const NODE_KEY = (x, z) => Math.round(x * 10) * 100003 + Math.round(z * 10); // (as city.js)
+const NODE_KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10); // (as city.js)
 const chunkKey = (x, z) => Math.floor(x / CHUNK) * 4096 + Math.floor(z / CHUNK);
 
 // Flat-shaded pieces, written in a piece's own frame: +y up, the piece stands on y = 0.
@@ -395,37 +397,9 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   };
   for (let i = 0; i < city.trees.length; i += 3) take(city.trees[i], city.trees[i + 1], 0.5);
   for (let i = 0; i + 2 < obstacles.length; i += 3) take(obstacles[i], obstacles[i + 1], obstacles[i + 2] + 0.6);
-  const onPavement = (x, z, r) => !colliders.hit(x, z, 0.3, 2.5, r);
+  const onPavement = (x, z, r) => toKerb(x,z,0,true)>.28 && !colliders.hit(x, z, 0.3, 2.5, r);
 
-  // every stretch of road by where it is, to tell which walls face a street
-  const roadGrid = new Map(), RG = 60;
-  for (const r of city.roads) {
-    if (r.k !== 0 || (r.y && r.y.some((v) => v > 0.3))) continue;
-    for (let i = 0; i + 3 < r.p.length; i += 2) {
-      const s = [r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], r.w / 2];
-      const i0 = Math.floor((Math.min(s[0], s[2]) - 14) / RG), i1 = Math.floor((Math.max(s[0], s[2]) + 14) / RG);
-      const j0 = Math.floor((Math.min(s[1], s[3]) - 14) / RG), j1 = Math.floor((Math.max(s[1], s[3]) + 14) / RG);
-      for (let a = i0; a <= i1; a++)
-        for (let b = j0; b <= j1; b++) {
-          const k = a * 4096 + b;
-          let list = roadGrid.get(k);
-          if (!list) roadGrid.set(k, (list = []));
-          list.push(s);
-        }
-    }
-  }
-  // how far (x, z) is from the edge of the nearest carriageway (negative: on it); 99 where there is none near
-  const toKerb = (x, z) => {
-    const list = roadGrid.get(Math.floor(x / RG) * 4096 + Math.floor(z / RG));
-    let best = 99;
-    if (list)
-      for (const s of list) {
-        const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz;
-        const t = Math.max(0, Math.min(1, l2 ? ((x - s[0]) * dx + (z - s[1]) * dz) / l2 : 0));
-        best = Math.min(best, Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t) - s[4]);
-      }
-    return best;
-  };
+  const toKerb=roadEdge(city.roads);
 
   // ---- what stands in each square
   const squares = new Map();
@@ -437,6 +411,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   };
   const bounds={};
   const stand = (item) => {
+    if(city.island?.grid.reserved(item.x,item.z,1.2))return;
     square(item.x, item.z).items.push(item);
     const {piece,x,z,ux,uz}=item, field=colliders.contacts;
     if(!field || (!piece&&!item.signal))return;
@@ -458,12 +433,16 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   };
 
   // lamp posts, under the lights the city already has (city.js: one every 40 m, alternating sides)
+  // Footpaths can run through mapped building footprints. Test both ends of
+  // a garland and the lower path lanterns before baking a post or its collider.
+  const lampSpace = (x, z, r) => !city.island?.grid?.reserved?.(x,z,r);
   if (lamps) {
     const at = lamps.position, aim = lamps.aim;
     for (let i = 0; i < at.length / 3; i++) {
       const x = at[3 * i], y = at[3 * i + 1], z = at[3 * i + 2];
+      if (!lampSpace(x, z, .46)) continue;
       if (y < 6) {
-        if (y > 4.3 || !free(x, z, 0.4)) continue; // (a path lamp on a bridge is left as it was)
+        if (y > 4.3 || !onPavement(x, z, .36) || !free(x, z, 0.4)) continue; // (a path lamp on a bridge is left as it was)
         take(x, z, 0.4);
         stand({ piece: 'post', x, y: 0, z, ux: 1, uz: 0 });
       } else if (y < 8.3 && onPavement(x, z, 0.3)) {
@@ -483,12 +462,13 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
         let wx = ux, wz = uz, far = across(ux, uz);
         // its far pole would stand in front of a lettered Christmas piece: the wire is swung a few degrees
         // along the street, to the nearest place clear of it (and of trees) on the far pavement
-        if (far > 7 && sightBlocked(x + ux * far, z + uz * far, 0.3)) {
+        const clearEnd = (tx, tz, d) => lampSpace(x + tx * d, z + tz * d, .35);
+        if (far > 7 && (!clearEnd(ux, uz, far) || sightBlocked(x + ux * far, z + uz * far, 0.3))) {
           far = 0;
           for (let deg = 2; deg <= 20 && !far; deg += 2)
             for (const turn of [deg, -deg]) {
               const a = (turn * Math.PI) / 180, tx = ux * Math.cos(a) - uz * Math.sin(a), tz = ux * Math.sin(a) + uz * Math.cos(a), d = across(tx, tz);
-              if (d > 7 && free(x + tx * d, z + tz * d, 0.3) && onPavement(x + tx * d, z + tz * d, 0.3)) {
+              if (d > 7 && clearEnd(tx, tz, d) && free(x + tx * d, z + tz * d, 0.3) && onPavement(x + tx * d, z + tz * d, 0.3)) {
                 [wx, wz, far] = [tx, tz, d];
                 break;
               }
@@ -587,11 +567,12 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   const hung = new Map();
   const dressed=new URLSearchParams(location.search).get('detail')!=='0';
   const awningsOf = (b, out) => {
+    if (isRowHome(b)) return;
     const p = b.p, n = p.length / 2, chance = b.st <= 1 ? 0.62 : 0.3;
     for (let i = 0; i < n; i++) {
       const x0 = p[2 * i], z0 = p[2 * i + 1], x1 = p[2 * ((i + 1) % n)], z1 = p[2 * ((i + 1) % n) + 1];
       const ex = x1 - x0, ez = z1 - z0, E = Math.hypot(ex, ez);
-      if (E < 7 || (dressed&&address(b.s,x0,z0,x1,z1))) continue;
+      if (E < 7 || b.gameShop?.matches(x0,z0,x1,z1) || (dressed&&address(b.s,x0,z0,x1,z1))) continue;
       const tx = ex / E, tz = ez / E;
       let nx = tz, nz = -tx;
       const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;

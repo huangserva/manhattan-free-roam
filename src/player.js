@@ -31,7 +31,13 @@ export class Player {
     this.figure = { x: 0, y: 0, z: 0, h: this.yaw, speed: 0, phase: 0, kind: -1, scale: 1, tilt: 0 };
   }
 
+  get cycling() { return !!this.cycle?.mounted; }
+  startCycle() { return this.cycle?.start() ?? false; }
+  stopCycle() { return this.cycle?.stop() ?? false; }
+  ringBell() { return this.cycle?.bell() ?? false; }
+
   look(dx, dy) {
+    if (this.cycling) return this.cycle.look(dx, dy);
     if (this.mode === 'drive') {
       // in a car the mouse swings the chase camera around instead
       this.orbit += dx * 0.003;
@@ -52,6 +58,7 @@ export class Player {
   // the camera, heading the way the player was looking, so the view carries on from where it was.
   mount(sleigh, fromDeck=false) {
     if (this.mode === 'drive' || this.mode === 'sleigh') return false;
+    this.stopCycle();
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const eye = this.mode === 'walk' ? this.camera.position : this.pos;
     const at = new THREE.Vector3(eye.x + sy * 24, Math.max(eye.y - 10.5, SLEIGH.floor + 2), eye.z - cy * 24);
@@ -193,6 +200,7 @@ export class Player {
   }
 
   enter(vehicle) {
+    this.stopCycle();
     this.mode = 'drive';
     this.vehicle = vehicle;
     vehicle.dark = false;
@@ -261,6 +269,7 @@ export class Player {
   }
 
   toggleMode() {
+    this.stopCycle();
     if (this.mode === 'drive' || this.mode === 'sleigh') return;
     this.mode = this.mode === 'fly' ? 'walk' : 'fly';
     if (this.mode === 'walk') {
@@ -282,6 +291,7 @@ export class Player {
   }
 
   update(dt) {
+    if (this.cycling && this.cycle.update(dt)) return;
     if (this.mode === 'drive') {
       this._drive(dt);
       return;
@@ -345,7 +355,7 @@ export class Player {
 
   // The player's figure, when it should be drawn (on foot in third person), else null.
   get visibleFigure() {
-    return this.mode === 'walk' && this.thirdPerson && !this.hideNear ? this.figure : null;
+    return this.mode === 'walk' && !this.cycling && this.thirdPerson && !this.hideNear ? this.figure : null;
   }
 
   _axes() {
@@ -474,7 +484,12 @@ export class Player {
 
     // horizontal move: blocked by anything taller than a step
     const field=this.colliders.contacts,step=this.onGround ? .255 : .05;
-    const blocked=(x,y,z)=>this.colliders.hit(x,z,y-EYE+.7,y+.15,.35)
+    // Stop at the shoreline, including during an ordinary jump. Low bridge
+    // decks stay usable and someone who landed in water can walk back out.
+    const blocked=(x,y,z)=>(y>=EYE && y<=EYE+1.68 && this.colliders.water?.(x,z)
+        && !this.colliders.water(this.pos.x,this.pos.z)
+        && !(this.surfaces?.heightAt(x,z,y-EYE,.6)>0))
+      || this.colliders.hit(x,z,y-EYE+.7,y+.15,.35)
       || (y>48 && this.tops?.hit(x,z,y-EYE+step,.35))
       || field?.query(x,z,y-EYE+.001,y+.15,.34,0,step)
       || this._carTest(x,z,y-EYE+step,y+.15)

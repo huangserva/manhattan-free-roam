@@ -90,6 +90,18 @@ export class Trees {
     this.viewDirty = true;
   }
 
+  nearby(x,z,radius){
+    const list=[];
+    for(let a=Math.floor((x-radius)/CELL);a<=Math.floor((x+radius)/CELL);a++)
+      for(let b=Math.floor((z-radius)/CELL);b<=Math.floor((z+radius)/CELL);b++){
+        const ids=this.cells.get(cellKey(a,b));
+        if(ids)for(const i of ids)list.push(i);
+      }
+    const d=this.data;
+    const cost=i=>(d[i*3]-x)**2+(d[i*3+1]-z)**2;
+    return list.sort((a,b)=>cost(a)-cost(b));
+  }
+
   // Both atlas images are small enough to fetch together. No raw GLBs or geometry decoder at startup.
   async loadModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/trees/') {
     const loader = new THREE.TextureLoader();
@@ -168,6 +180,7 @@ export class Trees {
       const { list, x, z, height } = chunk;
       const caster = new THREE.InstancedMesh(proxy, proxyMaterial, list.length);
       caster.position.set(x, 0, z);
+      caster.updateMatrix();caster.matrixAutoUpdate=false;
       caster.layers.set(far ? 1 : 0);
       if (!far) caster.layers.enable(1);
       caster.name = far ? 'Tree shadows' : 'Tree fallback';
@@ -199,6 +212,7 @@ export class Trees {
       const mesh = new THREE.Mesh(geo, far);
       mesh.name = 'Tree impostors';
       mesh.position.set(x, 0, z);
+      mesh.updateMatrix();mesh.matrixAutoUpdate=false;
       // First populate depth with real geometry in the overlapping LOD range.
       mesh.renderOrder = 2;
       this.root.add(mesh);
@@ -266,8 +280,11 @@ export class Trees {
     if (!this.local || this.previous.distanceToSquared(cam) < REFRESH_MARGIN ** 2) return;
     this.previous.copy(cam);
     this.viewDirty = true;
+    // At handlebar height a crown three kilometres away is wholly
+    // occluded by the street grid. Keep the long range for aerial views.
+    const far=FAR_RANGE[1]*Math.min(1,.32+.68*Math.max(0,cam.y-20)/180);
     for (const { mesh, x, z, reach } of this.chunks)
-      mesh.visible = Math.hypot(cam.x - x, cam.z - z) < FAR_RANGE[1] + reach + REFRESH_MARGIN;
+      mesh.visible = (cam.x-x)**2+(cam.z-z)**2 < (far+reach+REFRESH_MARGIN)**2;
 
     const core = this.lastCore, detail = this.lastDetail;
     for (const list of [...core, ...detail]) list.length = 0;

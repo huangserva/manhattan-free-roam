@@ -4,6 +4,8 @@
 // with depth testing off (ground, parks, water, piers, footpaths, roads, crossings), which avoids
 // z-fighting entirely. Buildings and bridges are ordinary depth-tested geometry drawn afterwards.
 
+import { roadEdge, lampsAlong } from './island/kerbs.js';
+import { isRowHome } from './island/porches.js';
 import { address } from './midtown/sites.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
@@ -54,7 +56,7 @@ function addBuilding(b, o) {
   // how wide one bay of windows is, by facade style (see the building shader)
   const st = b.st || 0;
   const bay = [3.2, 2.7, 3.0, 1.6, 3.0, 1.8][st] * (0.9 + 0.2 * (((b.s / 1000) * 7.3) % 1));
-  const code = st + (b.cr ? 8 : 0) + (b.ts ? 16 : 0), crownTop = b.t || b.h;
+  const code = st + (b.cr ? 8 : 0) + (b.ts ? 16 : 0) + (isRowHome(b) ? 32 : 0), crownTop = b.t || b.h;
 
   const arcade = b.h === 20 && ((b.s === 920 && b.p[0] === 481.5) || (b.s === 637 && b.p[0] === 491.5));
   const wall = (ring) => {
@@ -77,15 +79,27 @@ function addBuilding(b, o) {
         const site=address(b.s,x0,z0,x1,z1);
         if(site)o.bays.push({site,s:b.s,start:v,x0,z0,x1,z1,top});
       }
-      o.pos.push(x0, base, z0, x1, base, z1, x1, top, z1, x0, top, z0);
-      o.uv.push(0, base, base, top, bays, base, base, top, bays, top, base, top, 0, top, base, top);
-      for (let k = 0; k < 4; k++) {
-        o.nor.push(nx, 0, nz);
-        o.col.push(cr, cg, cb);
-        o.info.push(seed, 0, glass, code);
-        o.b.push(crownTop, bays ? len / bays : len);
+      // All four pieces use the uninterrupted facade UVs. While the room is
+      // resident only the *six* indices sealing its mouth are withdrawn.
+      function quad(t0,t1,lo,hi){
+        const id=o.pos.length/3;
+        const X=x0+t0*dx,Z=z0+t0*dz,U=x0+t1*dx,V=z0+t1*dz;
+        o.pos.push(X,lo,Z,U,lo,V,U,hi,V,X,hi,Z);
+        o.uv.push(t0*bays,lo,base,top,t1*bays,lo,base,top,t1*bays,hi,base,top,t0*bays,hi,base,top);
+        for(let k=0;k<4;k++){
+          o.nor.push(nx,0,nz);
+          o.col.push(cr,cg,cb);
+          o.info.push(seed,0,glass,code);
+          o.b.push(crownTop,bays?len/bays:len);
+        }
+        o.idx.push(id,id+2,id+1,id,id+3,id+2);
       }
-      o.idx.push(v, v + 2, v + 1, v, v + 3, v + 2);
+      if(b.gameShop && ring===outer && b.gameShop.matches(x0,z0,x1,z1)){
+        const a=.5-3.577/len,bound=.5+3.577/len;
+        quad(0,a,base,top);quad(bound,1,base,top);quad(a,bound,4.16,top);
+        o.bays.push({venue:b.gameShop,start:o.idx.length,vertex:o.pos.length/3});
+        quad(a,bound,base,4.16);
+      }else quad(0,1,base,top);
     }
   };
   wall(outer);
@@ -154,7 +168,7 @@ function addBuilding(b, o) {
 // One mesh for a list of building records ({ p, h, c, s, st, g, m, ... } as in city.json), drawn with the
 // given building material. For anything that wants more buildings than the map holds (src/surroundings.js).
 export function buildingsMesh(records, material) {
-  const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [] };
+  const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [], bays: [] };
   for (const b of records) addBuilding(b, o);
   return new THREE.Mesh(buildingGeometry(o), material);
 }
@@ -223,7 +237,7 @@ function addPolygon(o, a, colour, y = 0) {
 const newRoad = () => ({ pos: [], col: [], idx: [], ma: [], mb: [] });
 const NO_PAINT = { lw: 0, lanes: 0, flags: 0, park: 0, kind: 0 };
 const ZEBRA = { lw: 0, lanes: 0, flags: 0, park: 0, kind: 2 };
-const NODE_KEY = (x, z) => Math.round(x * 10) * 100003 + Math.round(z * 10);
+const NODE_KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10);
 
 // A road as a ribbon with mitred corners, from point i0 to point i1 of polyline p.
 // ys (optional) lifts bridge vertices. paint (optional) says which lines to draw on it.
@@ -320,9 +334,11 @@ function lanePaint(r, junctionAtStart, junctionAtEnd) {
     lw = Math.min(3.4, (r.w / 2 - park) / lanes);
     parkLine = lanes * lw;
   }
-  // only avenues get a painted parking-lane edge, and only where there is room for one
-  if (r.c !== 1 || r.w / 2 - parkLine < 1.6) parkLine = 0;
-  return { lw, lanes, flags: (r.o ? 1 : 0) + (junctionAtStart ? 2 : 0) + (junctionAtEnd ? 4 : 0), park: parkLine, kind: 0 };
+  // On narrow one-way blocks the worn right-hand edge also marks the
+  // parking strip. Keep the signed offset distinct from the lane count.
+  if (r.w/2-parkLine<1.6) parkLine=0;
+  else if(r.c!==1)parkLine=r.c===2 && r.o && !r.bk && r.w>=7.6 ? -parkLine : 0;
+  return { lw, lanes, flags: (r.o ? 1 : 0) + (junctionAtStart ? 2 : 0) + (junctionAtEnd ? 4 : 0), park: parkLine, kind: r.bk ? -r.w/2 - ({left:64,right:128,both:192}[r.bk]||0) : 0 };
 }
 
 const AREA_COLOUR = {
@@ -356,21 +372,32 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
 
   // parks, water, piers, plazas
   onProgress(L('铺设公园与河道…', 'Laying out parks and rivers…'));
-  const green = newFlat(), water = newFlat(), hard = newFlat();
+  // The widest water polygons contain holes spanning many cells. Keep
+  // those together, but draw sidewalks and lane paint only near the eye.
+  const tiles=make=>({make,cells:new Map()});
+  const layer=(set,a)=>{
+    const id=Math.floor(a.p[0]/860)*4096+Math.floor(a.p[1]/860);
+    let target=set.cells.get(id);
+    if(!target)set.cells.set(id,target=set.make());
+    return target;
+  };
+  const green = tiles(newFlat), water = newFlat(), hard = tiles(newFlat);
   for (const a of city.areas) {
     if (a.k === 'water') addPolygon(water, a, [0, 0, 0]);
-    else if (a.k === 'pier' || a.k === 'plaza') addPolygon(hard, a, AREA_COLOUR[a.k]);
+    else if (a.k === 'pier' || a.k === 'plaza') addPolygon(layer(hard,a), a, AREA_COLOUR[a.k]);
     else {
       const c = AREA_COLOUR[a.k] || AREA_COLOUR.grass;
       const j = ((Math.abs(a.p[0] * 13.1 + a.p[1] * 7.7) % 1) - 0.5) * 14;
-      addPolygon(green, a, [c[0] + j, c[1] + j, c[2] + j * 0.6]);
+      addPolygon(layer(green,a), a, [c[0] + j, c[1] + j, c[2] + j * 0.6]);
     }
   }
-  const decal = (o, order, material) => {
+  const decal = (o, order, material, tiled=false) => {
+    if(o.cells){for(const v of o.cells.values())decal(v,order,material,true);return;}
     if (!o.pos.length) return null;
     const mesh = new THREE.Mesh(flatGeometry(o), material);
     mesh.renderOrder = order;
-    mesh.frustumCulled = false;
+    if(tiled)mesh.userData.cluster='street';
+    else mesh.frustumCulled = false;
     scene.add(mesh);
     stats.triangles += o.idx.length / 3;
     return mesh;
@@ -382,8 +409,9 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
 
   // roads
   onProgress(L('铺设路网…', 'Laying the streets…'));
-  const layers = [newRoad(), newFlat(), newRoad()];
+  const layers = [tiles(newRoad),tiles(newFlat),tiles(newRoad)];
   const elevated = newRoad();
+  const toKerb=roadEdge(city.roads);
   const lamps = [], lampAim = []; // (lampAim: for each lamp, the way from it to its road: street.js stands the posts)
   // How many street ends meet at each point: 3 or more is a junction, where lane paint stops.
   const degree = new Map();
@@ -397,8 +425,8 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   const junction = (r, i) => degree.get(NODE_KEY(r.p[2 * i], r.p[2 * i + 1])) >= 3;
   for (const r of city.roads) {
     const raised = r.y && r.y.some((v) => v > 0.3);
-    const into = raised ? elevated : layers[r.k], ys = raised ? r.y : null, yOff = raised ? 0.15 : 0;
-    if (r.k === 1) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[1]);
+    const into = raised ? elevated : layer(layers[r.k],r), ys = raised ? r.y : null, yOff = raised ? 0.008 : 0;
+    if (r.k === 1) addRibbon(into, r.p, r.w, ys, yOff, r.bk==='path'?[70,119,99]:ROAD_COLOUR[1]);
     else if (r.k === 2) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[0], ZEBRA);
     else if (r.c > 2) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[0]);
     else {
@@ -411,27 +439,11 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
         start = i;
       }
     }
-    // park and plaza paths have lamps too: lower posts, closer together, all on one side
-    const path = r.k === 1 && !raised;
-    if (!path && (r.k !== 0 || r.w < 7)) continue;
-    // street lights every ~40 m, alternating sides
-    let carry = 20, side = 1;
-    for (let i = 0; i + 3 < r.p.length; i += 2) {
-      const x0 = r.p[i], z0 = r.p[i + 1], x1 = r.p[i + 2], z1 = r.p[i + 3];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      if (len < 0.01) continue;
-      const nx = -(z1 - z0) / len, nz = (x1 - x0) / len;
-      while (carry < len) {
-        const t = carry / len;
-        const y = r.y ? r.y[i / 2] + (r.y[i / 2 + 1] - r.y[i / 2]) * t : 0;
-        const off = (r.w / 2 + 0.8) * side;
-        lamps.push(x0 + (x1 - x0) * t + nx * off, y + (path ? 4 : 8), z0 + (z1 - z0) * t + nz * off);
-        lampAim.push(-nx * side, -nz * side);
-        if (!path) side = -side;
-        carry += path ? 32 : 40;
-      }
-      carry -= len;
-    }
+    lampsAlong(r,toKerb,(x,y,z,nx,nz)=>{
+      if(city.island?.grid.reserved(x,z,.46))return;
+      lamps.push(x,y,z);
+      lampAim.push(nx,nz);
+    });
   }
   decal(layers[1], -46, flatMaterial({ decal: true, doubleSide: true, emissive: [0.008, 0.007, 0.005], surface: 5 }));
   decal(layers[0], -45, flatMaterial({ decal: true, doubleSide: true, marks: true, emissive: [0.012, 0.01, 0.008], surface: 3 }));
@@ -462,20 +474,23 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     list.push(b);
   }
   const material = buildingMaterial(), shopFronts = [], avenueFaces=[];
-  let done = 0;
+  let done = 0, lastYield=performance.now();
   for (const list of chunks.values()) {
     const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [], bays: [] };
     for (const b of list) addBuilding(b, o);
     const mesh = new THREE.Mesh(buildingGeometry(o), material);
-    for (const face of o.bays) (face.site?avenueFaces:shopFronts).push({...face, geometry:mesh.geometry});
+    for(const face of o.bays){
+      if(face.venue)face.venue.face={index:mesh.geometry.index,start:face.start,vertex:face.vertex};
+      else (face.site?avenueFaces:shopFronts).push({...face, geometry:mesh.geometry});
+    }
+    mesh.userData.cluster='buildings';
     mesh.layers.enable(1); // layer 1 = things that cast sun shadows
     scene.add(mesh);
     stats.triangles += o.idx.length / 3;
     done += list.length;
     onProgress(L('建造楼宇', 'Putting up buildings') + ` ${done.toLocaleString()} / ${city.buildings.length.toLocaleString()}`);
-    await tick();
+    if(performance.now()-lastYield>17){await tick();lastYield=performance.now();}
   }
-
 
   return { stats, lights, shopFronts, avenueFaces, lamps: { position: lamps, aim: lampAim } };
 }

@@ -6,7 +6,7 @@ import './album.css';
 
 const prefix='manhattan.photo.v1.';
 const two=v=>String(v).padStart(2,'0');
-const title=site=>site?L(site.zh,site.n):L('曼哈顿中城','Midtown Manhattan');
+const title=site=>site?L(site.zh,site.n):L('曼哈顿','Manhattan');
 const jpg='data:image/jpeg;base64,';
 const city=L('曼哈顿随行相册','Manhattan photo album');
 
@@ -62,8 +62,8 @@ function postcard(shot,site,number){
   return card;
 }
 
-export function souvenirAlbum({landmarks,source,post,nav,player,leave,follow}) {
-  const places=albumPlaces(landmarks);
+export function souvenirAlbum({landmarks,icons,source,post,nav,player,leave,follow}) {
+  const places=albumPlaces(landmarks,icons);
   const entries=new Map();
   let nearby=[], pick=null, shot=null, card=null, goal=null;
   const dialog=document.createElement('dialog');
@@ -151,9 +151,11 @@ export function souvenirAlbum({landmarks,source,post,nav,player,leave,follow}) {
     film.hidden=true;
     gallery.hidden=false;
     toggle.textContent=L('返回照片','Back to photo');
+    const scenes=places.filter(site=>site.special).length;
+    const towers=places.length-scenes;
     el('.collection p').textContent=count()+'  ·  '+
-      L('到访 45 座地标和 6 处街景，在附近拍一张。选择远处的地点可以开启导航。',
-      'Visit 45 landmarks and 6 winter scenes. Pick a distant spot for directions.');
+      L('到访 '+towers+' 座地标和 '+scenes+' 处街景，在附近拍一张。选择远处的地点可以开启导航。',
+      'Visit '+towers+' landmarks and '+scenes+' winter scenes. Pick a distant spot for directions.');
     list.replaceChildren();
     for(const {site,near,distance} of nearby){
       const row=document.createElement('article');

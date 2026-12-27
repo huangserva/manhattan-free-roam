@@ -28,7 +28,7 @@ export class Colliders {
         if (z > z1) z1 = z;
       }
       const idx = this.items.length;
-      this.items.push({ seed:b.s,p: b.p, o: b.o, y0: b.m || 0, y1: b.h, x0, x1, z0, z1 });
+      this.items.push({ venue:b.gameShop, seed:b.s,p: b.p, o: b.o, y0: b.m || 0, y1: b.h, x0, x1, z0, z1 });
       for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
         for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
           const k = i * 65536 + j;
@@ -60,6 +60,7 @@ export class Colliders {
       if(!this._inside(it,x,z))continue;
       // A door removes only the interior of its own ground-floor bay.
       // All existing buildings and all roof/mission queries stay intact.
+      if(y1<3.84&&it.venue?.open(x,z))continue;
       if(y1<3.84&&this.doors.some(d=>d.seed===it.seed&&d.open(x,z)))continue;
       return true;
     }

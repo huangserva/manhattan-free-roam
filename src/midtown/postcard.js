@@ -203,7 +203,7 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
       if(!updateSpark||s.mode!=='walk'||s.speed>1.5||Math.abs(s.yaw-cameraCut.yaw)+Math.abs(s.pitch-cameraCut.pitch)>.114)cameraCut=null;
     }
     document.body.classList.toggle('winter-finale',!!cameraCut);
-    const visible=s.active&&s.mode==='walk'&&!cameraCut;
+    const visible=s.active&&s.mode==='walk'&&!s.cycling&&!cameraCut;
     if(q.hidden===visible)q.hidden=!visible;
     if(!visible){cancel();return;}
     // A new visit starts when close enough to use the front of the counter.
@@ -259,7 +259,7 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
   return {
     plan,update,onRoof,cancel,
     get inShop(){return !!inside();},
-    get count(){return stamp.size;},get posted(){return posted;},
+    get stamps(){return stamp;},get count(){return stamp.size;},get posted(){return posted;},
     key(code){
       if(/^Digit[1-6]$/.test(code)){plan(+code.slice(-1));return true;}
       if(operate(code,false))return true;

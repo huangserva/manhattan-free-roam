@@ -1,0 +1,229 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {expandCity,waterfront} from '../../src/island/world.js';
+import {boroughs,distance} from '../../src/island/boroughs.js';
+import {Streets} from '../../src/island/streets.js';
+import {fieldBook,keyOf,spotOf} from '../../src/island/passport.js';
+import {runIn,nextPrint} from '../../src/island/approach.js';
+import {rideJournal,themes} from '../../src/island/journal.js';
+import {perry,courses,layout,onRoad,timeTrial,timeLabel} from '../../src/island/courses.js';
+import {sample,nextTurn,toDoor} from '../../src/island/turns.js';
+import {directory} from '../../src/midtown/addresses.js';
+import {crossingTest} from '../../src/island/crosswalks.js';
+const read=n=>JSON.parse(readFileSync(new URL('../../public/'+n+'.json',import.meta.url),'utf8'));
+const city=expandCity(read('city'),read('island/island'),read('island/shops'),read('island/banks'),read('island/prints'));
+const {shops,prints}=city.island;
+const water=waterfront(city);
+const streets=new Streets(city.roads);
+const points=opt=>p=>streets.closest(p,{...opt,ground:true});
+const street=points({prefer:'ride',filter:onRoad});
+const book=(store=null)=>fieldBook(shops,[],store,prints);
+
+test('Every open address uses a separate host, a stable ID and a street-level doorway',()=>{
+  assert.equal(shops.length,2955);
+  assert.equal(directory.length,32);
+  assert.equal(new Set(shops.map(s=>s.host)).size,shops.length);
+  assert.equal(new Set(shops.map(s=>s.name)).size,shops.length);
+  assert.equal(new Set(shops.map(keyOf)).size,shops.length);
+  assert.equal(new Set(shops.map(s=>s.kind)).size,14);
+  const owners=new Set(city.buildings.map(b=>b.gameShop).filter(Boolean));
+  for(const s of shops){
+    assert.ok(owners.has(s));
+    assert(!water(s.spawn.x,s.spawn.z),s.name);
+    assert.equal(s.contains({...s.spawn,y:1.7}),false);
+    assert.equal(s.contains({...s.counter,y:1.7}),true);
+    assert.equal(s.atCounter({...s.counter,y:1.7}),true);
+    assert.equal(s.atCounter({...s.counter,y:8}),false);
+    assert.equal(spotOf(s).key,s.id);
+    assert(city.island.grid.reserved(s.spawn.x,s.spawn.z));
+    assert(streets.snap(s.spawn,{r:21,ground:true}),s.name);
+    assert(Math.abs(Math.hypot(s.nx,s.nz)-1)<.001);
+  }
+});
+
+test('All neighbourhoods, from The Battery to Inwood, have both connected walking and driving routes',()=>{
+  const motor=new Streets(city.roads,true);
+  assert.equal(boroughs.length,36);
+  assert.equal(book().jobs.length,36);
+  assert.equal(water(perry.x,perry.z),false);
+  assert.equal(water(-3100,3500),true);
+  for(const area of boroughs){
+    for(const graph of [streets,motor]){
+      const route=graph.route(perry,area,graph===streets);
+      assert(route?.length>0,area.id);
+      assert(route.length<Math.max(850,distance(perry,area)*2),area.id);
+      assert(route.legs.every((l,i)=>i===0?l.at===0:l.at>route.legs[i-1].at));
+      assert.equal(route.pts.length,2*(route.legs.length+1));
+    }
+  }
+  for(const {from,to,district} of book().jobs){
+    assert.equal(from.district.id,district.id);
+    assert.equal(to.district.id,district.id);
+    assert(distance(from.spawn,to.spawn)>100);
+    assert.notEqual(to.kind,from.kind);
+    for(const riding of [false,true]){
+      const r=streets.route(from.spawn,to.spawn,riding);
+      assert(r.length>0);
+      assert(distance(sample(r,r.length),to.spawn)<.025);
+    }
+  }
+});
+
+test('One-way streets and vertical separation survive short route queries',()=>{
+  const roads=[
+    {p:[0,0,100,0,100,100,0,100,0,0],o:true,k:0,c:1},
+    {p:[100,0,100,-42,100,-107],k:0,c:2,y:[0,5,0]},
+    {p:[0,0,0,-42,100,-42],k:0,c:2},
+  ];
+  const motor=new Streets(roads,true);
+  assert.equal(motor.route({x:20,z:0},{x:30,z:0}).length,10);
+  assert.equal(motor.route({x:30,z:0},{x:20,z:0}).length,390);
+  const foot=new Streets(roads);
+  const h=foot.route({x:100,z:0},{x:100,z:-107});
+  assert.equal(h.length,107);
+  assert.equal(sample(h,42).y,5);
+  assert.equal(sample(h,21).y,2.5);
+  assert(foot.route({x:100,z:-107},{x:99,z:-42}).length>160);
+});
+
+test('A clear final stretch does not direct the cyclist back to Madison Ave',()=>{
+  const goal=spotOf(shops.find(s=>s.id==='i15qulfl'));
+  for(const [x,z,yaw] of [[2063.915,-2606.494,-2.637],[2061.221,-2601.433,-2.651]]){
+    const p={x,z,y:1.7};
+    const leg=toDoor(p,goal,()=>false);
+    assert(leg.length<13);
+    assert.equal(nextTurn(p,yaw,leg).turn,'end');
+    assert.equal(nextTurn(p,yaw+Math.PI,leg).turn,'back');
+    assert.equal(toDoor(p,goal,()=>true),null);
+    assert.equal(toDoor({...p,y:23},goal),null);
+  }
+  assert.equal(toDoor(perry,goal),null);
+});
+
+test('A completed first counter survives a reload, a detour and a second play',()=>{
+  let json;
+  const store={setItem:(k,t)=>{json=t;},getItem:()=>json};
+  let b=book(store);
+  for(const job of b.jobs){
+    b.start(job);
+    assert.equal(b.win(job.to),null);
+    assert.equal(b.target,job.from);
+    assert.equal(b.win(job.from).next,job.to);
+    assert.equal(b.win(job.from),null);
+    b=book(store);
+    assert.equal(b.task.id,job.id);
+    assert.equal(b.stage,1);
+    assert.equal(b.target,job.to);
+    assert.equal(b.win(job.to).finish.id,job.id);
+    assert.equal(b.task,null);
+    assert.equal(b.win(job.to),null);
+  }
+  assert.equal(book(store).done.size,36);
+  assert.equal(book(store).wins.size,72);
+  assert(b.logRun('perry',30));
+  assert(!b.logRun('perry',31));
+  assert(b.logRun('perry',29));
+  assert.equal(book(store).record.get('perry'),29);
+  json='invalid';
+  assert.equal(book(store).done.size,0);
+  json=JSON.stringify({current:'village',leg:1,visits:['fake'],done:['future'],ink:['unknown']});
+  b=book(store);
+  assert.equal(b.stage,0);
+  assert.equal(b.visits.size+b.done.size+b.ink.size,0);
+  b.start(null);assert.equal(book(store).task,null);
+  b=book({getItem(){throw Error();},setItem(){throw Error();}});
+  b.win(b.jobs[0].from);
+  assert.equal(b.saved,false);
+  assert.equal(b.wins.size,1);
+});
+
+test('Distinct public field notes require cycling, survive a reload and cover all 36 areas',()=>{
+  assert(prints.length>500);
+  assert.equal(new Set(prints.map(s=>s.id)).size,prints.length);
+  assert.equal(new Set(prints.map(s=>s.n)).size,prints.length);
+  assert.equal(new Set(prints.map(s=>s.district)).size,36);
+  let json,dist=0;
+  const store={setItem:(k,t)=>{json=t;},getItem:()=>json};
+  const b=book(store);
+  const notes=rideJournal(prints,b.ink,s=>b.stamp(s));
+  for(const s of prints){
+    assert(themes[s.kind]);
+    assert(street(s)?.gap<.2,s.n);
+    assert(!water(s.x,s.z),s.n);
+    const pos=n=>({x:s.x+n,z:s.z,y:1.7});
+    notes.reset();
+    notes.advance(pos(0),dist);notes.advance(pos(0),dist);
+    assert(!b.ink.has(s.id));
+    notes.advance(pos(55),++dist);
+    notes.advance(pos(0),++dist);
+    assert(!b.ink.has(s.id));
+    for(let i=12;i>=0;i-=2)notes.advance(pos(i),dist+=2);
+    assert(b.ink.has(s.id),s.n);
+  }
+  b.tick(13,dist);
+  assert.equal(book(store).printed.size,36);
+  assert.equal(book(store).ink.size,prints.length);
+  assert.equal(book(store).total,dist);
+});
+
+test('Eight time trials have unique starts, reachable gates and no credit for map jumps',()=>{
+  assert.equal(courses.length,8);
+  assert.equal(new Set(courses.map(s=>s.id)).size,8);
+  for(const c of courses){
+    const plan=layout(c,streets);
+    const start=plan.gates[0];
+    assert(plan.length>400);
+    assert.equal(plan.legs.length,plan.gates.length-1);
+    const tr=timeTrial(plan,start,0);
+    assert.equal(tr.advance(start,0,12,true),'');
+    assert.equal(tr.time,0);
+    let d=0;
+    for(const leg of plan.legs){
+      let result='';
+      for(let s=0;s<=leg.length;s+=.75){
+        const p=sample(leg,s);
+        const q=tr.advance({...p,y:1.7},d+=.75,.05,true);
+        if(q)result=q;
+        if(result==='done')break;
+      }
+      assert.equal(result,leg===plan.legs.at(-1)?'done':'next',c.id);
+    }
+    assert.equal(tr.index,plan.gates.length);
+    assert.equal(timeTrial(plan,start,0).advance({...plan.gates[1],y:1.7},0,.02,true),'cancel');
+    assert.equal(timeTrial(plan,start,0).advance(start,1,.01,false),'cancel');
+  }
+  assert.equal(timeLabel(61.19),'1:01.1');
+});
+
+test('Keep parked cars out of zebra crossings and protected cycle paths',()=>{
+  const blocked=crossingTest([{k:2,w:3,p:[0,0,13,0]},{k:1,w:2.3,p:[100,0,100,20],bk:'path'}]);
+  const body={w:1.9,len:5};
+  assert(blocked({x:4,z:1.7,h:.2},body));
+  assert(blocked({x:102,z:4,h:.4},body));
+  assert(!blocked({x:108,z:4,h:.4},body));
+});
+
+test('Every district offers a five-stop trail using connected, uncollected locations',()=>{
+  const b=book();
+  for(const d of b.districts){
+    let p=d,yaw=0;
+    for(let i=0;i<5;i++){
+      const stop=nextPrint(b,streets,p,yaw,d);
+      assert(stop,d.n);
+      assert.equal(stop.district.id,d.id);
+      assert(!b.ink.has(stop.id));
+      const leg=streets.route(p,stop,true);
+      assert(leg?.length>0,d.n);
+      const start=runIn(stop,street,()=>false,streets);
+      assert(start&&distance(stop,start)>=23,stop.n);
+      assert(!water(start.x,start.z)||start.y>0,stop.n);
+      b.stamp(stop);
+      yaw=Math.atan2(stop.x-p.x,p.z-stop.z);p=stop;
+    }
+  }
+  assert.equal(b.ink.size,180);
+  for(const s of prints)b.stamp(s);
+  assert.equal(nextPrint(b,streets,perry,0),null);
+  assert.equal(runIn(prints[0],street,()=>true,streets),null);
+});

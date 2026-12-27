@@ -13,13 +13,25 @@ const f = (v) => Number.isInteger(v) ? v + '.0' : String(v);
 const instances = /* glsl */ `
   attribute vec4 aPlace; // x, z, size, yaw (radians)
   attribute vec4 aTone; // brightness, yellow, seed, species
+  uniform float uAutumn;
   uniform vec3 uPalette[${TREE_SPECIES.length}];
   uniform float uHeight[${TREE_SPECIES.length}];
   vec3 rotateY(vec3 p, vec2 turn) {
     return vec3(turn.x * p.x + turn.y * p.z, p.y, turn.x * p.z - turn.y * p.x);
   }
   vec3 treeTint(int kind) {
-    return uPalette[kind] * aTone.x * vec3(1.0 + aTone.y * 0.20, 1.0 + aTone.y * 0.05, 1.0 - aTone.y * 0.32);
+    vec3 ink=uPalette[kind];
+    if(uAutumn>.01){
+      // Ginkgos turn yellow, oaks copper and the last planes keep a
+      // few green crowns. Both LODs use exactly the same keyed hue.
+      float t=aTone.z;
+      vec3 gold=vec3(.868,.618,.146),lemon=vec3(.916,.776,.206);
+      vec3 rust=vec3(.73,.264,.087),ochre=vec3(.765,.407,.151);
+      vec3 late=kind==3?mix(gold,lemon,t):kind==2?mix(rust,ochre,t):
+        kind==4?mix(ochre,gold,t):kind==1?mix(ochre,lemon,t):mix(ink,gold,t);
+      ink=mix(ink,late,uAutumn*(kind==3?1.:smoothstep(.07,.39,t+.06*aTone.y)));
+    }
+    return ink * aTone.x * vec3(1.0 + aTone.y * 0.20, 1.0 + aTone.y * 0.05, 1.0 - aTone.y * 0.32);
   }
   float lod(float d, float h, vec2 range) {
     return smoothstep(range.x, range.y, d / max(0.65, sqrt(h / 11.0)));
@@ -92,7 +104,8 @@ export function treeMaterial(tier, map) {
         vec3 eye = cameraPosition - origin;
         float d = length(eye);
         vFade = lod(d, h, vec2(${CORE_RANGE.map(f)}));
-        vFar = smoothstep(${FAR_RANGE.map(f)}, d);
+        float horizon = mix(.32,1.,clamp((cameraPosition.y-20.)/180.,0.,1.));
+        vFar = smoothstep(${FAR_RANGE.map(f).join(' * horizon,')} * horizon, d);
         if (vFade <= 0.0 || vFar >= 1.0) {
           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           return;
@@ -251,7 +264,21 @@ export function treeMaterial(tier, map) {
         float flecks = hash21(floor(vec2(grain, vUv.y * 22.0)));
         float knots = sin(vUv.x * 18.85 + sin(vUv.y * 2.2)) * sin(vUv.y * 7.7 - vUv.x * 30.0);
         float detail = 0.78 + 0.34 * mix(cracks, flecks, 0.37) + 0.09 * knots;
-        lit = bark(vSurface.y * detail) * lambert(n, vWorld);
+        vec3 timber = bark(vSurface.y * detail);
+        // The outer bark of London planes flakes in overlapping scales.
+        // World-height addressing keeps the grain continuous across forks.
+        if(vKind<.5&&distance(vWorld,cameraPosition)<48.){
+          vec2 grainUV=vec2(vWorld.x+vWorld.z*.54,vWorld.y+vWorld.z*.62);
+          float patches=vnoise(grainUV*5.7+vnoise(grainUV*12.)*1.06);
+          float speckle=vnoise(grainUV*46.);
+          float peel=smoothstep(.41,.48,patches+.12*speckle);
+          float moss=smoothstep(.55,.65,vnoise(grainUV*2.9));
+          vec3 layer=mix(vec3(.50,.51,.38),vec3(.81,.758,.62),peel);
+          layer=mix(layer,vec3(.23,.265,.179),moss*.69);
+          timber=mix(timber,layer*(.70+.37*speckle)*vSurface.y,
+                     (1.-smoothstep(24.,46.,distance(vWorld,cameraPosition)))*.93);
+        }
+        lit = timber*lambert(n, vWorld)*mix(.63,1.,smoothstep(.01,.46,vWorld.y));
       }
       alpha *= min(1.0, 1.75 * (1.0 - vLod));
       gl_FragColor = vec4(applyFog(lit, distance(cameraPosition, vWorld)), alpha);

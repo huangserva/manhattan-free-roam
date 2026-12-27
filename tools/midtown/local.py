@@ -23,7 +23,7 @@ markup = index.read_text(encoding='utf-8')
 panel = (tools/'inspect.html').read_text(encoding='utf-8')
 page = markup.replace('</body>',panel + '\n</body>').encode()
 files = {}
-for location in ['assets','models']:
+for location in ['assets','models','island']:
     for f in (root/location).rglob('*'):
         if f.is_file() and not f.is_symlink() and root in f.resolve().parents:
             files['/'+f.relative_to(root).as_posix()] = f

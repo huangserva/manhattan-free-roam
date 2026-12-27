@@ -1,0 +1,155 @@
+import {L} from '../lang.js';
+import {districtAt,distance,metres,shopKinds} from './boroughs.js';
+import {keyOf} from './passport.js';
+import {timeLabel} from './courses.js';
+import {nextTurn} from './turns.js';
+import {inkBadge,inkCaption} from './ink.js';
+import './panel.css';
+
+const pad=i=>String(i).padStart(2,'0');
+const title=o=>L(o.zh||o.n,o.n);
+const put=(el,v)=>{if(el.textContent!==v)el.textContent=v;};
+function create(parent,tag,cl=''){
+  const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
+}
+const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
+export function streetPanel(ctx,book,stories,journal){
+  const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
+  const hud=document.querySelector('#hud'),body=document.body;
+  const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
+  const where=create(box,'small','mh-address'),main=create(box,'strong'),sub=create(box,'small','mh-action');
+  const bar=create(hud,'div','mh-ride-hint');
+  const passing=create(hud,'div','mh-found'),badgeInk=create(passing,'canvas'),b=create(passing,'b'),art=create(passing,'div');
+  const stack=[];badgeInk.hidden=true;
+  const work=create(art,'strong'),story=create(art,'small');
+  const path=create(hud,'div','mh-turn'),sign=create(path,'b'),directions=create(path,'div');
+  const turn=create(directions,'span'),remaining=create(directions,'small');
+  const clock=create(hud,'div','mh-race');
+  const owned=s=>book.wins.has(keyOf(s));
+  let until=0,last=-1,road='',x=Infinity,z=Infinity,step=0,entry=0,mounted=false,waypoint=null;
+  const roadCache=p=>{
+    if(Math.hypot(p.x-x,p.z-z)<6)return road;
+    x=p.x;z=p.z;
+    road=nav.streets.snap(p,{prefer:'street',r:65,any:true})?.road?.n||'';
+    return road;
+  };
+  function collect(s,first){
+    if(stack.length<3)stack.push({s,first});
+  }
+  function showPrint({s,first}){
+    inkBadge(badgeInk,s);badgeInk.hidden=false;
+    put(b,'');b.hidden=true;
+    const note=first?title(s.district)+L('  ·  首张图鉴 ','  ·  First print ')+book.printed.size+'/36':inkCaption(s);
+    put(work,title(s));put(story,note);until=3.8;
+    passing.classList.remove('ink');
+    void passing.offsetWidth;
+    passing.classList.add('ink');
+  }
+  function reveal(a){
+    b.hidden=false;badgeInk.hidden=true;
+    put(b,'✦ '+pad(book.found.size)+' / '+stories.entries.length);
+    put(work,title(a));put(story,L(a.detail,a.description));until=4.5;
+    passing.classList.remove('ink');
+    void passing.offsetWidth;
+    passing.classList.add('ink');
+  }
+  function update(dt,hidden,trial,hunt){
+    const p=player.vehicle||player.pos,ride=player.cycling;
+    const walk=player.mode==='walk',site=rooms?.inside,near=rooms?.near;
+    const street=walk&&!site?.mission&&!winter?.onRoof()&&(ride||!!site||near&&!near.mission||
+      distance(p,{x:465,z:-239.5})>232||!!book.task||!!trial);
+    const show=!!city.island&&!hidden&&player.active&&!body.classList.contains('winter-finale');
+    const active=show&&street;
+    if(mounted!==ride){entry=10;mounted=ride;}
+    entry=Math.max(0,entry-dt);until=Math.max(0,until-dt);
+    body.classList.toggle('mh-away',!!street);
+    body.classList.toggle('riding',ride);
+    tag.hidden=!active;
+    if(!ride)stack.length=0;
+    if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
+    passing.hidden=!active||until<=0||!!encounters.journal;
+    path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
+    bar.hidden=!active||useTouch||!ride||entry<=0||!!encounters.journal;
+    clock.hidden=!trial||!active;
+    if(!active)return;
+    if(!clock.hidden)put(clock,trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
+    step-=dt;
+    if(step>0&&last===site&&waypoint===nav.dest)return;
+    step=.14;last=site;waypoint=nav.dest;
+    const d=districtAt(p.x,p.z),district=site?.district||d;
+    const streetName=site?.street||roadCache(p)||'Manhattan';
+    const address=title(district)+'  /  '+streetName;
+    put(where,address);
+    let label=ride?L('自由骑行','Free ride'):title(district);
+    let hint=useTouch?L('全岛地图 · 选择一家店','Map · Find a shop'):L('I 全岛地图　B 骑车','I Map    B Ride');
+    let badge=pad(district.index+1);
+    if(ride){
+      hint=useTouch?L('在全岛地图发起计时','Start a time trial on the map'):L('I 全岛地图  ·  L 响铃','I Map    L Bell');
+      label=metres(book.total)+L('  ·  骑行里程','  ·  Ridden');
+      put(bar,L('W 踩踏　A D 转弯　Shift 冲刺　空格 刹车　C 换视角　B 下车',
+        'W Pedal    A D Turn    Shift Sprint    Space Brake    C View    B Dismount'));
+    }
+    if(book.task){
+      const t=book.task;
+      label=title(t)+'   '+(1+book.stage)+'/2';
+      hint='→  '+book.target.name+'  ·  '+metres(distance(p,book.target.spawn));
+      badge='↗';
+    }
+    if(trial){
+      label=title(trial.plan.course)+'   '+(trial.index-1)+' / '+trial.total;
+      hint=L('下个计时点  ','Next checkpoint  ')+metres(distance(p,trial.gate));
+      badge='R'+pad(trial.plan.course.index+1);
+    }else if(hunt&&!site){
+      label=title(hunt.district)+L('漫骑  ',' trail  ')+hunt.count+' / '+hunt.goal;
+      hint=ride?'→  '+title(hunt.target)+'  ·  '+metres(distance(p,hunt.target)):
+        (useTouch?L('上车，骑过紫色印章','Mount up and ride through the stamp'):L('按 B 骑车，收集图鉴','Press B to collect this print by bike'));
+      badge='✦';
+    }else if(site||near&&!near.mission&&(!ride||!book.task&&Math.abs(cycle.speed)<4)){
+      const s=site||near;
+      label=s.name+' · '+L(...(shopKinds[s.kind]||['商店','Shop']));
+      badge=owned(s)?'✓':'+';
+      if(!site)hint=ride?
+        (useTouch?L('下车后步行进店','Dismount to enter'):L('B 下车  ·  步行进店','B Dismount  ·  Walk inside')):
+        (useTouch?L('走近玻璃门，自动开门','Step up to the door'):L('沿门口走进去','Walk in through the door'));
+      else if(rooms.desk)hint=owned(s)?L('Q 再玩一次  ·  往后走离开','Q Replay  ·  Back out to leave'):
+        L('Q 参加挑战，收集印章','Q Play for a stamp');
+      else hint=L('走近柜台，按 Q 互动','Walk up to the counter and press Q');
+    }
+    put(main,label);put(circle,badge);put(sub,hint);
+    tag.classList.toggle('busy',!!trial||!!site||!!book.task);
+    tag.classList.toggle('trail',!!hunt);
+    if(!path.hidden){
+      const guide=nextTurn(p,player.yaw,nav.route);
+      if(guide){
+        const {road,in:gap,turn:t}=guide;
+        put(sign,arrows[t]);
+        const after=gap>3&&gap+1<guide.remaining&&t!=='back';
+        const action=t==='back'?L('掉头','Turn around'):t==='left'?L('左转','Left'):t==='right'?L('右转','Right'):L('直行','Straight');
+        const instruction=after?L(metres(gap)+' 后'+action,action+' in '+metres(gap)):action;
+        if(nav.route.door){
+          const side=t==='end'?L('前方','Ahead'):t==='left'?L('左侧','Left'):t==='right'?L('右侧','Right'):L('身后','Behind');
+          put(turn,ride?side+' · '+(useTouch?L('下车进店','Dismount'):L('B 下车进店','B Dismount')):side+' · '+title(nav.dest));
+        }else put(turn,t==='end'?title(nav.dest):instruction+(road?' · '+road:''));
+        put(remaining,L('距终点 ','To destination  ')+metres(guide.remaining));
+        path.classList.toggle('race',!!trial);
+      }
+    }
+  }
+  function pins({ctx:g,focus:p,cos,sin,k,rim,c,size}){
+    if(!city.island||player.mode==='sleigh'||player.mode==='fly'||player.mode==='drive')return;
+    const r=size/110;
+    const draw=(point,type)=>{
+      const dx=point.x-p.x,dz=point.z-p.z,x=(dx*cos-dz*sin)*k,y=(dx*sin+dz*cos)*k;
+      if(x*x+y*y>(rim-4)**2)return;
+      g.beginPath();g.fillStyle=type===4?'#bfafff':type===3?'#ffd863':type===1?'#5bfac5':type===2?'#ffa588':'#fffced';
+      g.strokeStyle='#102632';g.lineWidth=.9*r;
+      g.arc(c+x,c+y,type>1?1.85*r:r,0,Math.PI*2);g.stroke();g.fill();
+    };
+    const site=s=>{draw(s.spawn,book.target===s?3:owned(s)?1:0);};
+    city.island.grid.around(p.x,p.z,245,site);
+    for(const s of ctx.study.avenue.mesh?.userData?.sites||[])if(s.enterable)site(s);
+    if(player.cycling)journal.grid.around(p.x,p.z,245,s=>{if(!book.ink.has(s.id))draw(s,4);});
+    for(const e of stories.entries)if(!book.found.has(e.id))draw(e,2);
+  }
+  return {update,reveal,collect,pins};
+}

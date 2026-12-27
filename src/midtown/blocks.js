@@ -1,6 +1,7 @@
 // Small, reversible near-field additions. The map, roofs, lamps and quest
 // anchors still belong to their original systems, including after a jump.
 import {env} from '../shaders.js';
+import {roadEdge} from '../island/kerbs.js';
 import {BlockBatch} from './blocks-geometry.js';
 import {displayAtlas} from './blocks-atlas.js';
 import {blockMaterial} from './blocks-material.js';
@@ -16,7 +17,7 @@ const span=58,reach=76;
 const cell=v=>Math.floor(v/span);
 const code=(a,b)=>a*65536+b;
 const gap=(v,j)=>Math.max(j*span-v,0,v-(j+1)*span);
-const stats=()=>({shops:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,covers:0,grates:0,units:0,tanks:0,copings:0});
+const stats=()=>({shops:0,porches:0,buildings:0,escapes:0,rails:0,planters:0,bollards:0,covers:0,grates:0,guards:0,units:0,tanks:0,copings:0});
 
 function siteGrid(city){
   const cells=new Map();
@@ -37,6 +38,7 @@ function siteGrid(city){
     }
   }
   for(let n=0;n<city.trees.length;n+=3){
+    if(!(city.trees[n+2]>0))continue;
     const x=city.trees[n],z=city.trees[n+1];
     cells.get(code(cell(x),cell(z)))?.trees.push([x,z]);
   }
@@ -148,7 +150,7 @@ export function cityBlocks({scene,city,player,study,street,xmas}){
       const B=context(g,colliders,slot,x,z,site.roads);
       const awnings=street?.near(x+span/2,z+span/2,66).filter(o=>o.kind==='awning')||[];
       frontages(B,city,colliders,x,z,span,awnings);
-      sidewalk(B,site.roads,site.trees);
+      sidewalk(B,site.roads,site.trees,city.island?roadEdge(city.roads):null);
       B.install();
     }else rooftop({g,stats:slot.stats,colliders,city},equipment,x,z,k*span,span);
     slot.mesh=g.mesh(mat);

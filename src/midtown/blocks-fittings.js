@@ -13,7 +13,7 @@ function bollard(B,x,z){
 
 // Pavers and castings are flush with the walking surface. Kerbside posts
 // stand outside all lanes including the parking strip and all side roads.
-export function sidewalk(B,roads,trees){
+export function sidewalk(B,roads,trees,edge){
   const g=B.g;
   for(const s of roads){
     const {x,z,ux,uz,half,length}=s;
@@ -34,7 +34,7 @@ export function sidewalk(B,roads,trees){
         if(d>length-8||d<8||(d<16&&d>length-14))continue;
         const X=x+d*ux-t*uz,Z=z+d*uz+t*ux;
         if(!B.inside(X,Z)||reserved(X,Z)||!B.clear(d,t,.38,0,1.45))continue;
-        if(B.street(X,Z)?.gap<.33)continue;
+        if(B.street(X,Z)?.gap<.33||B.colliders.venues?.reserved(X,Z,.34))continue;
         bollard(B,d,t);
       }
     }
@@ -50,7 +50,34 @@ export function sidewalk(B,roads,trees){
       g.top(k*.684,.019,0,.038,1.42,rim);
     }
     B.stats.grates++;
+    // Narrow wrought-iron beds protect some street trees. Keep the outer
+    // ring off both ordinary roads and bikeways, away from open doors.
+    const key=(Math.imul(Math.round(x*10),1381)^Math.imul(Math.round(z*10),3011))>>>0;
+    if(!edge||key%9<3||near.gap>2.45||edge(x,z,0,true)<1.03||
+       B.colliders.venues?.reserved(x,z,1.31))continue;
+    treeGuard(B,key);
   }
+}
+// A forged corner cap, a narrow lower rail and open chevrons. Rotate
+// the same profile around the tree so all four faces share end posts.
+function treeGuard(B,key){
+  const {g}=B,{x,z,a,b}=g,ink=key&8?0x243737:0x24272c,cap=key&1?0x605849:0x465356;
+  const h=.46+((key>>>4)%3)*.045,arm=.672;
+  B.solid('tree guard',0,0,0,1.392,h+.055,1.392);
+  for(const [u,v] of [[a,b],[-b,a],[-a,-b],[b,-a]]){
+    g.frame(x,z,u,v);
+    g.box(arm,h*.5,arm+.026,.052,h,.052,ink,0,true);
+    g.box(arm,h+.025,arm+.034,.068,.049,.068,cap,0,true);
+    g.box(0,.12,arm+.015,1.32,.035,.03,ink,0,true);
+    g.box(0,h-.065,arm+.015,1.32,.025,.03,ink,0,true);
+    for(let i=-2;i<=2;i++){
+      const t=i*.255;
+      g.beam(t-.106,.134,arm+.012,t,h,.016,ink);
+      g.beam(t,h,arm+.012,t+.106,.134,.016,ink);
+    }
+  }
+  g.frame(x,z,a,b);
+  B.stats.guards++;
 }
 function cabinet(g,x,y,z,a,b,w,h,d){
   const top=y+h;

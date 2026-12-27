@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><link rel="icon" href="data:,">
+<title>Manhattan • Moving street pieces — mesh inspection</title>
+<style>
+  body {margin: 0; color: #f5d37a; background: #112233; font: 16px system-ui}
+  main {display: grid;grid-template-columns:repeat(8,1fr);gap:1px}
+  figure {text-align:center;margin:0;padding:5px;background:#22374b}
+  canvas {width:100%}
+</style>
+<main></main>
+<script type="module">
+import * as T from 'three';
+import {streetStories} from '/src/passing/index.js';
+import {setNight,env} from '/src/shaders.js';
+
+const q=new URLSearchParams(location.search),elapsed=Number(q.get('at')||2.19);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(44,1, .1,70);
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(400,400);renderer.setClearColor(0x22374b);
+const depth=new T.DepthTexture(4,4);depth.compareFunction=T.LessEqualCompare;
+const target=new T.WebGLRenderTarget(4,4,{depthTexture:depth});
+renderer.setRenderTarget(target);renderer.clear();renderer.setRenderTarget(null);
+env.uShadowMap.value=depth;setNight(+q.has('night'));
+const player={active:true,pos:new T.Vector3(),cycling:true,colliders:{hit:()=>false,hitPoint:()=>false}};
+const st=streetStories({scene,player,city:{island:{}}});
+for(const entry of st.entries){
+  // Isolate one landmark. Keep the runtime animation, material and lighting.
+  player.pos.set(entry.x,1.7,entry.z);
+  const birds=entry.id==='passing-village';
+  st.update(birds&&!q.has('at')?1.38:elapsed,false);
+  const mesh=scene.getObjectByName(entry.id);
+  if(!mesh)throw Error(entry.id);
+  for(const obj of scene.children)obj.visible=obj===mesh;
+  const bias=Number(q.get('yaw')||.327),a=mesh.rotation.y+bias;
+  const high=entry.kind==='paper'||entry.id==='passing-park';
+  const distance=birds?11.48:entry.id==='passing-park'?9.06:high?7.16:5.886;
+  const dx=birds?3.46:0,dz=birds?2.31:0;
+  const x=mesh.position.x+dx,z=mesh.position.z+dz;
+  cam.position.set(x+Math.sin(a)*distance,high?3.45:2.64,z+Math.cos(a)*distance);
+  cam.lookAt(x,entry.id==='passing-park'?3.00:high?2.55:2.02,z);
+  renderer.render(scene,cam);
+  const figure=document.createElement('figure'),label=document.createElement('figcaption');
+  const canvas=document.createElement('canvas');
+  canvas.width=400;canvas.height=400;
+  canvas.getContext('2d').drawImage(renderer.domElement,0,0);
+  label.textContent=entry.zh;
+  figure.append(canvas,label);document.querySelector('main').append(figure);
+  st.update(0,true);
+}
+document.body.dataset.ready='yes';st.dispose();target.dispose();renderer.dispose();
+</script></html>

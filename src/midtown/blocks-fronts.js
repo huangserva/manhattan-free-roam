@@ -1,3 +1,5 @@
+import {districtAt} from '../island/boroughs.js';
+import {addPorch} from '../island/porches.js';
 import {address,east,north} from './sites.js';
 import {trades} from './blocks-atlas.js';
 
@@ -95,7 +97,16 @@ function rail(B,x,w){
   B.stats.rails++;
 }
 
-function shop(B,w,H,k,cover,variant){
+const localFamily=[
+  'battery seaport yards','wall wtc tribeca','chinatown','soho flatiron chelsea union',
+  'village greenwich','east les murray','korea','times kitchen lincoln fifty',
+  'ues mile turtle york','uws park valley columbia','harlem sugar hamilton',
+  'spanish washington fort inwood'
+].reduce((lookup,group,i)=>{
+  for(const id of group.split(' '))lookup[id]=i;
+  return lookup;
+},{});
+function shop(B,w,H,k,cover,variant,district){
   const {g}=B,room=k>>2,[,,,,colour,trim]=trades[room];
   const pier=H>4.5?0xbdb3a0:0x987e68;
   const glassTop=H>4.5?3.6:3.18;
@@ -122,19 +133,18 @@ function shop(B,w,H,k,cover,variant){
     g.box((inner*side+a)/2,.32,.125,sw,.086,.119,trim,1);
     g.face((inner*side+a)/2,glassTop-.071,.071,sw,.025,0xffd399,2);
   }
-  // A recessed pair of glazed leaves with bronze stiles, kick plates and
-  // offset door pulls. Existing interactive entrances are never covered.
-  g.face(door,glassTop/2,.038,doorWidth,glassTop,0x938678,18);
-  for(const side of [-1,1]){
-    g.box(door+side*doorWidth/2,glassTop/2,.094,.098,glassTop,.088,iron);
-    g.box(door+side*.082,1.08,.137,.036,.49,.09,trim,1);
-  }
-  g.face(door,.136,.081,doorWidth,.25,trim,1);
-  g.face(door,1.27,.084,.052,2.51,iron);
-  g.face(door,2.53,.084,doorWidth,.08,iron);
+  // A raised display window, without a fake door, handles or arrows.
+  // Only streamed shops with an interior have an OPEN light at eye level.
+  g.face(door,(glassTop+.48)/2,.047,doorWidth,glassTop-.48,glow,60+room+8*((variant+2)%6));
+  for(const side of [-1,1])g.box(door+side*doorWidth/2,glassTop/2,.094,.098,glassTop,.088,iron);
+  g.face(door,.25,.081,doorWidth,.48,colour,9);
+  g.box(door,.46,.127,doorWidth,.08,.124,trim,1);
+  g.face(door,glassTop-.25,.084,doorWidth,.058,iron);
+  if(variant%3===2)for(const y of [.98,1.53,2.08])g.face(door,y,.064,doorWidth,.028,trim,1);
   const signWidth=Math.min(w-.76,5.77);
   g.box(0,signY,.101,w-.584,.86,.081,colour);
-  if(!cover)g.face(0,signY,.111,signWidth,Math.min(.75,signWidth/7.8),0xffffff,20+k);
+  if(!cover)g.face(0,signY,.111,signWidth,Math.min(.75,signWidth/7.8),0xffffff,
+    variant%5<3?112+localFamily[district]*8+room:20+k);
   else g.face(0,signY,.111,w-.64,.042,trim,1);
   if(H>4.5){
     g.face(0,5.11,.056,w-.63,.82,0x3d4b53,3);
@@ -165,6 +175,7 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
   for(const id of ids){
     const b=city.buildings[id];
     if(!b||b.lm!=null||b.m||b.h<6.4||b.nr)continue;
+    const district=districtAt(b.p[0],b.p[1]).id;
     const p=b.p,st=b.st||0,gf=st<2?4.3:5.8;
     const step=WIN[st][0]*(.9+.2*(((b.s/1000)*7.3)%1));
     let area=0,accepted=false;
@@ -182,6 +193,8 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         const width=(to-from)*bay,off=(from+to)*bay/2;
         const X=x+ux*off,Z=z+uz*off;
         if(!B.inside(X,Z)||reserved(X,Z))continue;
+        const v=b.gameShop;
+        if(v&&Math.abs(v.d(X,Z))<.36&&Math.abs(v.u(X,Z))<width/2+3.73)continue;
         // Times Square has several broad, pedestrian-only corners where
         // there is no motor road in front of a perfectly public shop.
         const road=B.street(X,Z,nx,nz)||(b.ts?{name:'Broadway',gap:7}:null);
@@ -192,7 +205,8 @@ export function frontages(B,city,colliders,x0,z0,span,awnings){
         const key=(Math.imul(id,7)+i*11+131*b.s+k*19)>>>0;
         const shopType=palette[road.name]?.[key%8]??(key%8);
         B.g.frame(X,Z,ux,uz);
-        shop(B,width-.012,gf,shopType*4+Math.floor(key/8)%4,cover,key);
+        if(!addPorch(B,b,width,gf,key,road,cover,city))
+          shop(B,width-.012,gf,shopType*4+Math.floor(key/8)%4,cover,key,district);
         windowTrim(B,b,k,from,to,bay,off,gf,b.h-(b.r||0));
         accepted=true;
       }

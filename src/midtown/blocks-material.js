@@ -1,10 +1,11 @@
+import {porchAtlas,porchSurface} from '../island/porches-material.js';
 import {ShaderMaterial} from 'three';
 import {COMMON,env} from '../shaders.js';
 
 // Author colours in the city's display space, including bright windows.
 export function blockMaterial(map){
   return new ShaderMaterial({
-    uniforms:{...env, uDisplays:{value:map}},
+    uniforms:{...env, uDisplays:{value:map},uPorch:{value:porchAtlas()}},
     vertexShader:`
       attribute vec3 tile,tint;
       varying vec3 wp,wn,uvId,dye;
@@ -14,7 +15,7 @@ export function blockMaterial(map){
       }
     `,
     fragmentShader:COMMON+`
-    uniform sampler2D uDisplays;
+    uniform sampler2D uDisplays,uPorch;
     varying vec3 wp,wn,uvId,dye;
     float line(float d,float thickness,float aa){
       return 1.-smoothstep(thickness,thickness+aa,abs(d));
@@ -33,10 +34,10 @@ export function blockMaterial(map){
       vec3 light=lambert(n,wp);
       vec3 col=dye*light;
       float aa=max(fwidth(q.x),fwidth(q.y))+.0001;
-      if(id>=20.&&id<60.){
-        float k=id-20.;
-        vec2 at=vec2(mod(k,2.),floor(k*.5));
-        vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.5,.03125)+vec2(0.,.5)).rgb;
+      if((id>=20.&&id<60.)||id>=112.){
+        float k=id>=112.?id-80.:id-20.;
+        vec2 at=vec2(mod(k,4.),floor(k*.25));
+        vec3 sign=texture2D(uDisplays,(at+clamp(q,vec2(.01,.045),vec2(.99,.955)))*vec2(.25,.015625)+vec2(0.,.5)).rgb;
         col=sign*(.58+.5*light+.42*uNight);
       }else if(id==18.){
         // A darker, set-back passage beyond the glazed doors.
@@ -113,6 +114,7 @@ export function blockMaterial(map){
       }else if(id==9.){
         col+=dye*.21*(1.-q.y);
       }
+      ${porchSurface}
       if(id<4. && n.y>.89 && uSnow>.05){
         float cover=uSnow*(.73+.15*vnoise(wp.xz*3.));
         col=mix(col,vec3(.86,.915,1.)*(light+vec3(.041,.077,.119)*uNight),cover);

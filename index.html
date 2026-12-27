@@ -4,7 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>曼哈顿漫游</title>
+    <meta name="description" content="在浏览器里骑过曼哈顿。从西村出发探索 36 个街区，进店、接委托、收集沿途印章，或去西 50 街体验平安夜。" />
     <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/island/entry.css" />
     <link rel="preload" href="%BASE_URL%city.json" as="fetch" crossorigin />
     <link rel="preload" href="%BASE_URL%models/trees/tree-sprays.png" as="image" fetchpriority="low" crossorigin />
     <link rel="preload" href="%BASE_URL%models/trees/tree-impostors.png" as="image" fetchpriority="low" crossorigin />
@@ -51,7 +53,7 @@
         <span data-en="&lt;kbd&gt;M&lt;/kbd&gt; mute"><kbd>M</kbd> 静音</span>
         <span data-en="&lt;kbd&gt;J&lt;/kbd&gt; field notes"><kbd>J</kbd> 街头手册</span>
         <span data-en="&lt;kbd&gt;H&lt;/kbd&gt; hide these panels"><kbd>H</kbd> 隐藏界面</span>
-        <span data-en="&lt;kbd&gt;B&lt;/kbd&gt; camera shots"><kbd>B</kbd> 镜头设计</span>
+        <span data-en="&lt;kbd&gt;F9&lt;/kbd&gt; camera shots"><kbd>F9</kbd> 镜头设计</span>
         <span data-en="&lt;kbd&gt;Esc&lt;/kbd&gt; free the mouse"><kbd>Esc</kbd> 释放鼠标</span>
       </div>
 
@@ -64,7 +66,7 @@
         <div hidden><i data-en="Best">最佳</i><b id="g-best">—</b></div>
       </div>
 
-      <div id="key-strip"><kbd>P</kbd> <span data-en="Photo">留影</span> <kbd>F</kbd> <span data-en="Search">搜索</span> <kbd>N</kbd> <span data-en="Map">地图</span> <kbd>Esc</kbd> <span data-en="Controls">操作</span></div>
+      <div id="key-strip"><kbd class="island-only">I</kbd> <span class="island-only" data-en="City guide">全岛地图</span> <kbd>B</kbd> <span data-en="Bike">骑行</span> <kbd>P</kbd> <span data-en="Photo">留影</span> <kbd>F</kbd> <span data-en="Search">搜索</span> <kbd>N</kbd> <span data-en="Map">地图</span> <kbd>Esc</kbd> <span data-en="Controls">操作</span></div>
       <div id="attribution">© OpenStreetMap contributors</div>
     </div>
 
@@ -83,7 +85,7 @@
       <div class="card">
         <div class="quarter-name"><i></i> <span id="district-name">MANHATTAN &nbsp; / &nbsp; WEST 50TH ST</span></div>
         <h1 id="overlay-title" data-en="A Manhattan Winter">曼哈顿雪夜</h1>
-        <p class="quarter-script" data-en="Collect stamps in three shops. Mail a postcard and watch the sky over Fifth Avenue.">在三家小店收集邮戳。把明信片投入第五大道的邮筒，记得抬头看。</p>
+        <p class="quarter-script" data-en="Follow the winter postcard trail on West 50th, or start a ride in the Village. Press I for shops and errands across the island.">在西 50 街寄出一张雪夜明信片，或从西村骑车出发。按 I 打开全岛地图，挑一家店，接一份委托。</p>
         <dl class="pause-controls">
           <div><dt>W A S D · Shift</dt><dd data-en="Move · Run">移动 · 奔跑</dd></div>
           <div><dt data-en="Space · C">空格 · C</dt><dd data-en="Jump · Switch camera">跳跃 · 切换视角</dd></div>
@@ -94,10 +96,13 @@
           <div><dt>R · X</dt><dd data-en="Sleigh · Drop a gift">乘坐雪橇 · 投递礼物</dd></div>
           <div><dt>T · G</dt><dd data-en="Day or night · Fireworks">昼夜 · 烟花</dd></div>
           <div><dt>M · H</dt><dd data-en="Mute · Hide interface">静音 · 隐藏界面</dd></div>
+          <div><dt>I · Q</dt><dd data-en="City guide · Shop counter">全岛地图 · 柜台互动</dd></div>
+          <div><dt>B · L</dt><dd data-en="Ride or dismount · Bell">骑车或下车 · 响铃</dd></div>
           <div class="winter-only"><dt>1 – 6 · Q</dt><dd data-en="Travel · Use the counter or mailbox">前往各站 · 柜台操作或寄信</dd></div>
         </dl>
         <div class="load-info" role="status">
           <button id="overlay-text" type="button" disabled data-en="Getting ready…">准备中…</button>
+          <button type="button" id="ride-now" data-en="Ride from Perry St">从佩里街骑行</button>
           <p id="overlay-packs"></p>
         </div>
         <nav id="entrances" aria-label="Manhattan">
@@ -125,6 +130,14 @@
         el.textContent = zh;
         el.dataset.en = english;
       };
+      const rideEntry = entry === 'ride' && routeName === 'winter';
+      if (rideEntry) {
+        document.body.dataset.ride = '1';
+        document.getElementById('district-name').textContent = 'MANHATTAN   /   PERRY ST';
+        setCopy('#overlay-title','骑行曼哈顿','Ride Manhattan');
+        setCopy('.quarter-script','从西村出发。骑过街角时响铃，遇到喜欢的小店，就下车走进去。','Roll out from the West Village. Ring your bell at street art and stop inside a shop.');
+        setCopy('.quarter-help','W 踩踏　A D 转向　空格 刹车　L 响铃　B 下车　I 全岛地图','W Pedal　A D Turn　Space Brake　L Bell　B Dismount　I Map');
+      }
       if (routeName !== 'winter') {
         const tree = routeName === 'xmas';
         document.getElementById('district-name').textContent = tree ? 'MANHATTAN   /   ROCKEFELLER CENTER' : 'MANHATTAN   /   MIDTOWN';
@@ -138,12 +151,12 @@
         for (const el of document.querySelectorAll('#overlay [data-en]')) el.textContent = el.dataset.en;
       }
       for (const link of document.querySelectorAll('[data-route]')) {
-        if (link.dataset.route === routeName) link.hidden = true;
+        if (!rideEntry && link.dataset.route === routeName) link.hidden = true;
         if (params.has('lang')) link.search += en ? '&lang=en' : '&lang=zh';
       }
       const changeLang = document.getElementById('switch-language');
       changeLang.lang = en ? 'zh' : 'en';
-      changeLang.href = '?start=' + routeName + '&lang=' + (en ? 'zh' : 'en');
+      changeLang.href = '?start=' + (rideEntry?'ride':routeName) + '&lang=' + (en ? 'zh' : 'en');
     </script>
     <noscript>请启用 JavaScript 以进入游戏。 Please enable JavaScript to play.</noscript>
 

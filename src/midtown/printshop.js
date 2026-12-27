@@ -25,7 +25,7 @@ function star(c,x,y,r,colour){
 function border(c,x,y,w,h,line=3,colour=gold){
   c.strokeStyle=colour;c.lineWidth=line;c.strokeRect(x,y,w,h);
 }
-function city(c,w,h,style=0){
+function city(c,w,h,style=0,roxy=false){
   c.save();
   c.fillStyle=style?'#3d1c29':blue;c.fillRect(0,0,w,h);
   const grad=c.createLinearGradient(0,h*.13,0,h*.79);
@@ -48,8 +48,8 @@ function city(c,w,h,style=0){
   c.fillStyle=ink;c.fillRect(0,h*.825,w,h*.175);
   text(c,style?'DECEMBER':'SNOWFALL',w*.5,h*.113,64,'Georgia',cream,6,w*.826);
   text(c,style?'THE FINAL SHOW':'A WINTER BALLET',w*.5,h*.19,20,'Arial',cream,7,w*.794);
-  text(c,style?'24   •   25':'MERCURY',w*.5,h*.875,32,'Georgia',cream,8,w*.75);
-  text(c,style?'AT THE MERCURY':'CURTAIN   AT   EIGHT',w*.5,h*.936,15,'Arial',gold,4,w*.73);
+  text(c,style?'24   •   25':roxy?'THE ROXY':'MERCURY',w*.5,h*.875,32,'Georgia',cream,8,w*.75);
+  text(c,style?(roxy?'AT THE ROXY':'AT THE MERCURY'):'CURTAIN   AT   EIGHT',w*.5,h*.936,15,'Arial',gold,4,w*.73);
   border(c,12,12,w-24,h-24);border(c,19,19,w-38,h-38,1);c.restore();
 }
 // The framed plan in Pine & Co. is printed once from this game's OSM data.
@@ -113,7 +113,103 @@ function postalChart(c,city){
   for(const x of [309,w-309])star(c,x,81,20,gold);
   text(c,'THE   CHRISTMAS   POST      /      WEST   50TH   STREET',w*.5,h-48,21,'Arial',cream,4,w*.77);
 }
+// One small repeatable print per trade. The projected full-width graphic is
+// about 340 pixels wide from the door, with no image or network dependency.
+function frieze(c,id,w,h){
+  const day=id==='alpine',rail=id==='railmap',sky=id==='skyline';
+  const grad=c.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,day?'#1b4252':rail?'#512737':sky?'#162642':'#0e3736');
+  grad.addColorStop(1,day?'#95a8ae':rail?'#b06431':sky?'#41748b':'#1f5854');
+  c.fillStyle=grad;c.fillRect(0,0,w,h);
+  if(id==='herbarium'){
+    for(let i=0;i<17;i++){
+      const x=w*(i+.55)/17,h0=h*.28+(i*37)%51;
+      c.beginPath();c.moveTo(x-6,h-14);c.bezierCurveTo(x+24,h*.69,x-10,h*.65,x,h0);
+      c.lineWidth=3;c.strokeStyle='#93a877';c.stroke();
+      for(const d of [1,-1]){
+        c.fillStyle=d===1?'#488d68':'#83a684';c.beginPath();
+        c.ellipse(x+d*13,h*.77-d*14,21,5,-d*.63,0,Math.PI*2);c.fill();
+      }
+      for(let j=0;j<8;j++){
+        const a=j*Math.PI*.25;
+        c.fillStyle=['#ffcf70','#c64740','#efe3cc'][i%3];c.beginPath();
+        c.ellipse(x+11*Math.cos(a),h0+11*Math.sin(a),13,i%3===1?9:5,a,0,Math.PI*2);c.fill();
+      }
+      c.beginPath();c.fillStyle='#b7792c';c.arc(x,h0,6,0,Math.PI*2);c.fill();
+    }
+  }else{
+    for(let i=0;i<47;i++)star(c,16+(i*173)%(w-32),11+(i*31)%74,2+i%5,cream);
+    c.fillStyle=cream;c.beginPath();c.arc(w*.73,h*.385,43,0,Math.PI*2);c.fill();
+    if(day||rail){
+      for(let j=0;j<11;j++){
+        const x=j*.1*w,y=.125*h+(j*47)%72;
+        c.beginPath();c.moveTo(x-207,h);c.lineTo(x,y);c.lineTo(x+126,h);
+        c.fillStyle=j%2?'#385b69':'#2b464c';c.fill();
+        c.beginPath();c.moveTo(x-51,y+(h-y)*.246);c.lineTo(x,y);c.lineTo(x+31,y+(h-y)*.246);
+        c.lineTo(x-4,y+(h-y)*.146);c.lineTo(x-19,y+(h-y)*.219);
+        c.fillStyle='#ceddd2';c.fill();
+      }
+    }else for(let j=0;j<36;j++){
+      const x=w*j/36,y=h*.472+(j*19)%50-(j%7===4?52:0);
+      c.fillStyle=j%2?'#1d2d42':'#362733';c.fillRect(x,y,34,h-y);c.fillRect(x+7,y-11,18,12);
+      if(j%7===4)c.fillRect(x+14,y-34,3,38);
+      c.fillStyle=gold;
+      for(let k=0;k<16;k++)if((k+j)%5>1)c.fillRect(x+5+(k%3)*7,y+11+Math.floor(k/3)*9,3,5);
+    }
+    if(rail){
+      for(let i=0;i<9;i++){
+        const x=104+i*86,y=h*.633;
+        c.fillStyle='#bf3b2f';c.fillRect(x,y,81,28);
+        c.fillStyle=cream;c.fillRect(x,y,81,4);
+        for(let j=0;j<5;j++)c.fillRect(x+6+j*15,y+8,10,9);
+        for(const a of [13,69]){
+          c.beginPath();c.fillStyle=ink;c.arc(x+a,y+28,8,0,Math.PI*2);c.fill();
+        }
+      }
+      c.fillStyle=ink;c.fillRect(16,h*.828,w-32,9);
+    }
+  }
+  border(c,6,6,w-12,h-12,3);border(c,12,12,w-24,h-24,1);
+}
 function design(c,id,w,h,kit){
+  if(['skyline','herbarium','alpine','railmap'].includes(id))return frieze(c,id,w,h);
+  if(id==='mail-tags'){
+    for(let j=0;j<3;j++)for(let i=0;i<2;i++){
+      const x=(i+.5)*w/2,y=(j+.5)*h/3;
+      c.fillStyle='#efe1be';c.fillRect(x-33,y-16,66,30);
+      border(c,x-33,y-16,66,30,2,'#995e32');
+      text(c,(3-j)+(i?'B':'A'),x,y,23,'Georgia',ink,1,61);
+    }
+    return;
+  }
+  if(id==='subway'){
+    // Painted lobby poster for the projectionist's reel.
+    const grad=c.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,'#101e32');grad.addColorStop(.65,'#226270');grad.addColorStop(1,'#271c25');
+    c.fillStyle=grad;c.fillRect(0,0,w,h);
+    const cx=w*.5,cy=h*.48;
+    for(const d of [-1,1])for(let i=0;i<5;i++){
+      c.lineWidth=2;c.strokeStyle='#8db5ba';c.beginPath();c.moveTo(cx,cy);
+      c.lineTo(cx+d*(w*.42-i*w*.069),h*.816);c.stroke();
+    }
+    const train=(dx,body,glow)=>{
+      const x=cx+dx;
+      c.fillStyle=body;c.beginPath();c.roundRect(x-w*.168,h*.305,w*.336,h*.377,15);c.fill();
+      c.fillStyle=blue;c.fillRect(x-w*.147,h*.349,w*.294,h*.134);
+      c.fillStyle=body;c.fillRect(x-5,h*.334,10,h*.173);
+      for(let i=0;i<6;i++){
+        c.fillStyle=ink;c.fillRect(x-w*.149,h*(.51+.014*i),w*.298,2);
+      }
+      for(const d of [-1,1]){
+        c.fillStyle=glow;c.beginPath();c.arc(x+d*.105*w,h*.613,h*.029,0,Math.PI*2);c.fill();
+      }
+    };
+    train(w*.026,'#943634','#e88371');train(-w*.026,'#638e93','#94feff');train(0,'#d3b493',cream);
+    text(c,'NEW YORK',cx,.132*h,.119*h,'Georgia',cream,4,w*.752);
+    text(c,'THE  LAST  TRAIN',cx,.861*h,.078*h,'Georgia',cream,5,w*.785);
+    border(c,7,7,w-14,h-14,3);border(c,14,14,w-28,h-28,1);
+    return;
+  }
   if(id==='postal-plate')return postalChart(c,kit.city);
   if(id.startsWith('stamp-')){
     const idx=['stamp-1','stamp-4','stamp-10'].indexOf(id);
@@ -134,7 +230,7 @@ function design(c,id,w,h,kit){
     for(const x of [56,w-56])star(c,x,h*.5,21,gold);
     return;
   }
-  if(id==='poster'||id==='holiday')return city(c,w,h,Number(id==='holiday'));
+  if(id==='poster'||id==='holiday'||id==='roxy-poster'||id==='roxy-holiday')return city(c,w,h,Number(id.endsWith('holiday')),id.startsWith('roxy-'));
   if(id==='cinema'||id==='roxy'||id==='hotel'){
     const cinema=id!=='hotel',s=id==='roxy'?'ROXY':cinema?'MERCURY':'ASTER';
     c.fillStyle=cinema?ruby:blue;c.fillRect(0,0,w,h);

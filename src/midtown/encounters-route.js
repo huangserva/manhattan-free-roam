@@ -20,7 +20,7 @@ export function itinerary(L) {
       L('慢了一秒的表','The missing second'),
       L('指针进入金色区间时按 K 校表。','Press K as the hand enters the gold band.'),
       L('秒针走准了。剧场还有一分钟开演。','Back on time. One minute until curtain.')),
-    spot('show', grid(-38.78,47,3.3), 9, west + ' · Mercury',
+    spot('show', grid(-78.53,47,3.3), 9, west + ' · Mercury',
       L('最后一张票','The last ticket'),
       L('每次指针进入金色区间按一次 K，点亮三盏灯。','Tap K once per gold sweep to light all three bulbs.'),
       L('三盏灯都亮了。今晚第一排留给你。','Three lights on. A seat in the front row is yours.')),

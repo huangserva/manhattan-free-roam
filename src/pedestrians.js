@@ -1,7 +1,7 @@
-import {WalkBuffers, steerWalker, walkFree} from './midtown/walkways.js';
+import {WalkBuffers, WalkVehicles, steerWalker, walkFree} from './midtown/walkways.js';
 
 // Foot traffic follows the mapped pavements and crossings in both directions.
-const KEY = (x, z) => Math.round(x * 10) * 100003 + Math.round(z * 10);
+const KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10);
 const GRID = 64;
 const TAU = 2 * Math.PI;
 const STRIDE = 1.4;
@@ -140,6 +140,7 @@ class WalkGraph {
     out.z = seg.z + seg.dz * along + dx * lat;
     out.y = seg.y + (seg.y1 - seg.y) * t;
     out.h = forward ? seg.h : seg.reverseH;
+    out.lat = Math.abs(lat);
   }
 }
 
@@ -150,6 +151,7 @@ export class Pedestrians {
     this._count = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 220;
     this._radius = Number.isFinite(radius) ? Math.max(0, radius) : 170;
     this._motion = new WeakMap();
+    this._vehicles = new WalkVehicles();
     this._pose = { x: 0, y: 0, z: 0, h: 0 };
     this._spawnCells = [];
     this._filled = false;
@@ -163,7 +165,8 @@ export class Pedestrians {
     this._buffers = new WalkBuffers(Array.isArray(list) ? list : []);
   }
 
-  _clear(pose) {
+  _clear(pose, edge) {
+    if (edge.kind === 1) this._vehicles.pavement(pose);
     this._buffers?.clear(pose);
   }
 
@@ -171,8 +174,16 @@ export class Pedestrians {
     this._kinds = Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1;
   }
 
+  // Only an explicit borough jump requests a fresh neighbourhood. Camera
+  // cuts and ordinary travel continue to replace people beyond sight.
+  arrive(dest) {
+    this._arrival={x:dest.x,z:dest.z,s:Math.sin(dest.yaw||0),c:Math.cos(dest.yaw||0)};
+  }
   update(dt, focus, cars) {
     const { people } = this;
+    const arrival=this._arrival;
+    this._arrival=null;
+    const jumped=arrival && this._distance2(arrival,focus)<12*12 ? arrival : null;
     if (focus.y > 140) {
       for (const person of people) this._motion.delete(person);
       people.length = 0;
@@ -184,11 +195,12 @@ export class Pedestrians {
     const step = Math.min(elapsed, 0.25);
     const ease = 1 - Math.exp(-14 * step), turn = 1 - Math.exp(-9 * step);
     this._focus = focus;
+    this._vehicles.update(this.walker,focus,this._radius,step);
     const radius2 = this._radius ** 2;
     this._frame++;
     for (let i = people.length - 1; i >= 0; i--) {
       const person = people[i], m = this._motion.get(person);
-      if (this._distance2(person, focus) <= radius2) {
+      if (this._distance2(person, focus) <= radius2 && (!jumped || this._arrivalFree(person,jumped))) {
         if (elapsed > 0) {
           if (person.state === 'down') this._slide(person, m, elapsed);
           else this._walk(person, m, step, elapsed, ease, turn, cars);
@@ -200,7 +212,7 @@ export class Pedestrians {
       people.pop();
     }
 
-    if (people.length < this._count && radius2 > 0) this._refill(focus, radius2, cars);
+    if (people.length < this._count && radius2 > 0) this._refill(focus, radius2, cars,jumped);
   }
 
   knock(person, vx, vz) {
@@ -232,13 +244,19 @@ export class Pedestrians {
     return (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2;
   }
 
-  _refill(focus, radius2, cars) {
+  _arrivalFree(person,dest) {
+    const x=person.x-dest.x,z=person.z-dest.z;
+    const ahead=x*dest.s-z*dest.c;
+    return x*x+z*z>=4.5**2 && (ahead<0 || ahead>13 || Math.abs(x*dest.c+z*dest.s)>2);
+  }
+
+  _refill(focus, radius2, cars, arrival) {
     const { _graph: graph, _radius: radius, _spawnCells: cells } = this;
     const x0 = Math.max(graph.minX, Math.floor((focus.x - radius) / GRID));
     const x1 = Math.min(graph.maxX, Math.floor((focus.x + radius) / GRID));
     const z0 = Math.max(graph.minZ, Math.floor((focus.z - radius) / GRID));
     const z1 = Math.min(graph.maxZ, Math.floor((focus.z + radius) / GRID));
-    const inner2 = this._filled ? (radius * 0.65) ** 2 : 0;
+    const inner2 = this._filled && !arrival ? (radius * 0.65) ** 2 : 0;
     cells.length = 0;
     for (let x = x0; x <= x1; x++) {
       const farX = Math.max(Math.abs(x * GRID - focus.x), Math.abs((x + 1) * GRID - focus.x)) + 0.85;
@@ -251,16 +269,27 @@ export class Pedestrians {
     }
     if (!cells.length) return;
 
-    const tries = this._filled ? 24 : Math.max(400, this._count * 10);
+    // Put a few people on nearby sidewalks before filling the wider map.
+    // A sampled path can extend far beyond the cell containing it.
+    if(arrival){
+      const near2=Math.min(radius2,36**2);
+      const need=Math.min(this._count,this.people.length+7);
+      for(let i=0;i<180 && this.people.length<need;i++){
+        const cell=cells[Math.floor(Math.random()*cells.length)];
+        const segment=cell[Math.floor(Math.random()*cell.length)];
+        if(segment.edge.kind===1)this._spawn(segment,focus,inner2,near2,cars,arrival);
+      }
+    }
+    const tries = this._filled && !arrival ? 24 : Math.max(400, this._count * 10);
     for (let i = 0; i < tries && this.people.length < this._count; i++) {
       const cell = cells[Math.floor(Math.random() * cells.length)];
       const segment = cell[Math.floor(Math.random() * cell.length)];
-      this._spawn(segment, focus, inner2, radius2, cars);
+      this._spawn(segment, focus, inner2, radius2, cars,arrival);
     }
     if (this.people.length) this._filled = true;
   }
 
-  _spawn(segment, focus, inner2, radius2, cars) {
+  _spawn(segment, focus, inner2, radius2, cars,arrival) {
     // Sample only the portion near the player, even on very long straight paths.
     const dx = focus.x - segment.x, dz = focus.z - segment.z;
     const side = dx * segment.dz - dz * segment.dx;
@@ -277,16 +306,23 @@ export class Pedestrians {
     const lane = 0.15 + Math.random() * 0.15;
     const pose = this._pose;
     this._graph.pose(route, s, lane, pose);
-    this._clear(pose);
-    if (this.world && !walkFree(this.world,pose.x,pose.y,pose.z)) return;
+    this._clear(pose, edge);
+    if (this.world && !walkFree(this.world,pose.x,pose.y,pose.z,undefined,this._vehicles)) return;
     const d2 = this._distance2(pose, focus);
     if (d2 < inner2 || d2 > radius2 || (edge.kind === 2 && this._carsNear(edge, cars))) return;
 
+    if(arrival && d2<48**2) {
+      if(!this._arrivalFree(pose,arrival) || (edge.kind===2 && d2<22**2))return;
+      // Keep neighbours distinct and don't place anyone inside the rider's
+      // launch corridor. Normal walking/crossing logic takes over from here.
+      for(const p of this.people)
+        if(Math.abs(p.y-pose.y)<1.6 && this._distance2(pose,p)<1.35**2)return;
+    }
     const pace = (Math.random() < 1 / 12 ? 2.8 : 1.1) + Math.random() * 0.6;
     const person = {
       x: pose.x, y: pose.y, z: pose.z, h: pose.h, speed: pace, phase: Math.random() * TAU,
       kind: Math.floor(Math.random() * this._kinds), scale: 0.92 + Math.random() * 0.16,
-      state: 'walk', crossing: edge.kind === 2, tilt: 0,
+      state: 'walk', crossing: edge.kind === 2 || this._vehicles.crossing(pose), tilt: 0,
     };
     this._motion.set(person, {
       route, s, lane, pace, next: null, wait: 0, patience: 1.5 + Math.random() * 2.5,
@@ -313,7 +349,10 @@ export class Pedestrians {
   _walk(person, m, dt, elapsed, ease, turn, cars) {
     if (person.state === 'wait') {
       m.wait -= elapsed;
-      if (m.wait > 0 && this._carsNear(m.next.edge, cars)) return;
+      if (m.wait > 0 && this._carsNear(m.next.edge, cars)) {
+        person.crossing = this._vehicles.crossing(person);
+        return;
+      }
       m.route = m.next;
       m.next = null;
       m.s = 0;
@@ -338,18 +377,28 @@ export class Pedestrians {
 
     const pose = this._pose;
     this._graph.pose(m.route, m.s, m.lane, pose);
-    this._clear(pose);
-    const close = this.world && this._distance2(person, this._focus) < 76**2;
-    if (close) steerWalker(this.world, this.walker, person, m, pose, dt, ease);
-    const k = close ? 1 : ease;
+    this._clear(pose, m.route.edge);
+    if (this.world) steerWalker(this.world, this.walker, person, m, pose, dt, ease, this._vehicles,
+      this._distance2(person, this._focus) < 82**2);
+    const k = this.world ? 1 : ease;
     const dx = (pose.x - person.x) * k, dy = (pose.y - person.y) * ease, dz = (pose.z - person.z) * k;
     person.x += dx;
     person.y += dy;
     person.z += dz;
-    person.h = wrap(person.h + wrap(pose.h - person.h) * turn);
+    const heading = dx*dx+dz*dz > 1e-7 ? Math.atan2(dx,-dz) : pose.h;
+    person.h = wrap(person.h + wrap(heading - person.h) * turn);
     person.phase = (person.phase + Math.sqrt(dx * dx + dy * dy + dz * dz) * TAU / STRIDE) % TAU;
-    person.crossing = m.route.edge.kind === 2;
+    person.crossing = m.route.edge.kind === 2 || this._vehicles.crossing(person);
     person.speed = person.state === 'walk' && dx*dx+dz*dz>1e-7 ? m.pace : 0;
+    // A stair or a fenced areaway can completely seal a mapped path.
+    // Walk back to the preceding junction instead of walking in place.
+    m.still = person.speed || person.crossing || person.state !== 'walk' ? 0 : (m.still || 0)+dt;
+    if (m.still > 1.2) {
+      const edge = m.route.edge;
+      m.s = edge.len - m.s;
+      m.route = m.route.forward ? edge.rev : edge.fwd;
+      m.side = m.target = m.still = m.nextProbe = 0;
+    }
   }
 
   _carsNear(edge, cars) {

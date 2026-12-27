@@ -1,0 +1,70 @@
+# 骑过曼哈顿
+
+[从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[西 50 街的雪夜](MIDTOWN.md)
+
+佩里街随时可以下车。按 `B` 收起自行车，穿过街道进门。出来后在人行道或车道上找块空地，按 `B` 继续骑。按 `C` 看骑手和后架上的包，或换回车把视角。
+
+![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
+
+## 三种起步方式
+
+1. **随便逛逛**　按 `I`，选「街区」。选一个想去的地方，点「漫骑集章」。第一站有一小段助跑距离，骑进紫色印章后自动指向下一站。只想看某一处时，在「发现」里切到「骑行图鉴」。到达后可以保存图鉴卡片。用地图直接跳到地点不会自动得章。
+2. **做一件委托**　在「委托」里选一份工作。第一家完成后，沿着地图上的路线去第二家。`B` 下车，朝店门走，靠近柜台按 `Q`。中途绕路或临时骑一场计时赛都可以。想找喜欢的店，用「进店」按类型筛选，或者输入街道名称。选「前往门口」可免去赶路。
+3. **骑一条完整路线**　「骑行」里先试 422 米左右的「佩里街短冲」。熟悉刹车之后，试试哈德孙河岸、中央公园环线，或者从炮台公园到英伍德约 24 公里的「从南到北」。距离按游戏路网计算。沿路有车和行人，请留意交叉口。
+
+![街区总图，可检索、缩放和选取街道](docs/island/map.jpg)
+
+| 操作 | 键盘 |
+| --- | --- |
+| 踩踏板、转向、减速或倒车 | `W`、`A` `D`、`S` |
+| 加速、刹车、响铃 | `Shift`、`Space`、`L` |
+| 上下自行车、换视角 | `B`、`C` |
+| 上下汽车、切换步行与飞行 | `E`、`V` |
+| 全岛地图、迷你地图、地点搜索 | `I`、`N`、`F` |
+| 柜台操作、拍明信片、街头手册 | `Q`、`P`、`J` |
+| 切换昼夜、暂停、镜头面板 | `T`、`Esc`、`F9` |
+
+触屏可以使用「全岛」、骑车、响铃和柜台操作按钮。浏览器需要支持 WebGL 2。游戏使用本机显卡，低内存设备可以尝试[只加载中城](https://huangserva.github.io/manhattan-free-roam/?island=0)。
+
+## 街区和店铺
+
+![书店的旧书架，点击两本书交换位置](docs/island/bookshop.jpg)
+
+- 游戏范围为曼哈顿主岛，按玩法划分成 36 个探索区。外岛和彼岸轮廓以远景为主。街道、建筑与沿岸来自地图提取，路面、楼层、树木和用途做过简化、推断和筛选。游戏地图不用于现实导航。
+- 骑行和西 50 街的入口都能到 2,987 处可进门地点。其中西 50 街有 32 处，3 家服务于雪夜的明信片任务。主岛其他街道增加 2,955 处。商号和委托均为虚构。普通住宅门廊、写字楼与大多数地标只有外观。每个场景只装配附近的室内，靠近后可连续步行穿过店门。
+- 店铺共用 19 种柜台小游戏和原有的明信片任务。每区有一份两站委托。街边另有 37 处动态小景、734 个可收集的地点和 8 条计时路线。路上会反复遇到同一类动态小景。图鉴记录地点，不代表每处都有单独设计的剧情或模型。
+- 店内印章、探索进度、骑行里程、图鉴、最佳成绩和当前委托由浏览器本地保存。清除站点数据会丢失记录。私密浏览或禁用存储时，记录可能只在本次打开期间有效。雪夜明信片任务的三枚邮戳另行计算，每次刷新重新开始。
+
+## 重新生成地图
+
+正常游玩或构建只需要仓库里的地图文件。想更新底图时，请先保留 `public/city.json` 中城基准和现有四份扩展数据。以下命令在项目根目录运行，使用 Node.js 22、Python 3.12 和临时工作目录。
+
+地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，采用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。在 [BBBike 纽约提取页](https://download.bbbike.org/osm/bbbike/NewYork/) 下载 `NewYork.osm.pbf`。这次使用的数据时间为 2026-12-19 UTC，文件 MD5 为 `eb8d4d16f60b707cd17a87fb7960290d`。上游定期更新，新提取的数量和门位可能有变化。
+
+```bash
+python3.12 -m venv /tmp/manhattan-geo
+source /tmp/manhattan-geo/bin/activate
+python -m pip install osmium "shapely>=2" numpy scipy
+WORK=$(mktemp -d)
+python tools/island/extract.py NewYork.osm.pbf "$WORK"
+python tools/island/compile.py "$WORK"
+python tools/island/venues.py "$WORK"
+python tools/island/prints.py NewYork.osm.pbf "$WORK"
+node tools/island/prints.mjs "$WORK"
+```
+
+`public/island/` 里的 `island.json`、`banks.json`、`shops.json`、`prints.json` 使用同一坐标系，门位会引用楼体序号。请同步更新这四个文件。`npm run build` 生成带内容指纹的压缩数据，浏览器不能解压时可用原始 JSON。扩展下载失败时，页面可以回到原有中城。
+
+## 检查方法
+
+```bash
+npm ci
+npm test
+node tools/island/icons-check.mjs
+node tools/island/porches-check.mjs
+npm run build
+python3 -m pip install playwright
+python3 tools/midtown/verify.py --more --out /tmp/midtown.json
+```
+
+用支持 WebGL 2 的 Chrome 复测。浏览器测试会创建独立试玩记录。详见[逐门检查](tools/island/shops-check.md)、[两站委托](tools/island/errands-check.md)、[柜台操作](tools/midtown/trades-guide.md)、[沿途发现](tools/midtown/passing-guide.md)、[地标](tools/island/icons-notes.md)和[住宅门廊](tools/island/porches-notes.md)。逐门测试在固定街景中检查通行、玻璃和柜台，计时路线的静态抽样也不会枚举每一种移动交通状况。桌面浏览器的触屏模拟无法代表手机的性能。

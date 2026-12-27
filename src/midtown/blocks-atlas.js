@@ -13,6 +13,23 @@ export const trades=[
   ['V E R A','AMBER & GOLD','MAISON LAURE','HAYES',0x17262d,0xf5d28f],
 ];
 
+// Local shop-window lettering. Row = neighbourhood family, columns
+// follow the eight interiors above. These are fictional display names.
+// Nothing in this atlas carries the illuminated OPEN mark or a door.
+const panels=[
+  ['TIDELINE PRESS','DOCKSIDE ROAST','SEA HOLLY','PIER STUDIOS','SAIL & THREAD','HARBOR RYE','FERRY RECORDS','ANCHOR TIME'],
+  ['EXCHANGE BOOKS','PARK ROW','GARDEN COURT','LIBERTY STUDIO','WOOD & WORSTED','BROAD BREADS','DOWNTOWN WAX','BANK STREET'],
+  ['墨  林   INK','茶  记   TEA','春  华   BLOOMS','仕  样   ARTS','华  埠   SILK','饼  家   BAKES','南  音   SOUND','古  玉   JADE'],
+  ['FOLD EDITIONS','COPPER BEAN','STEM No. 6','WHITE BRICK','CUT & SEW','BÂTON','NEEDLE ROOM','PATINA'],
+  ['PERRY PRESS','ORANGE CUP','LILAC & IVY','STUDIO 12','VILLAGE WEAVE','BROWN BUTTER','GROVE JAZZ','OCTOBER'],
+  ['EASTSIDE BOOKS','CORNER DELI','THE CUT STEM','OPEN PRINTS','NEW STITCH','GRAIN','AVENUE B SOUL','DECO'],
+  ['서 점   BOOKS','차 향   TEA','꽃 집   FLORA','HAN STUDIO','비 단   SILK','빵 집   BAKERY','SEOUL WAX','달 빛   MOON'],
+  ['MARQUEE','LATE SHOW','BACKSTAGE','FOOTLIGHTS','COSTUME CO.','NIGHT KITCHEN','ENCORE','ROYAL TIME'],
+  ['MADISON PRESS','CAFÉ BLANC','LILY PARLOUR','EASEL','MATIN','PETIT FOUR','CHAMBER','ATELIER V'],
+  ['FOOTNOTES','POETS’ CAFÉ','PARK FLOWERS','THE STUDY','CEDAR KNITS','ORCHARD LOAF','SONATA','WEST END'],
+  ['LENOX PRINT','UPTOWN BEAN','JUNE ROSE','STUDIO 125','SUNDAY BEST','SUN CORN','NORTH JAZZ','BRASS KEY'],
+  ['LIBRERÍA','CAFÉ DEL NORTE','JARDÍN','TALLER ALTO','HILOS','PAN DULCE','DISCOS LUNA','NUEVA LUZ']
+];
 const css=n=>'#'+n.toString(16).padStart(6,'0');
 const paper=['#f2d391','#893526','#e0a36c','#587261','#cf633f','#264649','#e9d2b4','#546179'];
 export function displayAtlas(){
@@ -138,16 +155,23 @@ export function displayAtlas(){
     }else{plant(55,y,1.31);rect(165,y-59,49,59,'#221718');rect(169,y-55,41,50,'#e0bc89');}
     c.restore();
   }
-  for(let i=0;i<32;i++){
-    c.save();c.translate((i%2)*512,1024+64*Math.floor(i/2));
-    const row=trades[i>>2], col=css(row[5]),text=row[i%4];
-    rect(0,0,512,64,css(row[4]));
-    rect(8,5,496,1,col);rect(8,58,496,1,col);
-    c.fillStyle=col;c.font=(i>>2===6||i>>2===3?'bold 33px Arial':'bold 34px Georgia');
-    c.textAlign='center';c.textBaseline='middle';c.letterSpacing='3px';
-    if(i>>2===6){c.shadowBlur=7;c.shadowColor=col;}
-    c.fillText(text,256,33,393);
-    for(const x of [29,483]){oval(x,32,4,4,col);oval(x,32,2,2,css(row[4]));}
+  for(let i=0;i<128;i++){
+    c.save();c.translate((i%4)*256,1024+32*Math.floor(i/4));
+    const family=Math.floor((i-32)/8),trade=i<32?i>>2:i%8;
+    const row=trades[trade],text=i<32?row[i%4]:panels[family][trade];
+    const style=i<32?0:(family*3+trade)%5;
+    const bg=style===2?'#ecdfbf':css(row[4]),col=style===2?'#231d1b':css(row[5]);
+    rect(0,0,256,32,bg);
+    if(style!==1&&style!==3){
+      for(const y of [2,29])rect(5,y,246,1,col);
+      if(style===4)for(const y of [4,27])rect(9,y,238,1,col);
+    }else for(const x of [4,243])for(let j=0;j<4;j++)rect(x,8+4*j,9,2,col);
+    c.fillStyle=col;
+    c.font=style===1?'italic bold 20px Georgia':trade===6||trade===3||style===3?'bold 16px Arial':'bold 17px Georgia';
+    c.textAlign='center';c.textBaseline='middle';c.letterSpacing=style===1?'0px':style===3?'2px':'1px';
+    if(trade===6){c.shadowBlur=3;c.shadowColor=col;}
+    c.fillText(text,128,16,212);
+    if(style===0)for(const x of [14,242]){oval(x,16,3,3,col);oval(x,16,1,1,bg);}
     c.restore();
   }
   const atlas=new CanvasTexture(canvas);

@@ -1,14 +1,14 @@
 {
   "name": "manhattan-free-roam",
-  "version": "0.3.0",
-  "description": "An open Midtown Manhattan that runs in the browser (Three.js + OpenStreetMap). Explore West 50th, play three shop challenges, collect postcards and deliver gifts by sleigh.",
+  "version": "0.4.0",
+  "description": "A playable Manhattan Island in Three.js with OpenStreetMap data. Cycle between 36 districts, finish two-stop errands and explore a winter street, the rooftops and the waterfront.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --port 5183",
     "build": "vite build",
-    "test": "node --test tools/midtown/*.test.mjs",
+    "test": "node --test tools/midtown/*.test.mjs tools/island/*.test.mjs",
     "preview": "vite preview",
     "data:fetch": "node tools/fetch-osm.mjs",
     "data:build": "node tools/build-city.mjs",
