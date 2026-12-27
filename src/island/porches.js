@@ -1,6 +1,7 @@
 // A reversible layer over the OSM shells. Use the same BlockBatch, shadow
 // model, material and collision owner as the other street frontages.
 import {mixSeed as hash,houseKey,housePaint,fan,sunburst,muted,cornice,downpipe,climber} from './stonework.js';
+import {architrave,pairOfDoors,frenchWindows,leadedLight} from './parlour-craft.js';
 import {entranceRoof,hallLight,grille,doorFurniture} from './entrances.js';
 import {buildGardenRoom,gardenPlan} from './garden-room.js';
 import {parlour,bayDepth,frontGarden} from './parlour.js';
@@ -321,7 +322,8 @@ function windowBay(B,x,base,w,s,trim,sash,iron,bloom,style,bottom,arched=false){
   if(bloom)boxOfFlowers(B,x,base-.089,w+.055,s,iron);
 }
 
-function frontDoor(g,x,s,y,w,trim,paint,iron,style,number){
+function frontDoor(g,x,s,y,w,trim,paint,iron,style,number,look,operable){
+  const paired=!operable&&w>=1.204&&(look>>>14)%5<3;
   const arch=style===2&&y<1.26;
   const plain=style===0;
   const h=2.218,top=y+h+.415,wide=w+.395;
@@ -354,8 +356,16 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style,number){
   if(!plain)g.box(x,top+.149,.384,wide+.38,.096,.339,trim,15);
   g.face(x,y+h+.175,.138,.373,.228,number<<16,13);
   }
+  const hood=(s>>>9)%8;
+  if(!arch&&w>=1.108&&(hood===4||hood===6))
+    architrave(g,x,y,w,trim,muted(trim,1.064),paired);
   const first=g.count;
-  doorFurniture(g,x,y,w,s);
+  if(paired)pairOfDoors(g,x,y,w,paint,look);
+  else{
+    const glazed=(look>>>21)%5<2&&w>1.07;
+    if(glazed)leadedLight(g,x,y,w,paint,look);
+    doorFurniture(g,x,y,w,s,glazed);
+  }
   const end=g.count;
   // Wall-mounted lantern. Its bracket touches the jamb.
   const side=s&1?-1:1,X=x+side*(w*.5+.11),Y=y+1.912;
@@ -426,8 +436,9 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
   if(n>0)stairs(B,door,stairW,n,run,cap,trim,iron,s,hasCourt(b));
   const spot=n>=3&&stairW>1.672&&B.frontSteps?.(door,run,n,stairW,s,road.name);
   const number=doorNumber(b,unit,road.name,s);
-  const leaf=frontDoor(g,door,s,rise,doorW,trim,paint,iron,style,number);
-  if(spot?.step&&n>=4&&doorW>=1.248){
+  const operable=spot?.step&&n>=4&&doorW>=1.248;
+  const leaf=frontDoor(g,door,s,rise,doorW,trim,paint,iron,style,number,look,operable);
+  if(operable){
     // Keep scene objects off the serializable target sent to the throw solver.
     Object.defineProperty(spot.step,'entry',{value:{...leaf,start,slot:spot.slot,building:b,
       x:g.x+g.a*door,z:g.z+g.b*door,c:g.a,s:-g.b,n,w:doorW,run,street:road.name,seed:s,paint,number}});
@@ -453,6 +464,16 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
         parlour(B,x,Math.max(.88,Math.min(1.576,rise+.6)),pane,v,trim,iron,sash);
         projecting=true;continue;
       }
+    }
+    // Keep the same profile across a house. Exclude the landing and
+    // check the rail's full slab against roads, trees and other entries.
+    const clear=Math.min(1.704,bay-.774);
+    const tall=style===1||style===3||(look>>>18)%5===0;
+    if(tall&&clear>1.225&&rise>.41&&room>.466&&
+        space(B,city,x,clear+.442,.441,3.938)){
+      frenchWindows(B,x,Math.min(1.228,Math.max(.868,rise+.082)),clear,
+        v,trim,sash,iron,band,look);
+      continue;
     }
     const flower=((s>>>6)%3===0||v%6===2)&&space(B,city,x,Math.min(bay-.468,1.716),.457,1.78);
     windowBay(B,x,Math.max(.88,Math.min(1.576,rise+.6)),Math.min(1.525,bay-.691),

@@ -1,6 +1,7 @@
 // Terra-cotta console, dark green shutters, projecting stone, ironwork,
 // screens and air conditioners. Placement is tied to the actual window
 // grid. Upper-floor decorations are omitted on the fire stair flight.
+import {friezeClearance} from './row-levels.js';
 import {muted,mixSeed,houseKey,housePaint,sunburst} from './stonework.js';
 
 const dark=0x292b28,ash=0x484c46;
@@ -67,7 +68,7 @@ export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight,lof
   const [,trim,,,sash,iron]=housePaint(b,idx);
   const edge=bay-w;
   let arched=false;
-  if(residential&&hi+.493<top-.63){
+  if(residential&&hi+.493<top-friezeClearance){
     const family=(code>>>12)%10;
     if(!flight&&edge>.59&&((family===3&&k<2)||(family===9&&k===0))){
       sunburst(B,x,hi+.023,w,trim,sash,key,true);

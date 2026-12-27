@@ -1,6 +1,7 @@
 // A canted oriel set into one column of the original window grid. Its
 // projecting head, cills, panelled spandrels and corbels share a plumb line.
 // Leave fire stairs, the balcony opening and the footpath alone.
+import {friezeClearance} from './row-levels.js';
 import {muted,mixSeed,housePaint} from './stonework.js';
 
 const metal=[0x45645d,0x454341,0x40544c,0x524a3e,0x405e60];
@@ -31,9 +32,9 @@ export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,unit=0){
   const depth=.474+((seed>>>6)%4)*.053;
   const side=wide*.5,front=side-Math.min(.433,wide*.209);
   const base=gf+.094;
-  const tiers=n>1&&((seed>>>4)%3!==1)&&top>gf+fh*(1+lintel)+.92?2:1;
+  const tiers=n>1&&((seed>>>4)%3!==1)&&top>gf+fh*(1+lintel)+.33+friezeClearance?2:1;
   const head=gf+fh*(tiers-1+lintel),crown=head+.33;
-  if(crown>top-.54)return 0;
+  if(crown>top-friezeClearance)return 0;
   // Check the full width, both returns and the outer lip against the
   // adjacent building footprint before putting any geometry in the batch.
   for(let j=-2;j<=2;j++){
@@ -76,7 +77,7 @@ export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,unit=0){
       const bottom=k?gf+(k-1+lintel)*fh:base+.119;
       const band=lo-bottom;
       face(bottom,band,0,casing,15);
-      face(bottom+.131,band-.251,.012,recess,15,.085);
+      if(band>.275)face(bottom+.131,band-.251,.012,recess,15,.085);
       if(band>.39)face(bottom+.171,band-.335,.023,casing,15,.136);
       if(k)ledge(bottom,.105,.07,recess);
       ledge(lo-.082,.084,.098,edge);

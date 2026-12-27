@@ -130,6 +130,45 @@ export function cornice(g,span,h,seed,trim,iron){
   g.box(0,h-.211,.294,span+.016,.104,.291,lip,15);
   g.box(0,h-.114,.415,span+.029,.087,.414,fascia,15);
   g.box(0,h-.048,.459,span+.022,.069,.463,lip,1);
+  const profile=(seed>>>15)%4;
+  if(profile===0||profile===2){
+    // Italianate bracket pairs frame recessed panels. At the ends the
+    // pilasters return against the party wall instead of hanging over it.
+    const panels=Math.max(2,Math.round(span/(profile===0?1.81:2.56)));
+    const pitch=(span-.414)/panels;
+    const high=profile===0?trim:0x426059;
+    const low=muted(fascia,.59);
+    g.box(0,h-.523,.25,span,.054,.24,high,15);
+    g.box(0,h-.624,.115,span,.098,.106,fascia,15);
+    for(let j=0;j<=panels;j++){
+      const x=(j-panels*.5)*pitch,edge=j===0||j===panels;
+      const face=edge?high:lip;
+      g.box(x,h-.449,.282,.244,.446,.225,face,15);
+      g.box(x,h-.611,.336,.192,.121,.243,face,15);
+      g.box(x,h-.284,.416,.276,.147,.276,face,15);
+      g.box(x,h-.439,.369,.125,.201,.125,face,15);
+      g.face(x,h-.45,.373,.054,.154,muted(face,.72));
+      if(j===panels)break;
+      const u=x+pitch*.5;
+      g.face(u,h-.376,.177,pitch-.326,.217,low);
+      g.face(u,h-.382,.18,pitch-.399,.155,lip);
+      if(profile===0){
+        g.box(u,h-.373,.209,pitch-.533,.087,.038,high,15);
+      }else{
+        g.face(u,h-.37,.188,pitch-.536,.141,low,3);
+        g.face(u,h-.372,.195,.08,.143,high);
+      }
+    }
+    return;
+  }
+  if(profile===3){
+    // A lighter dentil course on the smaller houses.
+    const teeth=Math.max(7,Math.round(span/.276));
+    g.face(0,h-.47,.177,span,.078,muted(trim,.61),15);
+    for(let i=0;i<teeth;i++)
+      g.box(span*((i+.5)/teeth-.5),h-.312,.271,.126,.127,.104,trim,15);
+    return;
+  }
   const n=Math.max(3,Math.round(span/.526));
   for(let i=0;i<n;i++){
     const x=span*((i+.5)/n-.5),flank=i===0||i===n-1;

@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {Colliders} from '../../src/collide.js';
 import {SolidField} from '../../src/contacts.js';
 import {expandCity,omitBridgeTowers} from '../../src/island/world.js';
+import {friezeClearance,rowLevels} from '../../src/island/row-levels.js';
 import {frontSeat} from '../../src/island/front-steps.js';
 import {isRowHome} from '../../src/island/porches.js';
 import {walkFree} from '../../src/midtown/walkways.js';
@@ -19,6 +20,16 @@ const homes=city.buildings.filter(isRowHome);
 assert(homes.length>2000);
 assert(!core.some(isRowHome));
 assert(!homes.some(b=>b.gameShop||b.civic||b.ts||b.cr||!b.home));
+const upper={minHeadroom:Infinity,homes:0,levels:0};
+for(const b of homes){
+  const top=b.h-(b.r||0),{count,pitch}=rowLevels(top,4.3,b.st?3:3.3);
+  assert.ok(!(b.r&&b.o?.length),'the far shell and upper trim must agree on the roof');
+  assert.ok(count>0);
+  const gap=top-4.3-pitch*(count-(b.st?.22:.20));
+  assert.ok(gap-.183>friezeClearance,'clear the entire window head');
+  upper.minHeadroom=Math.min(upper.minHeadroom,gap);
+  upper.homes++;upper.levels+=count;
+}
 const c=new Colliders(city.buildings);
 c.venues=city.island.grid;
 const g=new BlockBatch(),field=c.contacts=new SolidField(),tiles=new Set(),edges=new Map();
@@ -62,6 +73,8 @@ function perryZone(x,z,margin=0){
 // trees just over a tile boundary.
 let treads=0,tight=0,worst=Infinity,sconces=0,frames=0,heads=0,under=Infinity;
 const nearPerry=[],hoods=[];
+let grates=0,glazing=0,entries=0;
+const flights=new Set();
 const trees=new Map();
 for(let i=0;i<city.trees.length;i+=3){
   const x=city.trees[i],z=city.trees[i+1];
@@ -96,7 +109,14 @@ for(const [id,roads] of edges){
     },
     frontSteps(door,run,n,w,s,name){
       const a=frontSeat(g,door,run,n,w,s,name);
-      if(!a)return;
+      if(!a){
+        if(n>=3&&w>1.66){
+          const step={};
+          flights.add(step);
+          return {slot:current,step};
+        }
+        return;
+      }
       seats++;freeWidth=Math.min(freeWidth,a.free);
       const u=(a.x-g.x)*g.a+(a.z-g.z)*g.b;
       const d=(a.z-g.z)*g.a-(a.x-g.x)*g.b;
@@ -118,7 +138,7 @@ for(const [id,roads] of edges){
           bad('canopy clearance',[x,z]);
         if(street(x,z)?.name==='Perry Street')hoods.push({x,z,y,w,d,h,yaw:-Math.atan2(g.b,g.a)});
       }
-      if(!['door hood','brownstone plinth','stoop handrail','stoop tread','parlour bay','garden room','areaway','flower box','window garden'].includes(name))return;
+      if(!['door hood','brownstone plinth','stoop handrail','stoop tread','parlour bay','garden room','areaway','parlour ironwork','flower box','window garden'].includes(name))return;
       const [x,z]=P(u,d),yaw=-Math.atan2(g.b,g.a);
       solids.push([name,x,y,z,w,h,depth,yaw,current]);
       counts[name]=(counts[name]||0)+1;
@@ -159,11 +179,21 @@ for(const [id,roads] of edges){
   const near={_cell:(x,z)=>c._cell(x,z)?.filter(id=>isRowHome(city.buildings[id])),
     hitPoint:c.hitPoint.bind(c)};
   frontages(B,city,near,x0,z0,58,[]);
+  for(const step of flights){
+    const door=step.entry;
+    if(!door)continue;
+    entries++;
+    if(door.reveal+8>door.first||door.end>g.count||
+       g.attrib[3*(door.reveal+4)+2]!==19)bad('hinged leaf',[door.x,door.z]);
+  }
+  flights.clear();
   total+=B.stats.porches;
   tri+=g.count/2;
   for(let i=0;i<g.count;i+=4){
     const id=g.attrib[i*3+2];
     if(id===240)sconces++;
+    if(id===241)grates++;
+    if(id===255)glazing++;
     if(id===238)frames++;
   }
   for(let i=0;i<g.count;i+=4)if(g.attrib[i*3+2]===250){
@@ -206,11 +236,13 @@ for(const r of city.roads){
     }
   }
 }
-console.log(JSON.stringify({treads,tight,worst,nearPerry,heads,hoods,under,sconces,frames,sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
+console.log(JSON.stringify({upper,treads,tight,worst,entries,grates,glazing,nearPerry,heads,hoods,under,sconces,frames,sidewalk,detours,stalls,homes:homes.length,total,perry,counts,flags,checks,stepClearance,seats,freeWidth,trianglesPerFacade:Math.round(tri/total),errors},null,2));
 assert.equal(tight,0);assert(worst>.80);
 assert.equal(flags,counts['stoop tread']);
 assert.equal(total,counts['brownstone plinth']);
 assert(perry>=15);
+assert(entries>100&&grates>100&&glazing>100);
+assert(counts['parlour ironwork']>500);
 assert(counts['parlour bay']>800);
 assert(counts['garden room']>1000);
 assert(stepClearance>=1.75);

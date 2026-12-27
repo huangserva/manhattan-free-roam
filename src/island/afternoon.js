@@ -48,7 +48,7 @@ export class Afternoon{
         void main(){
           float k=floor(panel.z+.5);
           if(k==14. || k==17. || (k>=108. && k<112.))discard;
-          if((k==238.||k==239.)&&casting(panel.xy,k)>0.)discard;
+          if((k==238.||k==239.||k==241.)&&casting(panel.xy,k)>0.)discard;
           if(k==12. && abs(fract(panel.x*8.)-.5)>.095)discard;
           gl_FragColor=vec4(1.);
         }`

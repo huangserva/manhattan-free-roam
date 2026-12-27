@@ -1,4 +1,5 @@
 import {weatherMaps,parkFloor} from './island/weathering.js';
+import {rowSpacing} from './island/row-levels.js';
 import {apertures} from './island/lofts.js';
 import {tailoring} from './neighbours/wardrobe.js';
 import {streetFragment,streetUniforms} from './cycle/street-probe.js';
@@ -556,6 +557,7 @@ export function buildingMaterial() {
           float gf = style < 1.5 ? 4.3 : 5.8;
           float recess = style < 0.5 ? 0.26 : style < 1.5 ? 0.2 : style < 2.5 ? 0.3 : style < 3.5 ? 0.04 : style < 4.5 ? 0.12 : 0.14;
           float masonry = 1.0 - step(2.5, style);
+          ${rowSpacing}
           vec2 cell = vec2(u, (y - gf) / fh);
           vec2 id = floor(cell), f = fract(cell);
           vec2 fw = fwidth(cell), aa = fw * 0.75 + 0.0015;
@@ -612,6 +614,7 @@ export function buildingMaterial() {
             pane*=mask.y;
           }
           float body = step(y, top - 0.9) * step(gf * (1.0 - house), y) * (1.0 - plant);  // parapets, the ground floor and plant floors have none
+          if(storeys>=0.)body=1.-step(storeys,id.y);
           float cover = (hi.x - lo.x) * (min(hi.y, 1.0) - lo.y);
           win = mix(opening * pane, cover, lod) * body;
           float reveal = opening * (1.0 - pane) * body * near;
@@ -621,7 +624,7 @@ export function buildingMaterial() {
           if (style < 1.5) {
             // sills and lintels of lighter stone
             float trim = box(f, vec2(lo.x - 0.05, lo.y - 0.075), vec2(hi.x + 0.05, lo.y), aa) + box(f, vec2(lo.x - 0.04, hi.y), vec2(hi.x + 0.04, hi.y + 0.07), aa);
-            face = mix(face, mix(vColor, vec3(0.8, 0.77, 0.7), 0.6), min(trim, 1.0) * near * 0.85);
+            face = mix(face, mix(vColor, vec3(0.8, 0.77, 0.7), 0.6), min(trim, 1.0) * near * 0.85 * (storeys>=0.?body:1.));
             // a band of stone between the storeys every few floors
             float course = line(f.y, 0.0, 0.035, aa.y) * step(mod(id.y, 4.0), 0.5);
             face = mix(face, face * 1.16, course * near);

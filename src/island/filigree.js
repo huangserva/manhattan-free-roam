@@ -3,6 +3,11 @@
 export const filigree=`
   float casting(vec2 uv,float k){
     vec2 r=abs(uv-.5);
+    if(k==241.){
+      // Slats and a cross tie. A folded rim remains at both ends.
+      float cut=abs(fract(uv.x*5.)-.5)-.318;
+      return -max(cut,max(.041-r.y,r.y-.447));
+    }
     if(k==239.){
       // Small wrought rings carried in a pair of gallery struts.
       vec2 p=vec2(fract(uv.x*6.)-.5,r.y);

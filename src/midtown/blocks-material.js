@@ -66,7 +66,17 @@ export function blockMaterial(map){
       }
       vec3 col=dye*light;
       float aa=max(fwidth(q.x),fwidth(q.y))+.0001;
-      if(id>=252. && id<=254.){
+      if(id==255.){
+        // Reeded vestibule glass. Suppress the flutes below two pixels;
+        // the larger silhouette of the opposite side of the street stays.
+        float reed=sin(q.x*119.38)*(1.-smoothstep(.008,.027,aa));
+        vec3 f=normalize(n+vec3(n.z,0.,-n.x)*(.041*reed));
+        vec3 sky=mix(vec3(.52,.66,.82),vec3(.064,.112,.217),uNight);
+        vec3 town=opposite(wp,reflect(-v,f),sky,dist);
+        float edge=smoothstep(.0,.146,.5-max(abs(p.x),abs(p.y)));
+        vec3 behind=dye*(.22+.33*q.y+.11*reed+.75*uNight);
+        col=mix(behind,town,.384+.45*pow(1.-facing,2.)-.251*uNight)*(.57+.43*edge);
+      }else if(id>=252. && id<=254.){
         col=hallLight(q,dye,v,n,wp,facing,id,aa,dist);
       }else if(id==250. || id==251.){
         // Real scanned stone, projected in metres across the stair and
@@ -103,7 +113,7 @@ export function blockMaterial(map){
         float bulbs=.43+.38*step(7.5,k);
         float lettering=smoothstep(.35,.82,board.g);
         col=board*(.47+.58*light+uNight*(bulbs+.37*lettering));
-      }else if(id==238. || id==239.){
+      }else if(id==238. || id==239. || id==241.){
         float iron=casting(q,id);
         if(iron>0.)discard;
         col*=.82+.48*smoothstep(-.052,.0,iron);

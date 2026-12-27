@@ -1,5 +1,7 @@
+import {fireStairs} from '../island/fire-stairs.js';
 import {apertures,orderOf,loftLevels,loftBay} from '../island/lofts.js';
 import {districtAt} from '../island/boroughs.js';
+import {rowLevels} from '../island/row-levels.js';
 import {addPorch,isRowHome} from '../island/porches.js';
 import {openColumn,oriel} from '../island/oriel.js';
 import {balcony} from '../island/loggia.js';
@@ -24,41 +26,18 @@ export function reserved(x,z){
   return e>-201&&e<104&&n>-38&&n<64;
 }
 
-function steps(B,width,gf,fh,floors){
-  const {g}=B;
-  const w=Math.min(4.1,width-.56), rail=0x383337;
-  for(let i=0;i<floors;i++){
-    const y=gf+i*fh+.49;
-    g.box(0,y,1.12,w,.14,1.12,iron,0,true);
-    g.box(0,y+1,1.12,w,.062,.068,rail,0,true);
-    g.face(0,y+.32,1.117,w,.037,rail);
-    for(const j of [-1,1]){
-      g.box(j*(w/2-.04),y+1,1.12,.079,.065,1.11,rail,0,true);
-      for(const z of [.14,.59,1.05])g.box(j*(w/2-.04),y+.52,z,.05,.94,.05,rail,0,true);
-      g.beam(j*(w/2-.15),y-.68,j>0?.58:.49,j*(w/2-.81),y,.08,rail);
-    }
-    for(let x=-w/2+.17;x<w/2;x+=.175)g.face(x,y+.52,1.107,.032,.96,rail);
-    B.solid('fire escape',0,y-.07,.56,w,1.11,1.12);
-    if(i===floors-1)continue;
-    const a=(i%2===0?-1:1)*(w/2-.47);
-    for(const d of [.29,.84])g.beam(a,y,d,-a,y+fh,.095,iron);
-    for(let j=1;j<13;j++){
-      const t=j/13;
-      g.box(a*(1.-2*t),y+t*fh,.84,2*Math.abs(a)/13,.054,.56,rail,0,true);
-      if(j%3===1)B.solid('fire stair',a*(1.-2*(j+1)/13),y+(j-.5)*fh/13,.56,Math.abs(a)*6/13,fh*3/13,.56);
-    }
-  }
-}
 function windowTrim(B,b,idx,from,to,bay,offset,gf,top,order,last,venue=false){
   if(b.ts||b.cr)return;
-  const st=b.st||0,grid=WIN[st],fh=grid[1];
+  const st=b.st||0,grid=WIN[st],residential=isRowHome(b);
+  const layout=residential?rowLevels(top,gf,grid[1]):null;
+  const fh=layout?.pitch??grid[1];
   const [jamb,sill,lintel]=order?apertures[order]:grid.slice(2);
-  const n=Math.min(order?8:5,Math.floor((top-gf-(order?.9-(1-lintel)*fh:.32))/fh));
+  const n=layout?.count??Math.min(order?8:5,Math.floor((top-gf-(order?.9-(1-lintel)*fh:.32))/fh));
   if(n<1)return;
-  const residential=isRowHome(b),federal=residential&&(houseKey(b,idx)>>>8)%4===0;
+  const federal=residential&&(houseKey(b,idx)>>>8)%4===0;
   const g=B.g, trim=residential?housePaint(b,idx)[1]:st<3?(b.s%2?0xbda995:0xbebbb2):0x617480;
   const glass=st>=3;
-  const flight=!venue&&st<2&&idx===0&&(!residential||houseKey(b)%4===1)&&b.s%4!==1&&n>=2&&B.clear(0,.77,1.8,gf,gf+n*fh);
+  const flight=fh>=2.49&&!venue&&st<2&&idx===0&&(!residential||houseKey(b)%4===1)&&b.s%4!==1&&n>=2&&B.clear(0,.77,1.8,gf,gf+n*fh);
   const loft=order&&loftLevels(B,b,order,(to-from)*bay,gf,fh,n,top);
   const seed=mixSeed(houseKey(b)^Math.imul(idx+1,37139));
   const deck=residential&&!flight&&to-from>=2&&seed%6===0
@@ -97,7 +76,7 @@ function windowTrim(B,b,idx,from,to,bay,offset,gf,top,order,last,venue=false){
     }
   }
   if(flight){
-    steps(B,(to-from)*bay,gf,fh,Math.min(n,5));
+    fireStairs(B,(to-from)*bay,gf,fh,Math.min(n,5),seed);
     B.stats.escapes++;
   }
 }

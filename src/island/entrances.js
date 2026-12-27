@@ -111,7 +111,7 @@ export function entranceRoof(B,x,y,w,run,s,steel,trim,arch){
 }
 
 // Letterbox, thumb latch and a loose brass ring on the painted panel.
-export function doorFurniture(g,x,y,w,s){
+export function doorFurniture(g,x,y,w,s,glazed=false){
   const shadow=0x503724,bronze=s%4===0?0x906341:gold,lip=muted(bronze,1.19);
   const width=w*.293,u=x+w*.408;
   g.box(x,y+.905,.108,width+.018,.089,.022,bronze,1);
@@ -121,6 +121,7 @@ export function doorFurniture(g,x,y,w,s){
   g.box(u,y+1.032,.182,.032,.028,.068,shadow,1,true);
   g.box(u-.052,y+1.032,.192,.142,.027,.031,bronze,1,true);
   g.face(u,y+.93,.121,.018,.029,shadow);
+  if(glazed)return;
   if(s%7===0){g.face(x,y+1.584,.116,.516,.516,0x264b34,17);return;}
   if(s%3===0)return;
   g.box(x,y+1.574,.108,.111,.099,.023,shadow,1);
