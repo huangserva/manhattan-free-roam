@@ -279,11 +279,14 @@ export class Cycle {
     }else this.wait=0;
     this.brake=hard || !!this.wait || f*this.speed<-.01;
     this.rolling=!hard && f>0;
-    const guide=f>0&&!r&&!hard&&this.speed>=0&&this.coach?.(pos,p.yaw,this.speed);
+    const stop=f>=0&&!r&&!hard&&this.speed>=0&&this.paperCoach?.(pos,p.yaw);
+    const guide=stop||f>0&&!r&&!hard&&this.speed>=0&&this.coach?.(pos,p.yaw,this.speed);
     const free=guide ? guide.pace : boost ? 17.6 : 10.9;
     const limit=f>0&&!hard&&!r ? Math.min(free,queueSpeed(this.crossing,pos,p.yaw,this.turnRoom)) : free;
     const easing=limit<free&&this.speed>limit+.18;
-    if(!limit&&this.speed<.14&&this.speed>=0){
+    if(stop&&(stop.hold||!f&&this.speed>stop.pace)){
+      this.rolling=false;this.brake=true;
+    }else if(!limit&&this.speed<.14&&this.speed>=0){
       this.speed=0;this.wait=1;this.held=.84;this.reason='car';this.brake=true;
     }
     // Fixed small substeps cover low frame rates as well as narrow posts.

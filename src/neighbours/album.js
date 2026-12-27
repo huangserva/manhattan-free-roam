@@ -1,4 +1,5 @@
 import {riderPrint} from './keepsake.js';
+import {readers,byReader} from './readers.js';
 import {expose} from './occlusion.js';
 import {PerspectiveCamera,Vector3} from 'three';
 
@@ -8,10 +9,6 @@ const sketchKey='manhattan/linocuts/v1/';
 const lastKey='manhattan/last-ride/v1';
 const coverKey='manhattan/front-page/v1';
 const readerKey='manhattan/stoop-portrait/v1';
-const byReader=({street})=>({
-  id:'front-stoop',key:'stoop',kind:'reader',n:'Sunday on the steps',zh:'早报送到了',
-  street:typeof street==='string'?street.slice(0,70):''
-});
 const isImage=s=>typeof s==='string'&&s.length<228000&&/^data:image\/(webp|jpeg|png);base64,[a-zA-Z0-9+/=]+$/.test(s);
 export function portraitFrame(width,height,x,y,h){
   // The browser's GL canvas contains the street only, without menus.
@@ -113,15 +110,21 @@ export function portraits(entries,storage,show){
     }catch{/* Storage may not be available in an embedded tab. */}
   };
   for(const e of entries)if(saved(e.id))taken.add(e.id);
-  // Normal pictures have a single copy in the album. A doorstep is an
-  // unnumbered encounter, so only its latest frame needs a separate slot.
+  // Keep each subscriber once, outside the 40 numbered encounters.
+  // The latest one already occupies the normal slot for the front page.
+  const clippings=new Map();
   // Pre-newspaper saves have no byline. Reuse the first available print.
   let headline;
   try{
     headline=storage?.getItem(coverKey);
-    if(headline==='front-stoop'){
-      const r=JSON.parse(storage.getItem(readerKey));
-      if(isImage(r?.data))cover={site:byReader(r),data:r.data};
+    const r=JSON.parse(storage?.getItem(readerKey)||'null');
+    if(isImage(r?.data)){
+      const site=byReader(r);
+      for(const {no} of readers){
+        const data=site.no===no?r.data:r.earlier?.[no];
+        if(isImage(data))clippings.set(no,data);
+      }
+      if(headline==='front-stoop')cover={site,data:r.data};
     }
   }catch{/* A broken clipping must not hide the rest of the album. */}
   const old=entries.find(e=>e.id===headline&&taken.has(e.id))||entries.find(e=>taken.has(e.id));
@@ -141,10 +144,12 @@ export function portraits(entries,storage,show){
     if(!isImage(data))return;
     if(site.kind==='reader'&&site.id==='front-stoop'){
       const byline=byReader(site);
+      if(byline.no)clippings.set(byline.no,data);
       cover={site:byline,data,session:true};
       try{
         if(storage){
-          storage.setItem(readerKey,JSON.stringify({street:byline.street,data}));
+          const earlier=Object.fromEntries([...clippings].filter(([no])=>no!==byline.no));
+          storage.setItem(readerKey,JSON.stringify({street:byline.street,no:byline.no,data,earlier}));
           storage.setItem(coverKey,byline.id);
           cover.session=false;
         }
@@ -206,7 +211,7 @@ export function portraits(entries,storage,show){
   function recordReader(reader,time){
     const {x,z,run,s,c,street}=reader.entry;
     const d=reader.pose.seat??run;
-    record({...byReader({street}),x:x+d*s,z:z+d*c,normal:Math.atan2(s,c),poseHeight:1.69},time);
+    record({...byReader({street,no:reader.no}),x:x+d*s,z:z+d*c,normal:Math.atan2(s,c),poseHeight:1.69},time);
   }
   function record(site,time){
     if(pending?.site===site)return;
@@ -282,5 +287,5 @@ export function portraits(entries,storage,show){
       pending.best=score;
     }
   }
-  return {taken,saved,record,recordReader,frame,finish,get negative(){return negative;},get cover(){return cover;},get active(){return !!pending;}};
+  return {taken,saved,record,recordReader,clippings,frame,finish,get negative(){return negative;},get cover(){return cover;},get active(){return !!pending;}};
 }

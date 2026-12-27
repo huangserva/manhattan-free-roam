@@ -1,8 +1,16 @@
 # 曼哈顿漫游 · manhattan-free-roam
 
-**[骑过佩里街，认识街坊](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)**　·　[逛全岛的店](https://huangserva.github.io/manhattan-free-roam/?start=shops)　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
+**[骑车给三户人家送早报](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)**　·　[骑过佩里街，认识街坊](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)　·　[逛全岛的店](https://huangserva.github.io/manhattan-free-roam/?start=shops)　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
 
 [![曼哈顿西村，秋天。第一人称骑行实机画面，沿佩里街穿过树影和褐石住宅](src/island/perry.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride)
+
+**[佩里街早班](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)**　按住 `W` 骑到第一户，车停稳后松手。按 `L` 把报纸抛上台阶。等住户展开报纸，再按一次 `L` 拍下他和你打招呼的样子。按 `W` 去下一家。集齐三张照片，按 `I` 保存这一期的三户合刊。[触屏操作和重玩方法](ISLAND.md#佩里街早班)
+
+| 投递早报 | 楼里亮起灯 | 打个招呼 |
+| :---: | :---: | :---: |
+| ![骑手拿着头版印有上一站故事的卷报](docs/island/perry-delivery.webp) | ![住户从门厅出来，沿着台阶走下来](docs/island/perry-reader.webp) | ![收到早报的住户举手向你致意](docs/island/perry-door.webp) |
+
+### 自由骑行
 
 [从佩里街出发](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)，先停在原地按一下 `L`，手机轻点车铃。穿橙色外套的送报员把早报抛向左边的台阶。等住户坐下读报，再响一次铃。按 `I` 看看这期《The Manhattan Post》的头版。
 

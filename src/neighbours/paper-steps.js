@@ -7,7 +7,7 @@ const lerp=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
 const cue=(t,a,b)=>ease((t-a)/(b-a));
 const bell=(t,a,b,c,d)=>cue(t,a,b)*(1-cue(t,c,d));
 
-export function stepsFor({n,run,w=1.36},side,hip){
+export function stepsFor({n,run,w=1.36},side,hip,style){
   const y=n*.171;
   // The latch is on the occupant's left. Step back into the hall
   // before the leaf can sweep through the raised hand or front shoe.
@@ -62,6 +62,10 @@ export function stepsFor({n,run,w=1.36},side,hip){
     const read=cue(t,unfold-.204,unfold+.211);
     const greet=bell(reply,.027,.386,1.29,1.937)*read;
     const hello=bell(t,1.285,1.643,2.302,2.706);
+    // One keeps a hand on the top corner of the paper, one waves
+    // left-handed, and the neighbour at the ivy door tips a salute.
+    const waveHand=style==='left'?1:0;
+    const replyBow=style==='salute'?bell(reply,.186,.592,.667,1.061)*greet:0;
     // Keep the hips over the support foot. The trailing foot clears the
     // nosing before it descends past the next two risers.
     const depth=(r[2]+l[2])*.5+.036;
@@ -94,15 +98,22 @@ export function stepsFor({n,run,w=1.36},side,hip){
       const take=[d*.115,.966,seat+.431,-d*.31,.015,1];
       const handle=lerp(aim,take,lift);
       const spread=[d*.226,.964+.008*Math.sin(t*1.64),seat+.368,-d*.21,.092,1];
-      if(!j&&greet>0)return lerp(spread,[-.426+.073*Math.sin(reply*14),1.46,seat+.262+.168*gaze,.17,.9,.51],greet);
+      if(j===waveHand&&greet>0){
+        if(style==='salute')return lerp(spread,[-.278-.092*cue(reply,.771,1.277),
+          1.386+.108*replyBow,seat+.104,.75,.488,.076],greet);
+        if(style==='left')return lerp(spread,[.259+.067*Math.sin(reply*11),
+          1.563+.029*Math.cos(reply*9),seat+.306+.084*gaze,-.25,.964,.267],greet);
+        const width=style==='short'?.29:.426;
+        return lerp(spread,[-width+.073*Math.sin(reply*14),1.46,seat+.262+.168*gaze,.17,.9,.51],greet);
+      }
       return lerp(lerp(target,rest,sit),lerp(handle,spread,read),transfer);
     });
     const look=hello+greet;
-    const nod=mix(.156,.341,read)-.39*look-.27*pickUp+.064*look*Math.sin(t*5);
+    const nod=mix(.156,.341,read)-.39*look+.142*replyBow-.27*pickUp+.064*look*Math.sin(t*5);
     return {walk,tilt:.069+.302*bell(t,-.071,.128,.31,.56)+sit*.089+1.500*pickUp-.146*greet,nod,gaze:gaze*look*.68,
       turn:.039*swing+.219*gaze*look-.179*Math.sign(side)*pickUp,
       lean:-.031*load+(hand?-1:1)*.235*pickUp,
-      right:hands[0],left:hands[1],lift,read,greet,sit,hello,seat,
+      right:hands[0],left:hands[1],lift,read,greet,fold:waveHand?-greet:greet,sit,hello,seat,
       open};
   }
   return {sample,hand,pick,unfold,end,steps};

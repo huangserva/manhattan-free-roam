@@ -177,7 +177,26 @@ test('a paper keeps a single bonus photo without changing the forty stamps',t=>{
   assert.equal(data.size,2);assert.equal(restore().cover.data,value);
   n.record({...list[0],x:0,z:-8},2);develop(2);
   assert.equal(restore().cover.site.key,'village');assert.equal(restore().taken.size,1);
+  // An optional morning round has three numbered doors. Store the
+  // current cover only once and ignore unrelated or corrupt records.
+  const shots=['Mg==','NA==','NjY='].map(a=>'data:image/webp;base64,'+a);
+  for(const [i,no] of [38,53,83].entries()){
+    value=shots[i];
+    n.recordReader({...who,no},2+i*.25);develop(2+i*.25);
+    assert.equal(n.cover.site.no,no);
+    assert.equal(restore().clippings.size,i+1);
+    const raw=data.get('manhattan/stoop-portrait/v1');
+    for(const v of shots.slice(0,i+1))assert.equal(raw.split(v).length,2);
+    assert.equal(restore().taken.size,1);
+  }
+  const special=JSON.parse(data.get('manhattan/stoop-portrait/v1'));
+  special.earlier[53]='not a photo';
+  special.earlier[52]=shots[0];
+  data.set('manhattan/stoop-portrait/v1',JSON.stringify(special));
+  assert.deepEqual([...restore().clippings.keys()],[38,83]);
+  assert.equal(restore().cover.site.no,83);
   n.recordReader(who,3);develop(3);
+  assert.equal(n.cover.site.no,undefined);
   data.set('manhattan/stoop-portrait/v1','{');
   assert.equal(restore().cover.site.key,'village');
   db.setItem=()=>{throw new Error('quota');};

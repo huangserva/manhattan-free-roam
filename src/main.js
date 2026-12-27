@@ -106,6 +106,10 @@ const useTouch = touchMode === '1' || (touchMode !== '0' && matchMedia('(pointer
 const touchModule = useTouch ? import('./midtown/touch.js') : null;
 if (useTouch) {
   document.body.classList.add('touch');
+  if (document.body.dataset.ride === 'post') {
+    document.querySelector('.quarter-script').textContent =
+      L('向上推住左边摇杆，单车会在红门前停下。点「响铃」送报，等邻居坐下再点一次，拍张头版照。','Push the left stick up to ride to the red door. Tap Bell to throw. Tap again when your neighbour sits down for a portrait.');
+  }
   if (document.body.dataset.ride === 'park') document.querySelector('.quarter-script').textContent =
     L('向上推住左侧摇杆，沿着林荫路跟骑。遇到行人请点按刹车让行。','Hold the left stick forward to follow the loop. Tap Brake to let walkers cross.');
   if (entry === 'winter' && !document.body.dataset.ride && !shopEntry) document.querySelector('.quarter-script').textContent =
@@ -1118,10 +1122,13 @@ async function boot() {
   browseStart=shopEntrance(island,shopEntry,new URLSearchParams(location.search),EN,useTouch);
   if(rideStart&&city.island){
     if(document.body.dataset.ride!=='park'||!island.park()){
-      island.perry();
-      const key=new URLSearchParams(location.search).get('neighbour');
-      const stop=key&&island.locals.list.find(s=>s.key===key);
-      if(stop)island.meet(stop);
+      const params=new URLSearchParams(location.search);
+      if(params.get('post')!=='1'||!island.post()){
+        island.perry();
+        const key=params.get('neighbour');
+        const stop=key&&island.locals.list.find(s=>s.key===key);
+        if(stop)island.meet(stop);
+      }
     }
   }
   // Start drawing once the scene is assembled, not behind the opaque loading card.
@@ -1143,6 +1150,7 @@ async function boot() {
   }
   overlayText.textContent = browseStart?L('选一家店','Choose a shop'):
     shopEntry&&city.island?L('到店门口','Start at the door'):
+    rideStart&&document.body.dataset.ride==='post'&&island.route.active?L('领取三份早报','Pick up the papers'):
     rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :
     entry === 'xmas' ? L('走进广场','Enter the gardens') : L('开始飞行','Start flying');
   overlayText.disabled = false;

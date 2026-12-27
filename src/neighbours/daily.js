@@ -57,7 +57,14 @@ export function printingPress(){
     img.onload=()=>{if(edition===latest)typeset(img);};
     img.src=edition.data;
   }
-  let material;
+  let material,fold;
+  function wrapper(){
+    if(!fold){
+      fold=new T.MeshBasicMaterial({map:paper(),vertexColors:true});
+      fold.color=material.color;
+    }
+    return fold;
+  }
   function paper(){
     if(!front){
       front=document.createElement('canvas');front.width=768;front.height=512;
@@ -91,5 +98,5 @@ export function printingPress(){
     parent.add(page);
     return page;
   }
-  return {print,update,paper,get edition(){return edition?.site.key;}};
+  return {print,update,paper,wrapper,get edition(){return edition?.site.key;}};
 }

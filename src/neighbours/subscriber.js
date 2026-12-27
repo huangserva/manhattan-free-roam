@@ -24,12 +24,12 @@ export function fitsHall(world,a){
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 
-function visitor(ctx,entry,lateral,press,roll){
+function visitor(ctx,entry,lateral,press,roll,person){
   const {player,scene,people}=ctx;
   const field=player.colliders.contacts;
   const {x,z,c,s,run,n}=entry;
-  const kit='hoodie';
-  const body=performer(people.locals.get(kit),1.724,kit,3);
+  const kit=people.locals.has(person?.kit)?person.kit:'hoodie';
+  const body=performer(people.locals.get(kit),1.724,kit,person?.shade??3);
   if(!body)return;
   const seam=unseal(scene,entry);
   if(!seam){body.release();return;}
@@ -44,7 +44,7 @@ function visitor(ctx,entry,lateral,press,roll){
   const dark=shade(props,0,0,.24,.122);
   const shoes=[shade(props,0,0,.098,.145),shade(props,0,0,.098,.145)];
   scene.add(home);
-  const walk=stepsFor(entry,lateral,body.hipHeight);
+  const walk=stepsFor(entry,lateral,body.hipHeight,person?.style);
   const angle=home.rotation.y;
   const sound=[[-.028,'unlatch',1],...walk.steps.map((a,i)=>
     [a.end,'sole',i<4?.28:i%2?.68:.55]),[3.298,'shut',.9],[walk.unfold-.233,'newsprint',1]];
@@ -62,7 +62,7 @@ function visitor(ctx,entry,lateral,press,roll){
     seam.close();
     hall.root.visible=false;
   }
-  const now={entry,body,walk,home,hall,page,roll:rollCopy,
+  const now={entry,body,walk,home,hall,page,roll:rollCopy,no:person?.number,
     get elapsed(){return clock;},get shape(){return shape;},get closed(){return closed;},
     ring(){
       if(!seated||age<2.12)return;
@@ -108,8 +108,8 @@ function visitor(ctx,entry,lateral,press,roll){
       dark.position.set(lateral,.176,run-.134);dark.visible=a.lift<.15;
       page.visible=a.read>.031;
       page.scale.set(.586+.414*a.read,.063+.937*a.read,1);
-      page.position.set(.042*a.greet,1+.008*Math.sin(t*1.64)-.036*(1-a.read),a.seat+.425);
-      page.rotation.set(.238+.096*a.greet,.062*gaze,-.047*a.greet);
+      page.position.set(.042*a.fold,1+.008*Math.sin(t*1.64)-.036*(1-a.read),a.seat+.425);
+      page.rotation.set(.238+.096*a.greet,.062*gaze,-.047*a.fold);
       if(!seated&&a.sit>=1){
         field.remove(shape);shape=block(a.seat+.188,1.495,.889);seated=true;
       }
@@ -127,7 +127,7 @@ export function subscribers(ctx,press){
   function clear(){live?.dispose();live=undefined;}
   return {
     get current(){return live;},
-    accept(arc,roll){
+    accept(arc,roll,person){
       const a=arc.landing?.entry;
       if(live||!a||!ctx.people?.locals?.has('hoodie')||!a.slot.owner.visible)return false;
       const p=ctx.player.pos,X=p.x-a.x,Z=p.z-a.z;
@@ -135,7 +135,7 @@ export function subscribers(ctx,press){
       if(Math.hypot(u,d)>29||Math.abs(u)<1.04&&d<a.run+.94)return false;
       if(!fitsHall(ctx.player.colliders,a))return false;
       const side=(arc.step.x-arc.landing.x)*a.c-(arc.step.z-arc.landing.z)*a.s;
-      live=visitor(ctx,a,Math.abs(side)<.001?0:side,press,roll);
+      live=visitor(ctx,a,Math.abs(side)<.001?0:side,press,roll,person);
       return !!live;
     },
     ring(){return live?.ring();},clear,

@@ -156,7 +156,7 @@ export function createAtlas(ctx,api){
     b.site=o;
   }
   function readPaper(direct=false){
-    if(album.cover)openPaper(dlg,locals,album,api.meet,api.guide,close,direct);
+    if(album.cover)openPaper(dlg,locals,album,api.meet,api.guide,close,direct,api.route.active?null:api.post);
   }
   function batch(reset=true){
     if(reset){
@@ -287,6 +287,7 @@ export function createAtlas(ctx,api){
         act(api.trial?.plan===plan&&!api.trial.coach?L('重新计时','Restart'):L('开始计时','Time trial'),()=>api.race(o),true);
         act(L('轻松跟骑','Guided ride'),()=>api.race(o,true));
         act(L('自由骑行','Free ride'),()=>api.travel(plan.gates[0],true));
+        if(o.id==='perry'&&!api.route.active)act(L('沿街送报','Paper route'),api.post);
         if(!keep)map.fit(plan.gates);
       }
     }else if(type==='events'&&isLocal(o)){

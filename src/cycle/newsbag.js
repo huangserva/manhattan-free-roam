@@ -1,4 +1,5 @@
-import {Group,Vector3} from 'three';
+import {Group,Mesh,Vector3} from 'three';
+import {foldedEdition} from './edition.js';
 import {doorstep} from './broadsheet.js';
 import {Batch} from '../midtown/batch.js';
 
@@ -38,16 +39,7 @@ export function deliveryKit(model,press,ctx){
   page.position.set(0,.962,.735);
   // A single roll belongs to this run. It moves with a finger until
   // release and stays on the nominated step, not on the retreating bike.
-  const copy=new Batch();
-  copy.tube(-.17,0,0,.17,0,0,.049,0xf6efdc,.105,.02,18);
-  for(const side of [-1,1]){
-    copy.tube(.17*side,0,0,.171*side,0,0,.032,0x958778,0,0,18);
-    copy.tube(.171*side,0,0,.172*side,0,0,.022,ink,0,0,14);
-    copy.tube(.11*side,0,0,.132*side,0,0,.0508,0xb83221,.05,0,18);
-  }
-  copy.tube(-.016,0,0,.016,0,0,.051,ink,0,0,18);
-  const roll=copy.build(ctx.scene,'A copy for the steps');
-  roll.material=model.rear.material;
+  const roll=rolledCopy(ctx.scene,press);
   const knuckle=model.rider.bones.LeftHandMiddle1.bone;
   const hand=new Vector3();
   let arc=null,t=0,recheck=0;
@@ -95,4 +87,11 @@ export function deliveryKit(model,press,ctx){
       }
       bag.visible=roll.visible=false;arc=null;t=0;recheck=0;
     }};
+}
+
+export function rolledCopy(scene,press){
+  const roll=new Mesh(foldedEdition(),press.wrapper());
+  roll.name='A copy for the steps';
+  scene.add(roll);
+  return roll;
 }

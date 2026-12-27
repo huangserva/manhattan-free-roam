@@ -6,6 +6,19 @@
 
 ![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
 
+## 佩里街早班
+
+[开始送报](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)　·　[Play the paper route in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&post=1)
+
+早班从街角开始，全程约 254 米。第一家在右手边，认准红门和七级台阶。第二家藏在树荫下，最后一家在爬山虎旁。门牌和人物都是游戏设定。
+
+1. 按住 `W`，或向前推住左边的摇杆。骑到门前会自动停车，这时放开按键或摇杆。沿途仍有行人和车辆。
+2. 按 `L` 或点「响铃」投递。报纸飞行的路线上有人时，等人走过再试。想自己控制视角，可以拖动画面。切到第三人称或在系统设置中选择减弱动态效果，镜头就不会自动转向台阶。
+3. 等住户坐下来读报，再响一次铃留影。按 `I` 或点「全岛」看当天的头版。关闭报纸，继续前进到下一户。留影是可选的，集齐三户才有合刊。
+4. 想提前结束就下车。要重新开始，打开「全岛」→「骑行」→「佩里街短冲」→「沿街送报」，也可以在报纸上选「去佩里街送报」。
+
+三户照片保存在当前浏览器，重复拍摄会替换同一门牌的照片，街坊相册原有的四十个名额仍然保留。浏览器限制存储或空间不足时，请在关闭网页前保存喜欢的报纸。
+
 ## 街坊相册
 
 试试[西村佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)。第一段大约 350 米，直走就能遇到五个人。等左上角出现名字再按 `L`，车铃每响一次，他们就会做出回应。手机也可以点车铃。留影使用游戏里的第二台相机，骑车的方向始终由你控制。
@@ -118,6 +131,13 @@ node tools/island/kerbside-check.mjs
 npm run build
 python3 -m pip install playwright
 python3 tools/midtown/verify.py --more --out /tmp/midtown.json
+```
+
+检查早班时，先启动 `npm run preview`，再用装有 Chrome 的环境运行下面两条命令。脚本分别使用键盘和触控模拟，保留正常车流，重新加载后检查照片。触控模拟还需要用实体设备复核。
+
+```bash
+python3 tools/island/paper-run-check.py --url 'http://localhost:4173/'
+python3 tools/island/paper-run-check.py --url 'http://localhost:4173/' --touch
 ```
 
 启动 `npm run preview` 后，在另一个终端运行 `python3 tools/island/routes-check.py --url 'http://localhost:4173/?start=ride'`，端口以实际预览地址为准。这个测试让自行车在游戏内按每秒 30 次的步长通过八条路线，检查转向、轮胎高度、固定物和停放车辆。行人和行驶中的车辆仍需正常试玩检查。

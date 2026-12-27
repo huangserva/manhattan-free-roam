@@ -52,6 +52,7 @@
   .mh-news-side>small,.mh-news-stop{grid-column:1/-1}
   .mh-news-side button{grid-column:1/2;padding:10px 3px}
   .mh-news-side .mh-news-visit{grid-column:2/-1}
+  .mh-news-side .mh-news-switch,.mh-news-side .mh-news-job{grid-column:1/-1}
   .mh-news-side .mh-news-stop{padding-top:0;margin:3px 2px;border:0}
   .mh-news-stop b{font-size:18px;margin:3px 0 0}
 }

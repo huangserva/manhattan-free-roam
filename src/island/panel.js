@@ -15,7 +15,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -100,7 +100,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
     passing.hidden=!active||until<=0||!!encounters.journal;
     path.hidden=!active||!!site||!nav.dest||!nav.route?.legs?.length;
-    bar.hidden=!active||useTouch||!ride||entry<=0||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
+    bar.hidden=!active||useTouch||!ride||entry<=0||route?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     if(!active)return;
     if(!clock.hidden)put(clock,trial.coach?L('轻松跟骑','Guided ride'):trial.started?timeLabel(trial.time):L('起步后计时','Pedal to start'));
@@ -197,6 +197,9 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
       label=L('街角报箱 · 你的头版','News box · Your front page');
       hint=useTouch?L('点车铃取一份早报','Tap the bell to grab a paper'):
         L('L 取一份早报　I 地图','L Take a paper    I Map');
+    }
+    if(route?.active&&ride){
+      ({badge,label,hint}=route.hud());
     }
     if(waiting>1.08&&!artist&&!rack){
       if(cycle.reason==='pedestrian'||cycle.reason==='car'){

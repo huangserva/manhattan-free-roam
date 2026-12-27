@@ -28,17 +28,23 @@ export function flight(start,step,yaw,loft=0){
 // Sweep the complete paper width, checking the street and the pavement,
 // the two wheels of the player and the trajectories of moving road users.
 // Do this before the release. A bad throw simply becomes a wave.
-export function openArc(arc,ctx){
+export function openArc(arc,ctx,fromRider=false){
   const {player,cycle,peds}=ctx,w=player.colliders;
   const f=arc.step,ex=Math.sin(f.angle),ez=Math.cos(f.angle);
   const playerSpeed=player.cycling?cycle.speed:0;
   const n=Math.ceil(arc.range/.132);
   const cars=Array.from(player.nearVehicles?.(f.x,f.z,1.8,arc.range+arc.duration*22+6)||[]);
   const c=Math.cos(player.yaw),s=Math.sin(player.yaw);
+  let leaving=fromRider;
   for(let i=0;i<n;i++){
     const t=i*arc.duration/n,q=arc.sample(t);
     const px=player.pos.x+s*playerSpeed*t-q.x,pz=player.pos.z-c*playerSpeed*t-q.z;
-    if(q.y<2.09&&Math.abs(px*c+pz*s)<.76&&Math.abs(px*s-pz*c)<1.51)return false;
+    // A copy in the player's own hand starts inside the handlebar
+    // envelope. Allow the outward segment only, never a return through it.
+    const beside=Math.abs(px*c+pz*s);
+    const near=q.y<2.09&&beside<.76&&Math.abs(px*s-pz*c)<1.51;
+    if(near&&(!leaving||beside<.274))return false;
+    if(!near)leaving=false;
     for(const p of peds?.people||[]){
       if(q.y>(p.y||0)+2.18||q.y<(p.y||0)-.17)continue;
       const x=q.x-p.x,z=q.z-p.z;
@@ -75,6 +81,17 @@ export function openArc(arc,ctx){
     if(w.contacts.hit(x+d*ez,z-d*ex,y+.013,y+.119,.053))return false;
   }
   return true;
+}
+
+// Always aim at the chosen address. The fallback arcs change the landing
+// within the same tread. The original subscriber reference is retained.
+export function sendTo(ctx,start,yaw,step){
+  const c=Math.cos(step.angle),s=Math.sin(step.angle);
+  for(const loft of [0,.19,.34])for(const side of [0,-.36,.36]){
+    const aim=side?{...step,x:step.x+side*c,z:step.z-side*s}:step;
+    const arc=flight(start,aim,yaw,loft);
+    if(openArc(arc,ctx,true))return {...arc,landing:step};
+  }
 }
 
 export function doorstep(ctx,start,yaw){

@@ -212,16 +212,27 @@ export function fitRider(model,bank,finish,guest=false) {
     const brakeFinger=[[-.31,-1.69,-2.89],[-.84,-2.03,-3.17]].map(set=>
       set.map(a=>quat().setFromAxisAngle(X,a).multiply(straight)));
     const turn=quat(),joints=[palm,quat(),quat(),quat()];
-    const lifted=quat(),open=quat(),raised=vec();
+    const lifted=quat(),open=quat(),turnFinger=quat(),raised=vec();
     open.setFromUnitVectors(reach,vec(side*.13,.944,-.31).normalize());
     arms.push((base,tilt,point,state)=>{
       turn.setFromAxisAngle(Y,-state.steer);
       palm.copy(straight).premultiply(turn);
       wrist.copy(dir).multiplyScalar(-.084).applyQuaternion(turn).add(point);
       wrist.y+=.025;
+      const pitch=!guest&&state.toss?.side===side?state.toss:null;
       const hello=guest?(side<0?state.greet||0:0)
         :state.waveSide===side&&!state.brake&&!state.wait&&Math.abs(state.speed)<.97?state.wave||0:0;
-      if(hello>0){
+      if(pitch){
+        // The parked rider keeps the other hand on the brake. Draw the
+        // elbow back and extend through release, then recover the grip.
+        const {age:t}=pitch,smooth=T.MathUtils.smoothstep;
+        const lift=smooth(t,0,.353)*(1-smooth(t,.715,1.14));
+        const out=smooth(t,.331,.611);
+        raised.set(side*(.332+.246*out),1.353+.17*out+.055*Math.sin(out*Math.PI),-.146-.28*out);
+        wrist.lerp(raised,lift);
+        lifted.setFromAxisAngle(Z,-side*(.18+.746*out)).multiply(open);
+        palm.slerp(lifted,lift);
+      }else if(hello>0){
         const wave=Math.sin((guest?state.salute:state.waveAge)*13.5);
         if(guest)raised.set(-.454+.043*wave,1.573+.025*wave,-.268);
         else raised.set(.489*side+.045*wave,1.38+.017*wave,-.385);
@@ -236,7 +247,14 @@ export function fitRider(model,bank,finish,guest=false) {
         const bendsForHand=digit===0?brakeFinger[state.brake?1:0]:bends;
         for(let i=0;i<3;i++){
           joints[i+1].copy(bendsForHand[i]).premultiply(turn);
-          if(hello>0)joints[i+1].slerp(lifted,hello*.976);
+          if(pitch){
+            const smooth=T.MathUtils.smoothstep;
+            const lift=smooth(pitch.age,0,.353)*(1-smooth(pitch.age,.715,1.14));
+            // Open in sequence as the bundle leaves the fingertips.
+            const curl=(1-smooth(pitch.age,.505+digit*.011,.648))*(i+1)*.691;
+            turnFinger.setFromAxisAngle(X,-curl).multiply(lifted);
+            joints[i+1].slerp(turnFinger,lift);
+          }else if(hello>0)joints[i+1].slerp(lifted,hello*.976);
           knuckles[digit][i]?.turn(joints[i+1],joints[i]);
         }
       }

@@ -1,15 +1,16 @@
 import {EN,L} from '../lang.js';
 import {nextPortrait} from './editions.js';
 import {voice} from './voices.js';
+import {readers} from './readers.js';
 import './gazette.css';
 
 const title=o=>L(o.zh,o.n);
-const quote=o=>o.kind==='reader'?
+const quote=o=>o.line?L(...o.line):o.kind==='reader'?
   L('报纸上这个人是我？那我得再留一份。','That’s me? I’ll take a second copy.'):voice(o);
 
 // A single sheet. The same canvas the player reads is what gets printed.
 // The masthead and cover also appear in the subscriber's hands (daily.js).
-function typeset(sheet,site,photo,count){
+function typeset(sheet,site,photo,count,group){
   sheet.width=864;sheet.height=1032;
   const c=sheet.getContext('2d'),ink='#152e32',seal='#9d3a29';
   const serif='Georgia,"Songti SC","Noto Serif CJK SC",serif';
@@ -24,23 +25,42 @@ function typeset(sheet,site,photo,count){
   bar(37,3);
   type('S U N D A Y',48,73,'bold 20px '+body,155,seal);
   type('MANHATTAN  /  NEW YORK',432,73,'bold 19px '+body,396,ink,'center');
-  type('NO.  01',816,73,'bold 20px '+body,155,seal,'right');
+  type(group?'SPECIAL':site.no?'NO.  '+site.no:'NO.  01',816,73,'bold 20px '+body,155,seal,'right');
   bar(89);
   type('The Manhattan Post',432,181,'bold 94px '+serif,768,ink,'center');
   bar(205,5);bar(215);
   type(site.street||'Manhattan',48,257,'italic 32px '+serif,543);
-  type('STREET  EDITION',816,256,'bold 21px '+body,210,seal,'right');
-  c.drawImage(photo,48,280,768,528);
-  type(title(site),48,880,'bold '+(EN?'58':'53')+'px '+serif,768);
-  type('“'+quote(site)+'”',48,932,'italic 35px '+serif,768);
+  type(group?'WEST  VILLAGE':'STREET  EDITION',816,256,'bold 21px '+body,219,seal,'right');
+  if(group){
+    // Match the three front steps like a strip of contact prints. Centre
+    // each developing plate on its own portrait without stretching it.
+    for(let i=0;i<group.length;i++){
+      const r=readers[i],im=group[i],x=48+260*i;
+      // Leave room on the gesturing side of the sitter. The two
+      // neighbours at the first doors wave with opposite hands.
+      const mid=[.444,.556,.48][i];
+      const w=im.height*248/433;
+      c.drawImage(im,im.width*mid-w/2,0,w,im.height,x,280,248,433);
+      type('Nº '+r.no,x,763,'bold 24px '+serif,76,seal);
+      type(title(r),x+247,763,'bold 21px '+serif,168,ink,'right');
+      c.fillStyle=ink;c.fillRect(x,800,248,1);
+    }
+    type(L('街坊的星期天','Sunday on Perry Street'),48,879,'bold 61px '+serif,768);
+    type(L('“明早还在这儿等你。”　佩里街 83 号','“See you here tomorrow.”   No. 83, Perry Street'),48,931,'italic 33px '+serif,768);
+  }else{
+    c.drawImage(photo,48,280,768,528);
+    type(title(site),48,880,'bold '+(EN?'58':'53')+'px '+serif,768);
+    type('“'+quote(site)+'”',48,932,'italic 35px '+serif,768);
+  }
   bar(961,2);
   type('S T R E E T S   &   P E O P L E',48,997,'bold 19px '+body,422,seal);
-  type(L('街坊相册','Street portraits')+'    '+count,816,997,'bold 22px '+body,318,ink,'right');
+  type((site.no?L('佩里街早班','Paper route'):L('街坊相册','Street portraits'))+'    '+count,816,997,'bold 22px '+body,318,ink,'right');
 }
 
-export function openPaper(host,list,album,meet,guide,leave,direct){
+export function openPaper(host,list,album,meet,guide,leave,direct,post){
   const {site,data,session}=album.cover;
-  const next=nextPortrait(list,album,site);
+  const onDuty=post===null;
+  const next=!onDuty&&nextPortrait(list,album,site);
   const add=(tag,parent,cls,caption)=>{
     const e=document.createElement(tag);
     if(cls)e.className=cls;
@@ -72,14 +92,39 @@ export function openPaper(host,list,album,meet,guide,leave,direct){
     status.textContent=L('这张照片未能冲印。下次遇见街坊时，再按一次车铃。','Print unavailable. Ring again when you pass a neighbour.');
   }
   const photo=new Image();
-  photo.onload=()=>{
+  const complete=site.no&&readers.every(r=>album.clippings.has(r.no));
+  const count=site.no?album.clippings.size+' / '+readers.length:album.taken.size+' / '+list.length;
+  function print(group){
     if(!box.isConnected)return;
     try{
-      typeset(sheet,site,photo,album.taken.size+' / '+list.length);
-      file.download='The-Manhattan-Post-'+site.key+'.jpg';
+      typeset(sheet,site,photo,count,group);
+      file.download='The-Manhattan-Post-'+(group?'perry':site.no||site.key)+'.jpg';
       file.href=sheet.toDataURL('image/jpeg',.95);
       file.hidden=false;
     }catch{missing();}
+  }
+  photo.onload=async()=>{
+    if(!box.isConnected)return;
+    print();
+    if(!complete)return;
+    try{
+      const group=await Promise.all(readers.map(async r=>{
+        if(r.no===site.no)return photo;
+        const pic=new Image();pic.src=album.clippings.get(r.no);
+        await pic.decode();
+        return pic;
+      }));
+      if(!box.isConnected)return;
+      const toggle=add('button',side,'mh-news-switch');
+      status.after(toggle);
+      let special=false;
+      (toggle.onclick=()=>{
+        special=!special;
+        print(special?group:null);
+        toggle.textContent=special?L('单人头版','Single portrait'):L('三户合刊','Sunday special');
+        sheet.setAttribute('aria-label',special?L('佩里街三位街坊合刊','Sunday on Perry Street, three portraits'):title(site));
+      })();
+    }catch{/* An older, damaged clipping must not hide today's paper. */}
   };
   photo.onerror=missing;photo.src=data;
   if(next){
@@ -93,6 +138,20 @@ export function openPaper(host,list,album,meet,guide,leave,direct){
     };
     add('button',side,'mh-news-guide',L('导航过去','Directions')).onclick=travel(guide);
     add('button',side,'mh-news-visit',L('直接去街口','Go to the corner')).onclick=travel(meet);
+  }
+  if(onDuty){
+    const more=add('div',side,'mh-news-stop');
+    add('small',more,'','PERRY STREET');
+    add('b',more,'',complete?L('三户合刊已印好','Sunday special ready'):L('街坊留影  '+count,'Portraits  '+count));
+    add('span',more,'',complete?L('点按上方按钮，保存这一期早报。','Save this edition with the button above.'):
+      L('在三户门口分别留影，就能印一份三户合刊。','Take a portrait on each stoop to print all three together.'));
+    add('button',side,'mh-news-guide',L('回到车上','Back to the bike')).onclick=()=>dismiss(true);
+  }
+  if(post){
+    add('button',side,'mh-news-job',L('去佩里街送报','Ride the paper route')).onclick=()=>{
+      if(post())dismiss(true);
+      else status.textContent=L('请回到街道后再出发。','Return to the street first.');
+    };
   }
   box.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();dismiss(false);});
   box.addEventListener('keydown',e=>{

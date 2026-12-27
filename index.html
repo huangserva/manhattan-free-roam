@@ -147,6 +147,13 @@
         setCopy('.quarter-script','从西村出发。骑过街角时响铃，遇到喜欢的小店，就下车走进去。','Roll out from the West Village. Ring your bell at street art and stop inside a shop.');
         setCopy('.quarter-help','W 踩踏　A D 转向　空格 刹车　L 响铃　B 下车　I 全岛地图','W Pedal　A D Turn　Space Brake　L Bell　B Dismount　I Map');
       }
+      if (rideEntry && entry === 'ride' && params.get('post')==='1') {
+        document.body.dataset.ride = 'post';
+        document.getElementById('district-name').textContent = 'THE MANHATTAN POST   /   PERRY ST';
+        setCopy('#overlay-title','佩里街早班','The Paper Route');
+        setCopy('.quarter-script','沿街送三份早报。按住 W 骑到红门前，单车会停下。按 L 送报，等邻居坐下再响铃，拍张头版照。','Three papers to deliver. Hold W to pedal to the red door. Press L to throw, then ring again when your neighbour sits down.');
+        setCopy('.quarter-help','W 骑往下一户　L 送报或留影　I 读头版　B 下车结束','W Next door　L Toss or greet　I Front page　B End ride');
+      }
       if (rideEntry && entry === 'park') {
         document.body.dataset.ride = 'park';
         document.getElementById('district-name').textContent = 'MANHATTAN   /   CENTRAL PARK';
@@ -174,6 +181,7 @@
       changeLang.lang = en ? 'zh' : 'en';
       const translated = new URLSearchParams({start:rideEntry || atShop ? entry : routeName,lang:en ? 'zh' : 'en'});
       if(atShop && entry==='shop' && params.has('door'))translated.set('door',params.get('door'));
+      if(document.body.dataset.ride==='post')translated.set('post','1');
       for (const key of ['island', 'touch']) {
         if (params.get(key) === '0' || params.get(key) === '1') translated.set(key, params.get(key));
       }

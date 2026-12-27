@@ -3,6 +3,7 @@ import {createTrades} from '../trades/index.js';
 import {parkRider} from '../cycle/company.js';
 import {buildCycle} from '../cycle/bicycle.js';
 import {streetView} from '../cycle/street-view.js';
+import {paperRun} from '../cycle/delivery-run.js';
 import {morning} from '../cycle/morning.js';
 import {streetCarrier} from '../cycle/paper-rider.js';
 import {subscribers} from '../neighbours/subscriber.js';
@@ -65,13 +66,20 @@ export function islandGame(ctx){
   const lab=rooms&&locals.list.length?streetLab(locals,storage):null;
   if(lab)rooms.setLab(lab);
   const paperView=morning(ctx,messenger,subscriber);
+  const route=paperRun(ctx,subscriber,locals,(at,bike)=>{
+    if(!go(at,bike))return false;
+    // A map errand keeps its paid leg while the rider is on this street.
+    nav.setDestination(null);
+    return true;
+  });
+  cycle.paperCoach=route.coach;
   const buskerView=streetView(ctx);
   // Never take the bell from a passing rider or an encounter. The
   // printed headline doubles as a reading shortcut when stopped.
-  const byRack=()=>!!atlas&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
+  const byRack=()=>!!atlas&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
     !locals.subject&&!paperView.stage&&!!locals.album.cover&&!locals.album.active&&
     atPaperBox(player,cycle,locals.stands.near,sight);
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView);
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -116,13 +124,13 @@ export function islandGame(ctx){
   // Travelling, making a detour or trying a course never forfeits a stamp.
   // A paid-off leg remains active until the player leaves or switches jobs.
   function resetRoute(){
-    partner.stop();
+    partner.stop();route.cancel();
     trial=null;hunt=null;nav.setDestination(null);
   }
   function cancel(){resetRoute();}
   function abandon(){book.start(null);resetRoute();}
   function guide(dest){
-    if(trial||hunt)resetRoute();
+    if(trial||hunt||route.active)resetRoute();
     nav.setDestination(getPoint(dest));return true;
   }
   function weather(v,fall=false){
@@ -295,7 +303,7 @@ export function islandGame(ctx){
   }
   function command(code){
     if(code==='KeyI'&&atlas){
-      atlas.open(paperView.issued(locals.album.cover)?'morning':undefined);
+      atlas.open(route.issued||paperView.issued(locals.album.cover)?'morning':undefined);
       return true;
     }
     if(code==='KeyB'&&player.mode==='walk'){
@@ -303,6 +311,7 @@ export function islandGame(ctx){
       return true;
     }
     if(player.cycling&&code==='KeyL'){
+      if(route.ring())return true;
       if(byRack()){
         ctx.audio?.streetSound?.('newsprint',.85);
         atlas.open('morning');
@@ -352,13 +361,16 @@ export function islandGame(ctx){
       book.tick(dt,cycle.distance);
     }
     timed(dt);
-    if(trial)messenger.stop();
+    if(trial||route.active)messenger.stop();
     partner.update(dt,trial,valid);
-    if(!trial)messenger.update(dt,valid);
+    if(!trial&&!route.active)messenger.update(dt,valid);
     subscriber.update(valid?dt:0);
-    paperView.update(dt,valid&&!trial&&!hunt);
-    buskerView.update(dt,valid&&!trial&&!hunt&&!book.task&&!paperView.busy);
-    printMarks(player.pos,valid&&player.cycling&&!trial&&!doc.classList.contains('no-hud'));
+    const delivering=route.active;
+    route.update(dt,valid);
+    if(delivering&&!route.active&&book.target&&!nav.dest&&!nav.searching)guide(book.target);
+    paperView.update(dt,valid&&!trial&&!hunt&&!route.active);
+    buskerView.update(dt,valid&&!trial&&!route.active&&!hunt&&!book.task&&!paperView.busy);
+    printMarks(player.pos,valid&&player.cycling&&!trial&&!route.active&&!doc.classList.contains('no-hud'));
     panel.update(dt,hidden,trial,hunt);
     lines(ctx,valid&&player.mode==='walk'&&!rooms?.inside&&!doc.classList.contains('no-hud'),trial);
   }
@@ -371,6 +383,12 @@ export function islandGame(ctx){
       if(!city.island)return false;
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
+    },
+    route,
+    post(){
+      if(!city.island||!cycle||!ctx.blocks?.enabled)return false;
+      nightNow(0);weather(false,true);
+      return route.start();
     },
     perry(){
       if(!city.island)return false;
