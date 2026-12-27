@@ -74,6 +74,10 @@ test('Moving balloons, repositioned targets and hidden chimneys never leave phan
   assert.equal(f.hit(18,-46,79,81),false);
   assert.equal(f.hit(50,20,89,91),true);
   group.visible=false;assert.equal(f.hit(50,20,89,91),false);
+  node.position.y=2;f.move();
+  assert.equal(f.hit(60,0,1,3),true);
+  group.visible=true;group.position.y=1;f.reseat();
+  assert.equal(f.hit(50,20,.2,1.92),true);
 });
 
 test('Running, jumping, flying, riding and driving do not tunnel through a thin wall',()=>{
@@ -330,4 +334,44 @@ test('moving and static scenery can be removed separately', () => {
   assert.ok(field.remove(one));
   assert.equal(field.remove(two), false);
   assert.deepEqual([field.models.length,field.floating.length,field.grid.size], [0,0,0]);
+});
+
+test('shorter pavement lists keep exact exceptions, supports and moving doors on both sides of tile edges',()=>{
+  const a=new SolidField(),b=new SolidField();
+  // Same narrow phase, with and without the short list. Compare identity,
+  // not just hit/miss, when a number of solids occupy the same point.
+  b.grid=a.grid;
+  b._pavement=list=>list;
+  const slide={visible:true};
+  const bars=[];
+  for(let step=0;step<81;step++){
+    const x=(step%9-4)*3,z=(Math.floor(step/9)-4)*3;
+    bars.push(a.box('rail',x,step%3*.077,z,step%3===2?4.54:.34,2.46,.177,.17*step));
+    bars.push(a.post('tree',x-.5,.14,z-.5,.24,2.18));
+  }
+  const door=a.box('sliding leaf',-12,.01,-3,.991,2.24,.104,.28,slide);
+  let checks=0;
+  for(let t=-3;t<=3;t++){
+    slide.visible=t%2===0;
+    a.moveShape(door,t*3+.043,3*(t-1));
+    for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
+      for(const delta of [-.00001,0,.00001,.25,.493]){
+        for(const size of [.14,.34,.5,.500001,4.238]){
+          const x=i*3+delta,z=j*3-delta;
+          for(const mode of [0,1,-1]){
+            const q=[x,z,.048,2.978,size,mode,t===1?.08:0];
+            assert.equal(a.query(...q),b.query(...q));checks++;
+          }
+        }
+      }
+    }
+    const x=t*3;
+    const bollard=a.post('temporary',x,11,0,.1,1.83);
+    assert.equal(a.query(x,0,11,13,.08),bollard);
+    a.remove(bollard);
+    assert.equal(a.query(x,0,11,13,.08),null);
+  }
+  assert.equal(checks,88725);
+  for(const s of [...bars,door])assert.ok(a.remove(s));
+  assert.equal(a.grid.size,0);
 });

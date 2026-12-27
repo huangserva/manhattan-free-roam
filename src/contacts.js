@@ -86,9 +86,12 @@ function sample(o,x,z,y0,y1,r,mode) {
 export class SolidField {
   constructor(){
     this.grid=new Map();
+    this.pavement=new WeakMap();
     this.models=[];
     this.floating=[];
     this.chimneys=[];
+    this.floatBase=Infinity;
+    this.stackBase=Infinity;
     this.counts=Object.create(null);
     this.temp=new Matrix4();
     this.enabled=true;
@@ -107,6 +110,7 @@ export class SolidField {
     this._cells(o, id => {
       let list = this.grid.get(id);
       if (!list) this.grid.set(id, list = []);
+      this.pavement.delete(list);
       list.push(o);
     });
     return o;
@@ -135,6 +139,7 @@ export class SolidField {
     this._cells(o, id => {
       const list = this.grid.get(id);
       if (!list || !drop(list)) return;
+      this.pavement.delete(list);
       removed = true;
       if (!list.length) this.grid.delete(id);
     });
@@ -171,7 +176,10 @@ export class SolidField {
       for(let i=node.isInstancedMesh?0:-1;i<(node.isInstancedMesh?node.count:0);i++){
         const o=this._pose({node,profile:p,id:i,name:model.file,owner:node,role:role||'prop'});
         this.models.push(o);
-        if(role==='balloon')this.floating.push(o);
+        if(role==='balloon'){
+          this.floating.push(o);
+          this.floatBase=Math.min(this.floatBase,o.y0);
+        }
         else this._add(o);
       }
     }
@@ -181,19 +189,48 @@ export class SolidField {
     this.reseat();
   }
   reseat(){
-    for(const t of this.chimneys)if(t.owner.visible)this._pose(t);
+    this.stackBase=Infinity;
+    for(const t of this.chimneys){
+      if(t.owner.visible)this._pose(t);
+      if(t.y0!=null)this.stackBase=Math.min(this.stackBase,t.y0);
+    }
   }
   move(){
-    for(const o of this.floating)this._pose(o);
+    this.floatBase=Infinity;
+    for(const o of this.floating)this.floatBase=Math.min(this.floatBase,this._pose(o).y0);
+  }
+  // A row of stoops can put hundreds of stair treads and posts in one
+  // cell. Cache a conservative short list for the smaller swept probes.
+  // All exact tests, vertical limits, owner visibility and insertion order
+  // remain in sample(). Moving displays never enter this cache.
+  _pavement(list,x,z,X,Z){
+    let parts=this.pavement.get(list);
+    if(!parts)this.pavement.set(list,parts=new Array(16));
+    const stride=TILE/4;
+    const u=Math.floor(x/stride),v=Math.floor(z/stride);
+    const key=(u-4*X)+4*(v-4*Z);
+    if(parts[key])return parts[key];
+    const a=stride*(u+.5),b=stride*(v+.5),reach=stride*.5+.5+EPS;
+    const local=[];
+    for(const o of list){
+      const knot=reach+o.radius;
+      if(Math.abs(a-o.x)<=knot&&Math.abs(b-o.z)<=knot)local.push(o);
+    }
+    parts[key]=local;
+    return local;
   }
   query(x,z,y0,y1,r,mode=0,footStep=0){
     if(!this.enabled)return null;
     let answer=null;
     const reach=Math.max(0,r-4),x0=Math.floor((x-reach)/TILE),z0=Math.floor((z-reach)/TILE);
     const nx=Math.floor((x+reach)/TILE)-x0+1,nz=Math.floor((z+reach)/TILE)-z0+1;
-    for(let i=-2;i<nx*nz;i++){
-      const list=i===-2?this.floating:i===-1?this.chimneys:this.grid.get(x0+i%nx+(z0+Math.floor(i/nx))*65536);
+    // Dynamic objects remain in order and use their current vertical
+    // extents. Never query the entire rooftop game for a far lower step.
+    const start=y1>this.floatBase?-2:y1>this.stackBase?-1:0;
+    for(let i=start;i<nx*nz;i++){
+      let list=i===-2?this.floating:i===-1?this.chimneys:this.grid.get(x0+i%nx+(z0+Math.floor(i/nx))*65536);
       if(!list)continue;
+      if(i>=0&&r<=.5&&list.length>8)list=this._pavement(list,x,z,x0,z0);
       for(const o of list){
         // Mesh contours are not stairs. Stepping across a narrow boot or
         // gift ribbon must never lift the player inside the next layer.
