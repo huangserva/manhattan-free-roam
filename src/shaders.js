@@ -1,3 +1,4 @@
+import {weatherMaps,parkFloor} from './island/weathering.js';
 import {apertures} from './island/lofts.js';
 import {tailoring} from './neighbours/wardrobe.js';
 import {streetFragment,streetUniforms} from './cycle/street-probe.js';
@@ -64,6 +65,8 @@ export const env = {
   uSnow: { value: 0 },
   uAutumn: { value: 0 },
   uDistrict: { value: 0 },
+  ...weatherMaps,
+  uSoil: {value:null}, uRootSite:{value:V(0,0,0)},
   uPaving: { value: null }, uPavingOn: { value: 0 },
 };
 export const SUN_DIR = DAY.sunDir;
@@ -653,6 +656,17 @@ export function buildingMaterial() {
             }
             ao=mix(ao,.87,.48);
           }
+          if(masonry>.5&&uAutumn>0.&&dist<53.&&plant<.5&&abs(n.y)<.1){
+            // Rain runs off two projecting sill ends. The course below
+            // each opening stays darker near the drip, lighter downwind.
+            vec2 run=vec2(min(abs(f.x-lo.x),abs(f.x-hi.x))*bayM,(lo.y-f.y)*fh);
+            float humid=clamp(.06+.16*blotch+.12*r3,.0,.31);
+            float coverage=(1.-smoothstep(29.,53.,dist))*uAutumn;
+            float streak=(1.-smoothstep(.015,.157+aa.x*bayM,run.x))*
+              (1.-smoothstep(.04,.21+.735*r1,run.y))*step(.0,run.y);
+            if(frontKind==1.)face*=1.+.68*wash(vec2(dot(vWorld,T),y))*coverage;
+            face*=1.-streak*coverage*humid*body;
+          }
           face *= ao * light;
           // the cornice: a pale band catching the light, a line of shadow under it
           if (masonry > 0.5) {
@@ -1004,6 +1018,8 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
         ${roadWear}
         varying vec4 vMarkA; // across (m, + = right of the drawing direction), along (m), stretch length (m), lane width (m)
         varying vec4 vMarkB; // lanes per direction, flags (1 one-way, 2 junction at start, 4 junction at end), parking line offset, kind (2 = crossing)
+      #elif SURFACE == 2
+        ${parkFloor}
       #elif SURFACE == 5
         varying vec2 vWalk;
         ${walkWear}
@@ -1037,6 +1053,7 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
             float blades = (vnoise(vWorld.xz * 23.0) - 0.5) * clamp(1.0 - eye / 14.0, 0.0, 1.0);
             base *= 0.84 + 0.34 * mottle + 0.03 * stripe + 0.22 * blades;
             base = mix(base, base * vec3(1.12, 1.06, 0.78), smoothstep(0.55, 0.8, fbm(vWorld.xz * 0.012 + 7.0)) * 0.5); // drier patches
+            autumnGround(base,vWorld,eye,mottle);
           #elif SURFACE == 3
             // asphalt: grain, darker and lighter patches, a few sealed cracks
             base *= mix(vec3(1.535,1.46,1.355),vec3(1.),max(uSnow,uNight));

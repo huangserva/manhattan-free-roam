@@ -1,6 +1,7 @@
 // All facade layers use the same origin, including across geometry tiles.
 // These are references to the existing ambientCG wall scans, not duplicates.
 // Keep this module free of browser and image imports for the map generator.
+import {agedPaint} from './weathering.js';
 export const stoneUniforms={
   uBrickScan:{value:null},uBrickNormal:{value:null},
   uStoneScan:{value:null},uStoneNormal:{value:null},uWallDetail:{value:0}
@@ -15,6 +16,7 @@ export function useWallScans({brick,brickN,stone,stoneN}){
 export const streetMasonry=/* glsl */`
 uniform sampler2D uBrickScan,uBrickNormal,uStoneScan,uStoneNormal;
 uniform float uWallDetail;
+${agedPaint}
 // Project onto the actual wall plane. A vertical joint is only meaningful
 // on cut stone; the brick scan already includes its own bed and head joints.
 vec3 wornWall(vec3 base,vec3 at,vec3 outward,float range,bool brickwork,bool blocks){
@@ -51,7 +53,8 @@ vec3 wornWall(vec3 base,vec3 at,vec3 outward,float range,bool brickwork,bool blo
   }
   // Moisture on the lower courses and shallow pitting on exposed limestone.
   float foot=1.-smoothstep(.035,.53+.53*dirt,at.y);
-  coat*=max(.42,1.+.166*dirt+relief-.226*foot);
+  float age=wash(wall)*(1.-.75*uSnow);
+  coat*=max(.38,1.+.166*dirt+relief-.226*foot+age*(brickwork?.615:.805));
   return mix(base,coat,coverage);
 }
 `;

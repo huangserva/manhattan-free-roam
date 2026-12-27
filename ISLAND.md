@@ -32,7 +32,9 @@
 
 - **苏荷**　从[斯普林街的摄影师](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=soho&lang=zh)身边出发。路口有两种立面，在铸铁柱间能看到窗后的卷帘，在红砖墙上能看到拱券和铁拉杆的锚板。
 - **翠贝卡**　[到旧仓库街区](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=tribeca&lang=zh)。沿路观察窗洞上方的拼砖、细窗棂和石窗台。远处的楼和近处的楼沿用同样的窗洞比例。
-- 这些细节由代码沿现有建筑轮廓分件搭建。我们按街区和建筑高度选择风格，参考了纽约市地标保护委员会的[铸铁建筑资料](https://s-media.nyc.gov/agencies/lpc/arch_reports/1798.pdf#page=183)。每幢楼的样式和店名都是游戏设定。认准门前的 **OPEN** 提示再下车进店。
+- **韩国城和唐人街**　骑过[西 32 街](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=korea&lang=zh)和[茂比利街](https://huangserva.github.io/manhattan-free-roam/?start=ride&neighbour=chinatown&lang=zh)，转身能看见招牌的另一面。按 `T` 看看夜景。招牌是街景的一部分，只有带 **OPEN** 提示的门可以进去。
+- **西村和中央公园**　沿着佩里街看石窗台两头的雨痕、车轮碾过的柏油，进公园后留意树脚露出的泥土。秋季的旧墙、车辙和草地使用[三张有来源记录的贴图](ASSETS.md)，合计约 347 kB。在精细街景开启后按需载入。即便其中一张没有加载成功，依然可以继续骑行。
+- 这些细节由代码沿现有建筑轮廓分件搭建。我们按街区和建筑高度选择风格，参考了纽约市地标保护委员会的[铸铁建筑资料](https://s-media.nyc.gov/agencies/lpc/arch_reports/1798.pdf#page=183)。每幢楼的样式和店名都是游戏设定。
 
 ## 第一次进店
 

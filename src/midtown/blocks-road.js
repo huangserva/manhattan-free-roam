@@ -1,5 +1,6 @@
 // The road ribbon supplies distances in metres. Keep the aggregate in
 // world space, but align joints, filled cracks and drains with the street.
+import {oldTar} from '../island/weathering.js';
 import {utilityCovers} from '../island/castings.js';
 const surface = /* glsl */ `
   uniform sampler2D uPaving;
@@ -94,11 +95,13 @@ export const roadWear = /* glsl */ `
   }
 
   ${utilityCovers}
+  ${oldTar}
   float streetWear(inout vec3 asphalt, inout float paint, vec3 p, vec4 a, vec4 b, vec2 aa){
     float eye = length(cameraPosition-p);
     vec2 local = vec2(dot(p.xz,vec2(.8746,.4848)),dot(p.xz,vec2(.4848,-.8746)));
     vec2 uv=local*.255, dx=dFdx(uv), dy=dFdy(uv);
     vec2 ux=dFdx(a.yx), uy=dFdy(a.yx);
+    vec2 mx=dFdx(local)/30.,my=dFdy(local)/30.;
     if(eye>=66.0 || uPavingOn<.5) return 0.;
     float strength = localWear(p,eye);
     vec3 chip = textureGrad(uPaving,uv,dx,dy).rgb;
@@ -126,6 +129,7 @@ export const roadWear = /* glsl */ `
       rut = (1.-smoothstep(.08,.38+aa.x,abs(track-.77))) * smoothstep(.15,.48,edge);
       rut *= .35+.65*variation;
       asphalt *= 1.-(strength*.243+.105*afternoon)*rut;
+      scuff(asphalt,local/30.,mx,my,afternoon,rut);
       float pixel = min(.25,max(aa.x,aa.y));
       float lengthKey = mod(floor(a.z*4.+.5),241.);
       float endZone = smoothstep(8.9,10.2,min(a.y,a.z-a.y));

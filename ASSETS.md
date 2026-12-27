@@ -15,6 +15,7 @@
 | 店铺与剧院招牌、展柜、集市陈列、街区广告牌 | `src/midtown/` 下的 JS 模块 | 项目内代码绘制和装配，沿用下列圣诞道具与人物 | 程序随代码采用 MIT，原有模型和贴图的许可见下文 |
 | 街坊、骑友和街边小景 | `src/neighbours/`、`src/cycle/company.js`、`src/island/loggia.js` | 人物沿用下列 Tripo 模型，动作由游戏驱动。花箱、水壶、车架、纸张、纪念卡和街头道具由项目代码生成，照片取自当前游戏场景 | 自制代码采用 MIT，照片中的模型沿用各自许可 |
 | 住宅砖墙、石材、铺地和路面 | `src/midtown/maps/` | [ambientCG](https://ambientcg.com/) 的 Bricks074、PavingStones070、Concrete016、Asphalt023S。贴图经打包和压缩 | [CC0](https://docs.ambientcg.com/license/) |
+| 旧墙涂层、车辙和秋草 | `src/midtown/maps/` 内的 patina、repairs 和 turf | 依次来自 Poly Haven 的 [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall)（Amal Kumar）、[Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01)（Rob Tuytel）和 [Leafy Grass](https://polyhaven.com/a/leafy_grass)（Charlotte Baglioni）。工具 `tools/midtown/pack-weathering.mjs` 校验原始 1K 漫反射贴图，把前两张转为灰度，将三张都压缩成 WebP。 | [CC0](https://polyhaven.com/license) |
 | 屋顶的格栅、管件和通风口 | `src/midtown/fittings.bin` | [Blender Studio · Charge](https://extensions.blender.org/asset-libraries/charge/) 的工业零件，经 Blender 减面处理 | CC0 |
 | 地标、车、行人、树的 3D 模型 | `public/models/landmarks/`、`cars/`、`people/`、`trees/` 下的 `.glb` | **AI 生成内容**：用 [Tripo](https://www.tripo3d.ai/) 的付费积分生成，再由 `tools/build-models.mjs` 减面和压缩 | CC BY 4.0。使用时请注明来自本项目、由 Tripo 生成。模型表现的是真实建筑的外形，这份授权不包含建筑所有者可能拥有的商标等权利 |
 | 第二季的圣诞模型（圣诞树、雪橇、驯鹿、礼物、烟囱、气球、邮筒、木牌等） | `public/models/xmas/*.glb` | **AI 生成内容**：用 [Meshy](https://www.meshy.ai/) 的付费积分生成，再由 `tools/xmas-models.mjs` 减面和压缩；名字以 `_lp` 结尾的是 Meshy 7.5 的 Add Low-poly 低模，带法线贴图 | CC BY 4.0。使用时请注明来自本项目、由 Meshy 生成 |

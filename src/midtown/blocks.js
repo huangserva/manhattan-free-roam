@@ -16,6 +16,11 @@ import {sidewalk,rooftop} from './blocks-fittings.js';
 import {tile,wallMaps} from './finishes.js';
 import {stackFinish} from './chimney.js';
 import paving from './maps/tarmac.webp';
+import {soilMap} from '../island/soil.js';
+import {extraScans} from '../island/weathering.js';
+import uTurf from './maps/turf.webp';
+import uRepair from './maps/repairs.webp';
+import uFinish from './maps/patina.webp';
 
 import {roofSupports} from './blocks-support.js';
 import {stackClearance} from './blocks-stacks.js';
@@ -160,7 +165,9 @@ function additionalChimneys(xmas){
   };
 }
 
-export function cityBlocks({scene,city,player,study,street,xmas,peds}){
+export function cityBlocks({scene,city,player,study,street,xmas,peds,trees}){
+  const soil=soilMap(trees,env);
+  const ageStreet=extraScans(tile,{uFinish,uRepair,uTurf});
   const {colliders}=player,field=colliders.contacts;
   const equipment=scene.children.filter(o=>o.userData.plantType);
   const targets=xmas?.gifts?.targets||[];
@@ -169,13 +176,14 @@ export function cityBlocks({scene,city,player,study,street,xmas,peds}){
   const stages=city.island?callSheet():[];
   const tiles=new Map(),g=new BlockBatch(),chimneys=additionalChimneys(xmas);
   let sites,mat,enabled=true,loaded=false,active=false,queue=[],last={x:Infinity,z:0,y:0};
-  let targetCount=0;
+  let targetCount=0,pavingSettled=false;
   function initialize(){
     sites=siteGrid(city);
     mat=blockMaterial(displayAtlas());
     wallMaps().then(useWallScans).catch(e=>console.warn('Facade scans',e));
     tile(paving).then(t=>{env.uPaving.value=t.value;loaded=true;})
-      .catch(e=>console.warn('Street paving',e));
+      .catch(e=>console.warn('Street paving',e))
+      .finally(()=>{pavingSettled=true;});
   }
   function build({id,i,j,k}){
     const x=i*span,z=j*span;
@@ -257,6 +265,8 @@ export function cityBlocks({scene,city,player,study,street,xmas,peds}){
     }
     targetCount=chimneys(eye,on);
     env.uPavingOn.value=on&&loaded?1:0;
+    ageStreet(on&&pavingSettled,env.uAutumn.value,performance.now());
+    soil(eye,env.uTurfOn.value>0);
     if(on!==active||Math.hypot(eye.x-last.x,eye.z-last.z,eye.y-last.y)>3.5){
       active=on;
       refresh(eye,on);

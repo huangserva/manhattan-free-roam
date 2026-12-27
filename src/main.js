@@ -1098,7 +1098,7 @@ async function boot() {
     ? L('已到达'+site.zh+'，从 ••• 选择「拍明信片」。','At '+site.n+'. Choose Photo album in •••.')
     : L('已到达'+site.zh+'，按 P 留影。','At '+site.n+'. Press P to take a photo.'),4);
   market = winterMarket({scene,xmas,contacts});
-  blocks = cityBlocks({scene, city, player, world, study, camera, xmas, renderer, street, peds});
+  blocks = cityBlocks({scene, city, trees, player, world, study, camera, xmas, renderer, street, peds});
   encounters = streetEncounters({scene, city, player, study, xmas, camera, world,
     traffic, peds, toast, lightShow, graph, nav, audio, winter});
   const cycle=installCycle({player,scene,people,audio,env,city,peds,props:xmas.props});
