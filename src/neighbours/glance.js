@@ -8,11 +8,11 @@ const relative=(p,q)=>{
 };
 const clamp=x=>Math.min(.97,Math.max(-.97,x));
 
-// A quick acknowledgement with the head only. Keep the player's view,
-// steering, arms and pedals on their existing tracks.
+// The camera, brakes, steering and pedal stroke always belong to the rider.
+// Only a stationary portrait can take one hand off a grip.
 export function riderGlance(cycle,player,site,age,dt){
   if(!cycle)return;
-  let gaze=0,nod=0;
+  let gaze=0,nod=0,wave=0;
   if(site&&age>=0&&age<1.49){
     const dx=site.x-player.pos.x,dz=site.z-player.pos.z;
     const s=Math.sin(player.yaw),c=Math.cos(player.yaw);
@@ -21,7 +21,17 @@ export function riderGlance(cycle,player,site,age,dt){
       ease((1.66-Math.abs(angle))/.52)*(1-.41*ease((Math.abs(cycle.speed)-2)/7));
     gaze=attention*(.78*cycle.steer-.84*clamp(angle));
     nod=attention*(.095-.173*ease((age-.58)/.18)*ease((1.17-age)/.26));
+    if(site.kind==='lens'&&!cycle.brake&&!cycle.wait&&Math.abs(cycle.speed)<.35&&
+       Math.abs(cycle.steer)<.26&&Math.abs(angle)<1.45&&age>.085&&age<1.233){
+      // L keeps working as a bell at speed. At rest one hand answers
+      // the photographer before the actual second camera fires at .505 s.
+      if(!cycle.wave)cycle.waveSide=angle>.016?1:-1;
+      wave=ease((age-.085)/.328)*ease((1.233-age)/.39);
+      cycle.waveAge=age;
+    }
   }
+  // Bring the hand back by the next pedal stroke, even on interruption.
+  cycle.wave=wave||Math.max(0,(cycle.wave||0)-dt*6.9);
   const mix=1-Math.exp(-dt*12);
   cycle.glance=(cycle.glance||0)*(1-mix)+gaze*mix;
   cycle.nod=(cycle.nod||0)*(1-mix)+nod*mix;

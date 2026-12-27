@@ -213,18 +213,20 @@ export function fitRider(model,bank,finish,guest=false) {
       set.map(a=>quat().setFromAxisAngle(X,a).multiply(straight)));
     const turn=quat(),joints=[palm,quat(),quat(),quat()];
     const lifted=quat(),open=quat(),raised=vec();
-    if(guest&&side<0)open.setFromUnitVectors(reach,vec(-.13,.944,-.31).normalize());
+    open.setFromUnitVectors(reach,vec(side*.13,.944,-.31).normalize());
     arms.push((base,tilt,point,state)=>{
       turn.setFromAxisAngle(Y,-state.steer);
       palm.copy(straight).premultiply(turn);
       wrist.copy(dir).multiplyScalar(-.084).applyQuaternion(turn).add(point);
       wrist.y+=.025;
-      const hello=guest&&side<0?state.greet||0:0;
+      const hello=guest?(side<0?state.greet||0:0)
+        :state.waveSide===side&&!state.brake&&!state.wait&&Math.abs(state.speed)<.97?state.wave||0:0;
       if(hello>0){
-        const wave=Math.sin(state.salute*13.5);
-        raised.set(-.454+.043*wave,1.573+.025*wave,-.268);
+        const wave=Math.sin((guest?state.salute:state.waveAge)*13.5);
+        if(guest)raised.set(-.454+.043*wave,1.573+.025*wave,-.268);
+        else raised.set(.489*side+.045*wave,1.38+.017*wave,-.385);
         wrist.lerp(raised,hello);
-        lifted.setFromAxisAngle(Z,.18*wave).multiply(open);
+        lifted.setFromAxisAngle(Z,(guest?.18:.244)*wave).multiply(open);
         palm.slerp(lifted,hello);
       }
       arm(base,tilt,wrist,palm);

@@ -62,6 +62,7 @@ export class Cycle {
     this.held=this.speed=this.steer=this.lean=this.impact=this.slope=this.orbit=this.lookAge=0;
     this.skid=this.wait=0;
     this.glance=0;this.nod=0;
+    this.wave=0;this.waveSide=0;this.waveAge=0;
     this.pull=1;this.shoulder=.54;this.parked=1;this.pitch=.185;this.rolling=false;this.brake=false;
     this.reason='';
     this.update(0);

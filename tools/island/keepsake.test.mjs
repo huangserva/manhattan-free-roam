@@ -7,6 +7,44 @@ import {frameBike} from '../../src/neighbours/keepsake.js';
 import {callSheet} from '../../src/neighbours/places.js';
 
 const instant={id:'p',x:0,z:-7.5,normal:0,kind:'lens'};
+
+test('the stopped rider acknowledges the shutter with one hand only and immediately yields to controls',()=>{
+  const player={pos:{x:0,z:0},yaw:0};
+  for(const sign of [-1,1]){
+    const photo={...instant,x:sign*5},state={speed:0,steer:0};
+    for(const hz of [24,30,60,120]){
+      let last=0,peak=0,regrip=false;
+      for(let k=0;k<2*hz;k++){
+        const age=k/hz;
+        riderGlance(state,player,photo,age,1/hz);
+        if(state.wave>0){
+          assert.equal(state.waveSide,sign);
+          assert.ok(state.wave>=0&&state.wave<=1);
+          assert.equal(state.waveAge,age);
+        }
+        if(age>=.46&&age<.818)assert.equal(state.wave,1);
+        if(age>1.25)assert.equal(state.wave,0);
+        assert.ok(Math.abs(state.wave-last)<5/hz);
+        if(state.wave<last)regrip=true;
+        last=state.wave;peak=Math.max(peak,state.wave);
+      }
+      assert.equal(peak,1);assert.ok(regrip);
+    }
+    for(const interrupt of [{speed:4.5},{brake:true},{steer:-.3},{wait:1},{speed:-.81},{}]){
+      const c={...state,...interrupt};
+      const focus=Object.keys(interrupt).length?photo:{...photo,kind:'court'};
+      riderGlance(c,player,focus,.545,1/60);
+      assert.equal(c.wave,0);
+      const {speed,steer}=c;
+      riderGlance(c,player,null,0,.032);
+      assert.equal(c.speed,speed);assert.equal(c.steer,steer);
+    }
+    riderGlance(state,player,photo,.56,.016);
+    riderGlance(state,player,null,0,.18);
+    assert.equal(state.wave,0);
+    assert.deepEqual(player,{pos:{x:0,z:0},yaw:0});
+  }
+});
 const front='data:image/webp;base64,Rg==',back='data:image/webp;base64,Qg==';
 function street(){
   const source=new PerspectiveCamera(45,16/11,.065,6700);
