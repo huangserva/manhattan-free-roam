@@ -1,4 +1,5 @@
 import {Group,MathUtils} from 'three';
+import {balconyCast} from './wardrobe.js';
 import {performer} from './actor.js';
 import {loose,freeProps,pulse,shade,strip,v} from './props.js';
 import {planter} from '../island/loggia.js';
@@ -34,8 +35,8 @@ export function tend(t,age,angle){
 
 export function gardener(ctx,site){
   const {scene,people}=ctx;
-  const kit=['elder','hoodie','suit','jogger'][(site.seed>>>8)%4];
-  const body=performer(people.locals.get(kit),kit==='elder'?1.735:1.795,kit,(site.seed>>>11)%5);
+  const {kit,shade:swatch}=balconyCast(site.seed);
+  const body=performer(people.locals.get(kit),kit==='elder'?1.735:1.795,kit,swatch);
   if(!body)return;
   const root=new Group(),props=new Group();
   root.position.set(site.x,site.y,site.z);

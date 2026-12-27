@@ -1,3 +1,4 @@
+import {tailoring} from './neighbours/wardrobe.js';
 import {streetFragment,streetUniforms} from './cycle/street-probe.js';
 import {coatFragment} from './cycle/coach-paint.js';
 import {playbills} from './midtown/playbills.js';
@@ -1405,7 +1406,9 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vUv;
       #ifdef CROWD_NEAR
-        attribute vec2 aGlance;
+        attribute vec3 aGlance; // head turn, nod, wardrobe enabled
+        attribute vec3 aSeam;
+        varying vec3 vJacket;
         varying float vProximity;
       #endif
       #ifdef RUNNER_LAYER
@@ -1433,9 +1436,13 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
           vRest=position;
         #endif
         #ifdef CROWD_NEAR
-          // Bend only the upper body. Bind the weights to the reference
-          // pose to keep the soles and the arm swing on the baked walk.
-          if(position.y>1.025 && dot(aGlance,aGlance)>.00001){
+          // A negative ordinate keeps staff and other scripted colours.
+          vJacket=aGlance.z>0.?aSeam:vec3(-1.);
+          #ifdef USE_INSTANCING_COLOR
+            if(aGlance.z>0.)vColor=instanceColor;
+          #endif
+          // Keep the soles and arms on the baked walk during head turns.
+          if(position.y>1.025 && dot(aGlance.xy,aGlance.xy)>.00001){
             float neck=smoothstep(1.381,1.566,position.y);
             float yaw=aGlance.x*(.225*smoothstep(1.025,1.409,position.y)+.775*neck);
             float nod=-aGlance.y*neck;
@@ -1465,6 +1472,9 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
       varying vec2 vUv;
       #ifdef CROWD_NEAR
         varying float vProximity;
+        varying vec3 vJacket;
+        uniform float uCloth;
+        ${tailoring}
       #endif
       #ifdef RUNNER_LAYER
         varying vec3 vRest;
@@ -1478,6 +1488,9 @@ export function vatMaterial(map, posTex, norTex, verts, width) {
         float skin=smoothstep(.031,.11,cloth.r-cloth.b)*smoothstep(.16,.38,cloth.g)
           *(1.-smoothstep(.28,.53,cloth.r-cloth.g));
         vec3 dye=cloth*mix(vColor,vec3(1.),skin);
+        #ifdef CROWD_NEAR
+          if(vJacket.y>=0.)dye=dyedJacket(cloth,vColor,uCloth,vJacket);
+        #endif
         #ifdef RUNNER_LAYER
           // Retain the original rig, shoes and face of the Tripo runner.
           // In winter, add a close-fitting base layer, sleeve bands and gloves.

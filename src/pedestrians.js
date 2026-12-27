@@ -1,5 +1,7 @@
 import {WalkBuffers, WalkVehicles, steerWalker, walkFree, walkObstacle, walkerRadius} from './midtown/walkways.js';
 
+import {dressWalker} from './neighbours/wardrobe.js';
+
 // Foot traffic follows the mapped pavements and crossings in both directions.
 const KEY = (x, z) => Math.round(x * 10) * 400009 + Math.round(z * 10);
 const GRID = 64;
@@ -373,6 +375,7 @@ export class Pedestrians {
       kind: Math.floor(Math.random() * this._kinds), scale: 0.92 + Math.random() * 0.16,
       state: 'walk', crossing: edge.kind === 2 || this._vehicles.crossing(pose), tilt: 0,
     };
+    dressWalker(person,this.people,this._kinds);
     this._motion.set(person, {
       route, s, lane, pace, next: null, wait: 0, patience: 1.5 + Math.random() * 2.5,
       life: 1, slideX: 0, slideZ: 0,

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {OrthographicCamera,Vector3} from 'three';
-import {balcony,planter} from '../../src/island/loggia.js';
+import {balcony,planter,gardenDoor} from '../../src/island/loggia.js';
 import {tend} from '../../src/neighbours/garden.js';
 import {lampSites} from '../../src/island/kerbs.js';
 import {lightCentre} from '../../src/island/afternoon.js';
@@ -70,6 +70,26 @@ test('porch shadow samples stay on a fixed texel grid through a moving light-cam
       const d=(v[a]-base[a])*512;
       assert.ok(Math.abs(Math.round(d)-d)<1e-5);
     }
+  }
+});
+
+test('balcony doors share one unbroken room between header and kick rail',()=>{
+  for(const [width,rise] of [[1.068,2.192],[1.46,2.492]]){
+    const g=new BlockBatch();
+    gardenDoor(g,0,0,width,rise,0xe2d3b6,0x354334,771500364);
+    let rooms=0,handle=0;
+    for(let i=0;i<g.count*3;i+=12){
+      const id=g.attrib[i+2];
+      if(id===11){
+        assert.ok(Math.abs(g.p[i+3]-g.p[i]-width)<.0001);
+        assert.ok(Math.abs(g.p[i+7]-rise)<.0001&&g.p[i+1]<.38);
+        rooms++;
+      }
+      if(id===1)handle++;
+      assert.ok(g.p[i+2]>=0&&g.p[i+2]<.22);
+    }
+    assert.equal(rooms,1);
+    assert.ok(handle>0);
   }
 });
 

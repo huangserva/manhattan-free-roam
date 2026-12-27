@@ -5,6 +5,7 @@
 // people as they are (see pedestrians.js for the fields).
 
 import * as THREE from 'three';
+import { cut, panelPositions } from './neighbours/wardrobe.js';
 import { poseSampler } from './pose.js';
 import { loadModel, modelManifest } from './web-models.js';
 import { figureMaterial, vatMaterial } from './shaders.js';
@@ -75,7 +76,7 @@ function standInGeometry() {
 const VAT_WIDTH = 2048, VAT_FPS = 24, BODY_HEIGHT = 1.75;
 const DETAIL = 75; // metres within which passers-by are drawn as real models
 
-function bakeCharacter(scene, clips) {
+function bakeCharacter(scene, clips, pedestrian) {
   const meshes = [];
   scene.traverse((o) => o.isSkinnedMesh && meshes.push(o));
   if (!meshes.length) throw new Error("no skinned mesh in the model");
@@ -89,8 +90,10 @@ function bakeCharacter(scene, clips) {
     return at;
   });
   const uv = new Float32Array(verts * 2), index = [];
+  const seams = pedestrian ? new Uint8Array(verts*3) : null;
   meshes.forEach((m, k) => {
     const g = m.geometry, n = g.attributes.position.count, o = offsets[k];
+    if (seams) panelPositions(g.attributes.position, seams, o);
     if (g.attributes.uv) for (let i = 0; i < n; i++) uv.set([g.attributes.uv.getX(i), g.attributes.uv.getY(i)], (o + i) * 2);
     if (g.index) for (let i = 0; i < g.index.count; i++) index.push(g.index.getX(i) + o);
     else for (let i = 0; i < n; i++) index.push(i + o);
@@ -183,7 +186,8 @@ function bakeCharacter(scene, clips) {
   });
 
   const geo = new THREE.BufferGeometry();
-  // the shader ignores this attribute, but three needs one to know how many vertices there are
+  if (seams) geo.setAttribute("aSeam", new THREE.BufferAttribute(seams,3,true));
+  // The first sampled pose anchors neck turns and winter clothing.
   const rest = new Float32Array(verts * 3);
   for (let i = 0; i < verts; i++) rest.set([pos[i * 4], pos[i * 4 + 1], pos[i * 4 + 2]], i * 3);
   geo.setAttribute("position", new THREE.BufferAttribute(rest, 3));
@@ -246,7 +250,7 @@ export class People {
           if (clip) clips.push({ name: clipName, clip });
         }
         if (!clips.length) throw new Error("no animation in the model");
-        const baked = bakeCharacter(gltf.scene, clips);
+        const baked = bakeCharacter(gltf.scene, clips, name!=="player");
         if (!baked.map) throw new Error("no colour texture in the model");
         const anim = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
         anim.setUsage(THREE.DynamicDrawUsage);
@@ -255,7 +259,8 @@ export class People {
         let glance;
         if(name!=="player"){
           mesh.material.defines.CROWD_NEAR=1;
-          glance=new THREE.InstancedBufferAttribute(new Float32Array(CAP*2),2);
+          mesh.material.uniforms.uCloth={value:cut[name]||0};
+          glance=new THREE.InstancedBufferAttribute(new Float32Array(CAP*3),3);
           glance.setUsage(THREE.DynamicDrawUsage);
           baked.geo.setAttribute("aGlance",glance);
         }
@@ -320,13 +325,16 @@ export class People {
   _drawModel(model, p) {
     const mesh = model.mesh, n = mesh.count;
     if (n >= CAP) return;
-    model.glance?.setXY(n,p.headTurn||0,p.headNod||0);
+    // Keep the wardrobe flag per instance so the player, store staff and
+    // other scripted visitors keep their own colours in the same draw.
+    const jacket=p.jacket && cut[model.name] && !p.clothing ? p.jacket : null;
+    model.glance?.setXYZ(n,p.headTurn||0,p.headNod||0,jacket?1:0);
     m4.makeRotationY(-p.h);
     if (p.tilt > 0) m4.multiply(tip.makeRotationX(p.tilt * Math.PI * 0.5));
     const s = p.scale || 1;
     m4.multiply(size.makeScale(s, s, s)).setPosition(p.x, p.y + (p.tilt > 0 ? p.tilt * 0.13 : 0), p.z);
     mesh.setMatrixAt(n, m4);
-    if(p.clothing)tint.setRGB(...p.clothing);else tint.setRGB(1,1,1);
+    if(jacket||p.clothing)tint.setRGB(...(jacket||p.clothing));else tint.setRGB(1,1,1);
     mesh.setColorAt(n,tint);
     // which clip, and how far through it: standing still idles on the clock, moving follows the distance walked
     const c = model.clips;

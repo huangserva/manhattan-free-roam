@@ -1,11 +1,11 @@
 import * as T from 'three';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {swatches,cut,tailoring} from './wardrobe.js';
 import {env,COMMON} from '../shaders.js';
 
 const vec=(...a)=>new T.Vector3(...a), quat=()=>new T.Quaternion();
 const identity=quat(), yAxis=vec(0,1,0);
 const colourByMap=new WeakMap();
-const dyes=[[1,1,1],[.121,.486,.513],[.63,.192,.155],[.437,.229,.565],[.88,.484,.117],[.275,.45,.243]];
 function coat(map,kit,shade){
   let cache=colourByMap.get(map);
   if(!cache)colourByMap.set(map,cache=new Map());
@@ -13,13 +13,14 @@ function coat(map,kit,shade){
   if(cache.has(key))return cache.get(key);
   const m=new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:{...env,pigment:{value:map},
-      uCloth:{value:shade?(kit==='hoodie'?1:kit==='jogger'?2:kit==='worker'?0:3):0},
-      uDye:{value:new T.Vector3(...dyes[shade])}},
+      uCloth:{value:shade?(cut[kit]||0):0},
+      uDye:{value:new T.Vector3(...(swatches[shade]||[1,1,1]))}},
     vertexShader:`
       #include <common>
       #include <skinning_pars_vertex>
       varying vec3 pos,norm;
       varying vec2 st;
+      varying vec3 vJacket;
       void main(){
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
@@ -29,24 +30,20 @@ function coat(map,kit,shade){
         pos=(modelMatrix*vec4(transformed,1.)).xyz;
         norm=mat3(modelMatrix)*objectNormal;
         st=uv;
+        vJacket=position+vec3(.5,0.,.5);
         gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
       }`,
     fragmentShader:COMMON+`
+      ${tailoring}
       uniform sampler2D pigment;
       uniform float uCloth;
       uniform vec3 uDye;
       varying vec3 pos,norm;
       varying vec2 st;
+      varying vec3 vJacket;
       void main(){
         vec3 rgb=texture2D(pigment,st).rgb;
-        // Dye just the red or blue fabric, not hands, faces or metal.
-        // Tailored jackets take a softer tint in their dark woven areas.
-        float fabric=0.;
-        if(uCloth==1.)fabric=smoothstep(.035,.134,rgb.r-2.18*max(rgb.g,rgb.b));
-        else if(uCloth==2.)fabric=smoothstep(.019,.09,rgb.b-1.16*max(rgb.r,rgb.g));
-        else if(uCloth==3.)fabric=.59*(1.-smoothstep(.031,.108,rgb.r+rgb.g+rgb.b));
-        float intensity=max(rgb.r,max(rgb.g,rgb.b));
-        rgb=mix(rgb,uDye*(intensity*(uCloth==3.?2.06:1.19)+.013),fabric*(1.-smoothstep(1.416,1.53,pos.y)));
+        rgb=dyedJacket(rgb,uDye,uCloth,vJacket);
         vec3 n=normalize(norm),eye=cameraPosition-pos;
         if(dot(n,eye)<0.)n=-n;
         vec3 direct=lambert(n,pos);

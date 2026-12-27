@@ -1,4 +1,4 @@
-import {housePaint} from './stonework.js';
+import {housePaint,muted,mixSeed} from './stonework.js';
 
 const pair=[-1,1];
 // Local dimensions shared with the keeper of the window garden.
@@ -27,9 +27,46 @@ function basket(g,x,y,z,col,seed){
   }
 }
 
-export function balcony(B,x,y,bay,seed,b){
+// Fit the threshold to the balcony slab and the head to the existing
+// lintel. One pane behind all muntins gives the whole room one parallax
+// offset. A standard window sill across the doorway would block it.
+export function gardenDoor(g,x,y,width,rise,trim,sash,seed){
+  const double=width>1.19,leaf=double?width*.5:width;
+  const side=seed&1?-1:1, height=Math.min(rise,2.218),foot=.355;
+  const key=mixSeed(seed^46917);
+  const room=((33+(key%172))<<16)|((75+((key>>>8)%159))<<8)|(169+(key>>>16)%75);
+  g.face(x,y+rise/2,.033,width+.079,rise+.014,0x261e17);
+  g.face(x,y+(rise+foot)*.5,.054,width,rise-foot,room,11);
+  g.box(x,y+.038,.167,width+.155,.064,.16,trim,15);
+  g.box(x,y+.204,.084,width,.283,.052,sash);
+  g.box(x,y+foot,.108,width+.048,.071,.076,sash);
+  g.box(x,y+height-.031,.112,width+.091,.066,.092,sash);
+  g.box(x,y+rise+.067,.149,width+.284,.151,.143,trim,15);
+  g.box(x,y+rise+.152,.213,width+.381,.058,.211,muted(trim,.89),15);
+  for(const sign of pair){
+    g.box(x+sign*(width*.5+.048),y+rise*.5,.118,.084,rise,.116,trim,15);
+    g.box(x+sign*(width*.5-.019),y+rise*.5,.091,.064,rise,.075,sash);
+    g.face(x+sign*width*.226,y+.194,.089,width*.373,.177,muted(sash,.52));
+    g.face(x+sign*width*.226,y+.194,.094,width*.322,.139,sash);
+  }
+  if(double)g.box(x,y+rise*.5,.117,.081,rise,.084,sash);
+  const rails=seed&2?3:2;
+  for(let i=1;i<=rails;i++){
+    const h=foot+(height-foot)*i/(rails+1);
+    g.box(x,y+h,.086,width,.027,.03,sash);
+  }
+  if(!double || leaf>.727){
+    for(const sign of (double?pair:[0]))g.face(x+sign*leaf*.5,y+(height+foot)*.5,.081,.029,height-foot,sash);
+  }
+  const latch=x+side*(double ? .032 : width*.472);
+  g.box(latch,y+1.017,.127,.043,.164,.052,bronze,1);
+  g.box(latch,y+1.04,.169,.027,.025,.043,bronze,1);
+  g.box(latch+side*(double ? .047 : -.047),y+1.04,.189,.124,.026,.022,0xd5a666,1);
+}
+
+export function balcony(B,x,y,bay,seed,b,width=bay*(b.st ? .4 : .46),rise=b.st?2.192:2.492){
   const g=B.g,w=Math.min(2.254,bay-.436);
-  if(w<1.73)return false;
+  if(w<1.73||width<.847||width+.214>=w||rise<2.04)return false;
   // Require space all the way from both brackets to the end of the slab,
   // including where a second facade turns a corner toward the street.
   for(const d of [.39,.824,1.57])for(const r of [-.5,-.25,0,.25,.5]){
@@ -57,14 +94,7 @@ export function balcony(B,x,y,bay,seed,b){
     g.box(u,y+.533,1.277,.026,.868,.028,iron,0,true);
     if(i%2===0)g.box(u,y+.49,1.286,.048,.077,.052,bronze,1,true);
   }
-  // The full-height threshold meets the balcony and returns into the
-  // original window opening. The upper glazing remains the house shader.
-  const door=bay*((b.st||0)===0?.46:.4);
-  g.face(x,y+.273,.042,door,.561,sash);
-  for(const sign of pair){
-    g.box(x+sign*door*.481,y+.289,.082,.06,.588,.06,sash);
-    g.face(x+sign*door*.228,y+.303,.046,door*.365,.372,iron);
-  }
+  gardenDoor(g,x,y,width,rise,trim,sash,seed);
   basket(g,x+planter.x,y+planter.y,planter.z,0x954126,seed);
   basket(g,x+.474,y+planter.y,planter.z,0x98482d,seed);
   B.solid('window garden',x,y-.541,.783,w+.048,1.716,1.565);
