@@ -12,6 +12,8 @@ import { bake } from './cars.js';
 import { buildFlatiron } from './island/iron-building.js';
 import {circlePlan} from './island/circle-plan.js';
 import {buildCircle} from './island/circle-building.js';
+import {shedPlan} from './island/shed-plan.js';
+import {buildShed} from './island/shed-building.js';
 import { wedge } from './island/iron-plan.js';
 
 // The fit puts a model's longer side along the landmark's longer side, which leaves its front facing
@@ -80,7 +82,8 @@ export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/
   }
   const replace=prowBody(city);
   const circle=circlePlan(city);
-  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron')&&!(circle&&id==='deutschebank'));
+  const gallery=shedPlan(city);
+  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron')&&!(circle&&id==='deutschebank')&&!(gallery&&id==='shed'));
   let done = 0;
   const modelsById = await Promise.all(entries.map(async ([id, cfg]) => {
     try {
@@ -151,8 +154,8 @@ export function fitMatrix(lm, box, turns = TURNS) {
   return m;
 }
 
-export function streetBodies(buildings,prow,circle){
-  if(!prow&&!circle)return buildings;
+export function streetBodies(buildings,prow,circle,shed){
+  if(!prow&&!circle&&!shed)return buildings;
   // Preserve the rest of the building indices for the streamed streets.
   const out=buildings.slice();
   if(prow){
@@ -170,6 +173,7 @@ export function streetBodies(buildings,prow,circle){
     }
     out.push(...extras);
   }
+  if(shed)out.push(...shed.plan.solids);
   return out;
 }
 
@@ -181,7 +185,15 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
   const lods = [];
   const body=prowBody(city);
   const circle=circlePlan(city);
+  const gallery=shedPlan(city);
   (city.landmarks || []).forEach((lm, i) => {
+    if(gallery&&gallery.index===i){
+      const shell=buildShed(gallery);
+      placed.shed=shell;
+      placed.add(i);placed.shapes.push(shell.shape);
+      scene.add(shell.root);
+      return;
+    }
     if(circle&&circle.index===i){
       const building=buildCircle(circle);
       for(const block of circle.centre)block.lm=i;

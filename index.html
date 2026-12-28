@@ -159,6 +159,12 @@
         setCopy('#overlay-title','高架桥下的相遇','Under the El');
         setCopy('.quarter-script','听见车轮声，抬头看看高架桥。等红色和银色列车一起经过，按 L 拍下它们，再按 I 看街坊特刊。','Look up as the tracks begin to rumble. Press L when the red and silver trains pass together. Open the special edition with I.');
         setCopy('.quarter-help','L 拍照　I 特刊　W 骑行　B 下车','L Photo　I Special edition　W Pedal　B Dismount');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='shed') {
+        document.body.dataset.ride = 'shed';
+        document.getElementById('district-name').textContent = 'HUDSON YARDS   /   THE SHED';
+        setCopy('#overlay-title','车铃点亮艺术中心','A Chime at The Shed');
+        setCopy('.quarter-script','在艺术中心前按 L 响铃，抬头看灯光掠过银色外墙。灯光熄灭后，可以再响一次铃。按住 W 继续向前骑。','Ring with L to send light across the silver shell. Try the bell again after the lights fade. Hold W to ride on.');
+        setCopy('.quarter-help','L 响铃　W 骑车　C 切换视角　T 切换昼夜','L Bell　W Pedal　C Camera　T Day or night');
       } else if (rideEntry && entry === 'ride' && params.get('show')==='spray') {
         document.body.dataset.ride = 'spray';
         document.getElementById('district-name').textContent = 'OPEN STREETS   /   MANHATTAN';
@@ -226,6 +232,7 @@
       if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');
       if(document.body.dataset.ride==='train')translated.set('show','train');
+      if(document.body.dataset.ride==='shed')translated.set('show','shed');
       if(document.body.dataset.ride==='spray'){
         translated.set('show','spray');
         if(params.has('district'))translated.set('district',params.get('district'));

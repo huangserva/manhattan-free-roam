@@ -18,6 +18,18 @@
 
 全岛有 2,964 个地面体块设有可进的商店，共 2,987 个入口。建筑外观、入口数量和进出测试分别统计。多个入口可以在同一栋楼内，体块数量也不能当作现实楼宇数量。
 
+中城 18,433 个地面体块中，14,428 个计入专项细节，其中 916 个有商店入口，共对应 939 扇店门。其余 4,005 个按底图分为地标占地 435 个、其他楼体分块 3,034 个和普通轮廓 536 个。数据源将同一栋楼的不同部分标成 `building:part`。分块会单独参与绘制和碰撞，不能按分块数量推算有多少栋楼发生故障。
+
+## 车铃点亮艺术中心
+
+[骑车到哈德逊广场](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=shed)　·　[Visit The Shed](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=shed)
+
+骑手停在展厅外，正转头看左侧的门厅。按 `L` 或点「响铃」，从门头往上看，一片片三角形的外墙会依次亮起。每隔 11 秒可以再响一次铃。按住 `W` 继续骑行，视线会转回前方。按 `T` 切到白天，沿外墙转弯可以看到轨道、轮组和窗后的画作。启用系统的「减少动态效果」选项时，整片灯光一起淡入淡出。
+
+[![游戏中从自行车上看向艺术中心的玻璃门和亮起的外墙](docs/island/yard-lights.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=shed)
+
+游戏参考了[美国土木工程师学会对建筑结构的介绍](https://www.asce.org/publications-and-news/civil-engineering-source/civil-engineering-magazine/issues/magazine-issue/article/2020/11/sculptural-nyc-arts-center-facade-designed-to-move)，把两个玻璃立面、六组共 16 只钢轮、两条轨道和外墙的充气膜分件制作。外壳固定在展开位置，游戏里的灯光表演和展品是原创设计。玻璃后的陈设用视差模拟，展厅内部不开放。街面的玻璃墙、轨道底座和高处的屋盖分别检测碰撞。沿街门廊和高架步道下方仍可通行。
+
 ## 从一排停靠的汽车旁骑过
 
 [佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)右边停着轿车、送货的厢式货车和黄色出租车。放慢速度，侧头留意街对面的窗户怎样从车窗上滑过去。按 `T` 切换昼夜，在路口看转弯的车打灯，跟车时可以看见刹车灯亮起。

@@ -349,6 +349,9 @@ export function islandGame(ctx){
       const kiosk=bySeller();
       if(kiosk&&news.ask(kiosk))return true;
       if(player.ringBell()){
+        // The light installation can answer alongside the volunteer and
+        // never takes the bell away from a job or street encounter.
+        ctx.shed?.strike(player.pos);
         if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
         if(railway&&asking()&&railway.ring(locals))return true;
         if(sail?.ring()||sail?.active)return true;
@@ -429,6 +432,15 @@ export function islandGame(ctx){
       return race(courses.find(c=>c.id==='park'),true);
     },
     route,cinema,news,railway,stages,coffee,clock,sail,spray,
+    gallery(){
+      if(!ctx.shed||book.task||route.active||trial||hunt)return false;
+      const spot=ctx.shed.view();
+      if(!go(spot,true))return false;
+      cycle.orbit=spot.orbit;cycle.pitch=spot.pitch;cycle.lookAge=0;
+      nightNow(1);weather(false,true);
+      player.update(0);
+      return true;
+    },
     splash(id){
       if(!spray||book.task||route.active||trial||hunt||!spray.start(id))return false;
       nightNow(0);weather(false,true);

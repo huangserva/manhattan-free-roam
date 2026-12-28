@@ -3,6 +3,8 @@
 // records, not real estate units or a walk-through test. Map geometry
 // derives from © OpenStreetMap contributors, ODbL. See ASSETS.md.
 import {readFileSync} from 'node:fs';
+import {Scene} from 'three';
+import {placeLandmarks,streetBodies} from '../../src/landmarks.js';
 import {expandCity,omitBridgeTowers} from '../../src/island/world.js';
 import {shareFronts,hidesFront} from '../../src/island/party-walls.js';
 import {address} from '../../src/midtown/sites.js';
@@ -43,8 +45,14 @@ function rooms(b){
 // upper floors. Do not count a roof extension as another ground address.
 const records=source.map((b,id)=>({
   id,part:id<count?'midtown':'outside',area:districtAt(b.p[0],b.p[1]).id,
-  upper:!!b.m,tagged:b.lm!=null,osm:b.osm,h:b.h,inUse:false,doors:[]
+  upper:!!b.m,buildingPart:!!b.pt,tagged:b.lm!=null,osm:b.osm,h:b.h,inUse:false,doors:[]
 }));
+// Capture source landmark tags first. Columbus Circle also marks five
+// local parts as landmarks at runtime when it replaces the island.
+// Apply the hand-fitted collision profiles before evaluating visibility.
+// New contact surfaces must never count as additional map records.
+const {prow,circle,shed}=placeLandmarks(new Scene(),city,new Map());
+const bodies=streetBodies(city.buildings,prow,circle,shed);
 for(const b of city.buildings){
   const r=records[b[original]];
   if(!r)continue;
@@ -52,7 +60,7 @@ for(const b of city.buildings){
   Object.assign(r,{row,loft:orderOf(b,row),inUse:true,terrace:!!b.terraced,doors:rooms(b)});
 }
 
-const grid=siteGrid(city),colliders=new Colliders(city.buildings),g=new BlockBatch();
+const grid=siteGrid(city),colliders=new Colliders(bodies),g=new BlockBatch();
 for(const [key,cell] of grid){
   if(!cell.roads.length)continue;
   const i=Math.round(key/65536),j=key-code(i,0),x=i*span,z=j*span;
@@ -92,6 +100,10 @@ const summary=rows=>Object.fromEntries(Object.entries({
   loft:r=>r.loft,row:r=>r.row,terrace:r=>r.terrace,apartmentTrim:r=>r.apts,
   courtWindows:r=>r.skirts,trimOrCourt:r=>r.apts||r.skirts,
   withDetail:specific,other:r=>!specific(r),landmarkOnly:r=>r.tagged&&!specific(r),
+  // A building:part can also belong to a landmark. Count landmarks
+  // first to keep this breakdown disjoint.
+  partOnly:r=>!r.tagged&&r.buildingPart&&!specific(r),
+  otherOutline:r=>!r.tagged&&!r.buildingPart&&!specific(r),
 }).map(([k,f])=>[k,rows.filter(f).length]));
 const counts={};
 for(const [k,rows] of [['midtown',ground.filter(r=>r.part==='midtown')],['whole',ground]]){
