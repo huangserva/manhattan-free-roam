@@ -14,6 +14,7 @@ import {circlePlan} from './island/circle-plan.js';
 import {buildCircle} from './island/circle-building.js';
 import {archPlan,archBodies,sconce,clearClock} from './island/park-arch-plan.js';
 import {buildArch} from './island/park-arch.js';
+import {fitPodium} from './island/lot-edge.js';
 import {shedPlan} from './island/shed-plan.js';
 import {buildShed} from './island/shed-building.js';
 import { wedge } from './island/iron-plan.js';
@@ -231,6 +232,7 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     const b = geo.boundingBox;
     const fit = fitMatrix(lm, { min: b.min.toArray(), max: b.max.toArray() }, turns);
     const { farGeo } = model;
+    const neighbour=lm.id==='chrysler'&&city.island?.shops?.find(o=>o.id==='i6x3y91');
     // Floodlit at night, as these buildings are (the material needs to know how tall this one stands).
     const y0 = b.min.clone().applyMatrix4(fit).y, y1 = b.max.clone().applyMatrix4(fit).y;
     const mesh = new THREE.Mesh(geo, landmarkMaterial(model.map, { ground: Math.min(y0, y1), height: Math.abs(y1 - y0), accent: CROWN_LIGHT[lm.id], top: CROWN_TOP[lm.id], seed: i * 0.37, windows: PLAIN_WINDOWS.has(lm.id) ? 0.6 : 0 }));
@@ -241,10 +243,12 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
           for (const z of [b.min.z, b.max.z])
             corners.push(new THREE.Vector4(x, y, z, 1).applyMatrix4(fit));
       farGeo.applyMatrix4(fit);
+      if(neighbour)fitPodium(farGeo,neighbour);
       farGeo.computeBoundingSphere();
       lods.push({ mesh, geo, farGeo, corners });
     }
     geo.applyMatrix4(fit);
+    if(neighbour)fitPodium(geo,neighbour);
     geo.computeBoundingSphere();
     mesh.layers.enable(1); // casts sun shadows
     mesh.name = lm.id;
