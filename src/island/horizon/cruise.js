@@ -69,6 +69,12 @@ export function cruise(select){
   const tour={
     active:false,get shot(){return shot;},get time(){return time;},
     get progress(){return (begins[shot]+time)/duration;},
+    get ahead(){
+      // The next cut already has a known location. Resolve at most one
+      // pavement square per frame before we get there, never a second city.
+      return tour.active&&passages[shot].seconds-time<2.6
+        ? passages[shot+1]?.eye.points[0]??null : null;
+    },
     stop(){tour.active=false;resume=false;},
     toggle(player){
       if(player.mode!=='fly')return;

@@ -882,6 +882,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     stats.items -= sq.items.length;
     stats.squares--;
     sq.meshes = null;
+    sq.waiting = false;
   }
 
   const last = new THREE.Vector3(1e9, 0, 1e9);
@@ -931,23 +932,38 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       }
       return out;
     },
-    // Each frame: make the squares the camera has come near (one a frame, all at once after a jump),
-    // and let go of those left far behind. High over the city nothing down here can be made out.
-    update(eye) {
+    // After a jump on foot every nearby pavement must be there at once.
+    // A guided flight knows its next landing, so spare frames can prepare
+    // those meshes before the cut without drawing them from across town.
+    update(eye, ahead=null, flight=false) {
       const jumped = Math.hypot(eye.x - last.x, eye.z - last.z) > 150;
       last.copy(eye);
       const reach = eye.y > 420 ? 0 : NEAR;
-      let wanted = null, nearest = Infinity;
+      let wanted = null, nearest = Infinity, later=null, next=NEAR*NEAR;
       for (const sq of squares.values()) {
         const d = Math.hypot(sq.x - eye.x, sq.z - eye.z);
+        const future=ahead?(sq.x-ahead.x)**2+(sq.z-ahead.z)**2:Infinity;
         if (sq.meshes) {
-          if (d > FAR || !reach) drop(sq);
+          if (d > FAR || !reach) {
+            if (future>=NEAR*NEAR) drop(sq);
+          } else if (sq.waiting && d < reach) {
+            for(const m of sq.meshes)m.visible=true;
+            sq.waiting=false;
+          }
         } else if (d < reach) {
-          if (jumped) build(sq);
+          if (jumped&&!flight) build(sq);
           else if (d < nearest) { nearest = d; wanted = sq; }
+        } else if(future<next){
+          next=future;
+          later=sq;
         }
       }
       if (wanted) build(wanted);
+      else if(later){
+        build(later);
+        later.waiting=true;
+        for(const m of later.meshes)m.visible=false;
+      }
     },
   };
 }

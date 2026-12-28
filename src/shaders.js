@@ -379,6 +379,10 @@ env.uStreet = { value: streetTarget.texture };
 env.uStreetBox = { value: new THREE.Vector4(0, 0, 1, 1) }; // the map's corner (x, z) and 1 / its size
 // bounds: { x0, x1, z0, z1 } in metres. lights: [x, z, height above the ground (m), red, green, blue, ...]:
 // a lamp lights the ground under it at its colour and less further out, as a bare lamp at that height would.
+// The light texture follows the player. Keep its one shader linked when
+// crossing neighbourhoods instead of compiling it on every long move.
+let streetBrush;
+const lampCamera=new THREE.Camera();
 export function bakeStreetLight(renderer, bounds, lights) {
   const count = lights.length / 6, margin = 80;
   const x0 = bounds.x0 - margin, z0 = bounds.z0 - margin, w = bounds.x1 - bounds.x0 + 2 * margin, d = bounds.z1 - bounds.z0 + 2 * margin;
@@ -390,9 +394,9 @@ export function bakeStreetLight(renderer, bounds, lights) {
   geometry.setAttribute('aPlace', new THREE.InterleavedBufferAttribute(data, 3, 0));
   geometry.setAttribute('aColour', new THREE.InterleavedBufferAttribute(data, 3, 3));
   geometry.instanceCount = count;
-  const material = new THREE.ShaderMaterial({
+  streetBrush ??= new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true,
-    uniforms: { uBox: { value: new THREE.Vector4(x0, z0, 1 / w, 1 / d) } },
+    uniforms: { uBox: env.uStreetBox },
     vertexShader: /* glsl */ `
       attribute vec3 aPlace, aColour;
       uniform vec4 uBox;
@@ -413,17 +417,19 @@ export function bakeStreetLight(renderer, bounds, lights) {
         gl_FragColor = vec4(vColour * pow(1.0 + d2, -1.5) * edge * edge, 1.0);
       }`,
   });
-  const quads = new THREE.Mesh(geometry, material);
+  const quads = new THREE.Mesh(geometry, streetBrush);
   quads.frustumCulled = false;
   const before = renderer.getRenderTarget(), colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
-  renderer.setRenderTarget(streetTarget);
-  renderer.setClearColor(0x000000, 1);
-  renderer.clear();
-  renderer.render(quads, new THREE.Camera());
-  renderer.setClearColor(colour, alpha);
-  renderer.setRenderTarget(before);
-  geometry.dispose();
-  material.dispose();
+  try {
+    renderer.setRenderTarget(streetTarget);
+    renderer.setClearColor(0x000000, 1);
+    renderer.clear();
+    renderer.render(quads, lampCamera);
+  } finally {
+    renderer.setClearColor(colour, alpha);
+    renderer.setRenderTarget(before);
+    geometry.dispose();
+  }
 }
 
 // ---------- the sky, as a function: the dome draws it and glass mirrors it ----------

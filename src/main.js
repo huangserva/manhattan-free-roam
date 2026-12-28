@@ -944,7 +944,7 @@ function tick(dt, pose, fine = false) {
       nav.update(dt, v || player.pos, v ? player.camH + player.orbit : player.yaw, player.flying ? player.pos.y : 0, !!v, hudDest, mapVisible, player.mode);
       trees.update(camera.position);
       xmas?.treeLights.userData.focus(camera.position);
-      if (street) street.update(camera.position);
+      if (street) street.update(camera.position,course?glide.ahead:null,!!course);
       parks?.(camera.position);
     }
     study?.update(camera.position);

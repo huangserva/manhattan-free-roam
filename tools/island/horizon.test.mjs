@@ -14,6 +14,7 @@ import {cruise,passages,duration} from '../../src/island/horizon/cruise.js';
 import {prepareTerraces} from '../../src/island/terraces.js';
 import {grove} from '../../src/island/horizon/river-park.js';
 import {isVent} from '../../src/island/horizon/piers.js';
+import {bakeStreetLight} from '../../src/shaders.js';
 
 const file=path=>readFileSync(new URL('../../'+path,import.meta.url));
 const data=JSON.parse(file('public/island/island.json'));
@@ -267,4 +268,56 @@ test('Guided flight stops for a blocked path, keyboard movement, manual look or 
   p.mode='walk';
   guide.start(p);
   assert.ok(!guide.active);
+});
+
+test('Only a running tour looks ahead and each preview centres on the next cut',()=>{
+  const camera=new PerspectiveCamera(70,16/9,.4,20000);
+  const p=new Player(camera,new Colliders([]),{x:0,y:100,z:0},data.bounds);
+  p.active=true;
+  const tour=cruise(()=>{}),previews=new Set();
+  assert.equal(tour.ahead,null);
+  tour.start(p);
+  for(let i=0;i<duration*20;i++){
+    const next=tour.ahead;
+    if(next){
+      assert.equal(next,passages[tour.shot+1].eye.points[0]);
+      assert.ok(passages[tour.shot].seconds-tour.time<=2.6);
+      if(!previews.has(tour.shot)){
+        tour.toggle(p);
+        assert.equal(tour.ahead,null);
+        tour.toggle(p);
+        assert.equal(tour.ahead,next);
+      }
+      previews.add(tour.shot);
+    }
+    tour.tick(p,1/20);
+  }
+  assert.equal(previews.size,4);
+  assert.equal(tour.progress,1);
+  assert.equal(tour.ahead,null);
+});
+
+test('The street light brush keeps its shader across cuts and restores the target on an error',()=>{
+  const tile={},frames=[],point=[0,0,10,.5,.3,.1];
+  let target=tile,alpha=.17,disposed=0;
+  const renderer={
+    getRenderTarget:()=>target,setRenderTarget:q=>{target=q;},
+    getClearColor:q=>q.setHex(0x788899),getClearAlpha:()=>alpha,
+    setClearColor:(_,a)=>{alpha=a;},clear(){},
+    render(mesh){
+      frames.push([mesh.material,mesh.material.uniforms.uBox.value.toArray(),mesh.geometry.instanceCount]);
+      mesh.geometry.addEventListener('dispose',()=>disposed++);
+      if(frames.length===3)throw Error('test');
+    }
+  };
+  const local=x=>({x0:x,z0:-100,x1:x+200,z1:100});
+  bakeStreetLight(renderer,local(0),point);
+  bakeStreetLight(renderer,local(-960),[...point,...point]);
+  assert.equal(frames[0][0],frames[1][0]);
+  assert.deepEqual(frames.map(v=>v[2]),[1,2]);
+  assert.equal(frames[1][1][0]-frames[0][1][0],-960);
+  assert.throws(()=>bakeStreetLight(renderer,local(100),point),/test/);
+  assert.equal(disposed,3);
+  assert.equal(target,tile);
+  assert.equal(alpha,.17);
 });
