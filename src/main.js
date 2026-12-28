@@ -113,6 +113,8 @@ if (useTouch) {
     L('点「响铃」请放映师开场。再点一次，给石柱上的夜空添一朵烟花。','Tap Bell to light up Federal Hall. Tap again to paint the sky with fireworks.');
   if (document.body.dataset.ride === 'train') document.querySelector('.quarter-script').textContent =
     L('等红色和银色列车一起经过，点「响铃」拍照。点「全岛」看特刊。','Tap Bell as the red and silver trains pass together. Tap Guide to read the special edition.');
+  if (document.body.dataset.ride === 'concourse') document.querySelector('.quarter-script').textContent =
+    L('点「响铃」，看左边的天际线亮起来。向上推住左摇杆，沿着柱廊骑到另一扇橱窗。','Tap Bell and watch the skyline light up on your left. Push up on the left stick to ride to the other window.');
   if (document.body.dataset.ride === 'arch') document.querySelector('.quarter-script').textContent =
     L('点「响铃」，看看钟楼下开过的小火车。向前推住左摇杆，从左边的大拱门骑过去。','Tap Bell to set the clockwork train in motion. Push the left stick up to ride through the left road arch.');
   if (document.body.dataset.ride === 'shed') document.querySelector('.quarter-script').textContent =
@@ -164,7 +166,7 @@ let city = null;
 let nightTarget = 0;
 let bellTime = 0;
 let sleighSince = -100; // when the player last took the sleigh's reins (the hint shows for a few seconds)
-let study, winter, blocks, encounters, market, album, island, icons, parkDetail, rooms, relight, prow, circle, shed, parkArch;
+let study, winter, blocks, encounters, market, album, island, icons, parkDetail, rooms, relight, prow, circle, shed, parkArch, concourse;
 let paused = false, pauseMute = false, showMap = null;
 let directorUI = null; // the shot-design panel (F9)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
@@ -801,6 +803,7 @@ function tick(dt, pose, fine = false) {
     prow?.update(camera.position,(player.active&&!eye)||pose?dt:0);
     circle?.update(camera.position,(player.active&&!eye)||pose?dt:0);
     parkArch?.update(camera.position,(player.active&&!eye)||pose?dt:0);
+    concourse?.update(camera.position,(player.active&&!eye)||pose?dt:0);
     shed?.update(camera.position,(player.active&&!eye)||pose?dt:0);
     parkDetail?.(camera);
     relight?.(camera.position);
@@ -957,6 +960,7 @@ async function boot() {
   circle=landmarks.circle;
   shed=landmarks.shed;
   parkArch=landmarks.parkArch;
+  concourse=landmarks.concourse;
   const shoreline=city.island?waterfront(city):null;
   world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks, shoreline);
   const stage = stageWindows(world.shopFronts);
@@ -989,7 +993,7 @@ async function boot() {
   trees.build();
   overlayText.textContent = L('计算碰撞…', 'Working out what is solid…');
   await new Promise((r) => setTimeout(r));
-  const colliders = new Colliders(streetBodies(city.buildings,prow,circle,shed,parkArch));
+  const colliders = new Colliders(streetBodies(city.buildings,prow,circle,shed,parkArch,concourse));
   const contacts=colliders.contacts=new SolidField();
   if(city.island){
     guardLandmarks(city,landmarks,colliders);
@@ -1147,7 +1151,7 @@ async function boot() {
     if(street)parks=parkTrail({scene,city,player,env});
     cycle.door=rooms.atDoor;cycle.water=colliders.water;
   }
-  island=islandGame({player,prow,circle,shed,parkArch,people,city,scene,study,blocks,street,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
+  island=islandGame({player,prow,circle,shed,parkArch,concourse,people,city,scene,study,blocks,street,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
     cycle,env,leaveCar,audio,toast,releaseControls,pause:()=>pause(false),start,nightNow,useTouch});
   if (useTouch) {
     const {touchInput} = await touchModule;
@@ -1160,6 +1164,7 @@ async function boot() {
       const cinema=params.get('show')==='wall'&&island.cinema()||
         params.get('show')==='train'&&island.express()||
         params.get('show')==='coffee'&&island.matinee()||
+        params.get('show')==='concourse'&&island.arcade()||
         params.get('show')==='arch'&&island.underpass()||
         params.get('show')==='shed'&&island.gallery()||
         params.get('show')==='spray'&&island.splash(island.spray?.stops.has(params.get('district'))?params.get('district'):undefined)||
@@ -1194,6 +1199,7 @@ async function boot() {
   overlayText.textContent = browseStart?L('选一家店','Choose a shop'):
     shopEntry&&city.island?L('到店门口','Start at the door'):
     rideStart&&document.body.dataset.ride==='post'&&island.route.active?L('领取三份早报','Pick up the papers'):
+    rideStart&&document.body.dataset.ride==='concourse'&&concourse?L('骑进柱廊','Ride the arcade'):
     rideStart&&document.body.dataset.ride==='arch'&&parkArch?L('骑到钟楼下','Ride to the arches'):
     rideStart&&document.body.dataset.ride==='shed'&&shed?L('去艺术中心','Ride to The Shed'):
     rideStart&&document.body.dataset.ride==='spray'&&island.spray?L('去街角玩水','Ride through the spray'):

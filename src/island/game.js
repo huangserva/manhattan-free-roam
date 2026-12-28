@@ -358,6 +358,7 @@ export function islandGame(ctx){
         // never takes the bell away from a job or street encounter.
         ctx.shed?.strike(player.pos);
         ctx.parkArch?.ring(player.pos);
+        ctx.concourse?.ring(player.pos);
         if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
         if(railway&&asking()&&railway.ring(locals))return true;
         if(sail?.ring()||sail?.active)return true;
@@ -438,6 +439,18 @@ export function islandGame(ctx){
       return race(courses.find(c=>c.id==='park'),true);
     },
     route,cinema,news,railway,stages,coffee,clock,sail,spray,
+    arcade(){
+      if(!ctx.concourse||book.task||route.active||trial||hunt)return false;
+      for(let i=0;i<3;i++){
+        const spot=ctx.concourse.view(i);
+        if(!go(spot,true))continue;
+        cycle.orbit=spot.orbit;cycle.pitch=spot.pitch;cycle.lookAge=0;
+        nightNow(1);weather(false,true);
+        player.update(0);
+        return true;
+      }
+      return false;
+    },
     underpass(){
       if(!ctx.parkArch||book.task||route.active||trial||hunt)return false;
       let spot;

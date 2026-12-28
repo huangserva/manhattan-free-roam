@@ -159,6 +159,12 @@
         setCopy('#overlay-title','高架桥下的相遇','Under the El');
         setCopy('.quarter-script','听见车轮声，抬头看看高架桥。等红色和银色列车一起经过，按 L 拍下它们，再按 I 看街坊特刊。','Look up as the tracks begin to rumble. Press L when the red and silver trains pass together. Open the special edition with I.');
         setCopy('.quarter-help','L 拍照　I 特刊　W 骑行　B 下车','L Photo　I Special edition　W Pedal　B Dismount');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='concourse') {
+        document.body.dataset.ride = 'concourse';
+        document.getElementById('district-name').textContent = 'PARK AVENUE   /   EAST 45TH ST';
+        setCopy('#overlay-title','橱窗里的黄昏','Dusk in the Arcade');
+        setCopy('.quarter-script','按 L 响铃，留意左边橱窗里的天际线。沿着灯光骑到柱廊另一端，再响一次铃，看看楼里的灯。','Press L and watch the skyline in the windows to your left. Ride along the lights and ring again at the other end.');
+        setCopy('.quarter-help','L 响铃　W 骑车　C 切换视角　T 切换昼夜','L Bell　W Pedal　C Camera　T Day or night');
       } else if (rideEntry && entry === 'ride' && params.get('show')==='arch') {
         document.body.dataset.ride = 'arch';
         document.getElementById('district-name').textContent = 'PARK AVENUE   /   EAST 46TH ST';

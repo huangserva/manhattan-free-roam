@@ -131,7 +131,8 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     const d=districtHere(p.x,p.z),district=site?.district||d;
     const streetName=site?.street||roadCache(p)||'Manhattan';
     const avenue=!site&&ctx.parkArch?.approach(p);
-    const address=avenue?L('公园大道 230 号 · 钟楼','230 Park Avenue · Clock tower'):
+    const arcade=!site&&ctx.concourse?.approach(p);
+    const address=arcade?L('公园大道 200 号 · 柱廊','200 Park Avenue · Arcade'):avenue?L('公园大道 230 号 · 钟楼','230 Park Avenue · Clock tower'):
       title(district)+'  /  '+streetName;
     put(where,address);
     let label=ride?L('自由骑行','Free ride'):title(district);
@@ -140,6 +141,12 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     if(ride){
       hint=useTouch?L('在全岛地图发起计时','Start a time trial on the map'):L('I 全岛地图  ·  L 响铃','I Map    L Bell');
       label=metres(book.total)+L('  ·  骑行里程','  ·  Ridden');
+      if(arcade&&!nav.dest&&Math.abs(cycle.speed)<.5){
+        const {x}=ctx.concourse.arrival;
+        hint=x<0?(useTouch?L('点「响铃」，看橱窗里的天际线','Tap Bell for the skyline'):
+          L('按 L 响铃，看橱窗里的天际线','L · Ring for the skyline')):
+          L('看看玻璃后面的天际线','Watch the skyline behind the glass');
+      }
       if(avenue==='clock'&&!nav.dest&&Math.abs(cycle.speed)<.5&&Math.cos(player.yaw-parkTower.angle)<-.4){
         const {x,z}=ctx.parkArch.dispatch;
         hint=x<0?(useTouch?L('点「响铃」，看钟下的小火车','Tap Bell to see the train'):

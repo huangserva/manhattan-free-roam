@@ -34,6 +34,20 @@
 
 `tools/island/park-arch.test.mjs` 测试车轮在四条通道内的双向通行、拱顶净空、路灯、停车和避让。要复查其他地标的碰撞，可在游戏载入后用 Playwright 的 `page.evaluate` 运行 `tools/island/shells-check.js` 的内容。它分别在离地 0.71 米和 1.51 米处截取实际模型，按 0.42 米网格取样，记录半径 0.34 米时的碰撞结果。这项检查不包含楼内、楼顶、移动对象和所有高度。
 
+## 橱窗里的黄昏
+
+[从东 45 街骑进柱廊](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=concourse)　·　[Dusk in the Arcade](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=concourse)
+
+在公园大道 200 号的玻璃橱窗前停下，按 `L` 响铃。天际线上的铜片从东向西翻过一遍，窗里亮起金色的灯。等翻转结束再响一次铃，橱窗会回到黄昏。触屏上点「响铃」，向上推左摇杆就能沿着灯光往前骑。开启系统的减少动态效果偏好后，橱窗直接切换画面。
+
+[![夜骑东 45 街，左侧是玻璃店面，右侧是石柱和钟楼。游戏实机画面，隐藏界面](docs/island/east-45th.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=concourse)
+
+十根石柱和玻璃各有碰撞，骑车可以从楼前通道的两端或柱子之间进入。写字楼和橱窗内部只供观赏，没有增加商店入口。街对面有转弯的车辆，穿过马路前先观察路况。
+
+立面设计参考 [MdeAS 的公园大道 200 号改造项目](https://www.mdeas.com/200park)。塔楼、柱廊、玻璃、顶灯、家具和机械装置按游戏地图分件编写。店名、橱窗里的城市和响应车铃的动作均为游戏创作。可以运行 `node --test tools/island/concourse.test.mjs`，检查各处净空、双向骑行、受阻后退车、响铃和暂停。
+
+At 200 Park Avenue, ring the bell with **L** and watch the skyline turn from dusk to night in the windows on your left. Ride straight through with **W**. Once the panels stop, ring again to bring back the sunset. The arcade is open at both ends. The window displays and office lobby are scenery.
+
 ## 车铃点亮艺术中心
 
 [骑车到哈德逊广场](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=shed)　·　[Visit The Shed](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=shed)

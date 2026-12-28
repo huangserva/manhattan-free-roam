@@ -14,6 +14,8 @@ import {circlePlan} from './island/circle-plan.js';
 import {buildCircle} from './island/circle-building.js';
 import {archPlan,archBodies,sconce,clearClock} from './island/park-arch-plan.js';
 import {buildArch} from './island/park-arch.js';
+import {planLobby,lobbyBodies} from './island/concourse-plan.js';
+import {buildConcourse} from './island/concourse.js';
 import {fitPodium} from './island/lot-edge.js';
 import {shedPlan} from './island/shed-plan.js';
 import {buildShed} from './island/shed-building.js';
@@ -85,8 +87,8 @@ export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/
   }
   const replace=prowBody(city);
   const circle=circlePlan(city);
-  const gallery=shedPlan(city),arch=archPlan(city);
-  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron')&&!(circle&&id==='deutschebank')&&!(gallery&&id==='shed')&&!(arch&&id==='helmsley'));
+  const gallery=shedPlan(city),arch=archPlan(city),lobby=planLobby(city);
+  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron')&&!(circle&&id==='deutschebank')&&!(gallery&&id==='shed')&&!(arch&&id==='helmsley')&&!(lobby&&id==='metlife'));
   let done = 0;
   const modelsById = await Promise.all(entries.map(async ([id, cfg]) => {
     try {
@@ -157,8 +159,8 @@ export function fitMatrix(lm, box, turns = TURNS) {
   return m;
 }
 
-export function streetBodies(buildings,prow,circle,shed,parkArch){
-  if(!prow&&!circle&&!shed&&!parkArch)return buildings;
+export function streetBodies(buildings,prow,circle,shed,parkArch,concourse){
+  if(!prow&&!circle&&!shed&&!parkArch&&!concourse)return buildings;
   // Preserve the rest of the building indices for the streamed streets.
   const out=buildings.slice();
   if(prow){
@@ -177,6 +179,7 @@ export function streetBodies(buildings,prow,circle,shed,parkArch){
     out.push(...extras);
   }
   if(parkArch)archBodies(out,parkArch.plan);
+  if(concourse)lobbyBodies(out,concourse.plan);
   if(shed)out.push(...shed.plan.solids);
   return out;
 }
@@ -189,8 +192,15 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
   const lods = [];
   const body=prowBody(city);
   const circle=circlePlan(city);
-  const gallery=shedPlan(city),arch=archPlan(city);
+  const gallery=shedPlan(city),arch=archPlan(city),lobby=planLobby(city);
   (city.landmarks || []).forEach((lm, i) => {
+    if(lobby&&lobby.index===i){
+      const concourse=buildConcourse(lobby);
+      placed.concourse=concourse;
+      placed.add(i);placed.shapes.push(concourse.shape);
+      scene.add(concourse.root);
+      return;
+    }
     if(arch&&arch.index===i){
       const station=buildArch(arch);
       city.island.sconce=sconce;
