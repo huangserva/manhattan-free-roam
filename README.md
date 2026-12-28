@@ -10,6 +10,10 @@
 | :---: | :---: | :---: |
 | ![骑手拿着头版印有上一站故事的卷报](docs/island/perry-delivery.webp) | ![住户从门厅出来，沿着台阶走下来](docs/island/perry-reader.webp) | ![收到早报的住户举手向你致意](docs/island/perry-door.webp) |
 
+[![在佩里街沿着一排停靠的汽车骑过，右手边是银色轿车和厢式货车](docs/island/fleet.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)
+
+[沿着路边慢慢骑](ISLAND.md#从一排停靠的汽车旁骑过)，能看到车窗映出的街景。路口的车减速、转弯时，留意它的尾灯。
+
 ### [借一圈风 · 哥伦布环岛](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=sail)
 
 今晚是西奥在喷泉值班的最后一晚。他折好了一条纸船，正等着起风。

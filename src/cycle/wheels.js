@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { COMMON,env } from '../shaders.js';
 
-// Close detail for the actual Tripo fleet. The four corners of every
+// Close detail for the five everyday body styles. The four corners of every
 // vehicle share this indexed unit-radius assembly and one instanced draw.
 // +X faces out. The left wheel is turned around Y rather than reflected,
 // keeping normals, winding and the direction of rolling consistent.

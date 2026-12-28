@@ -1059,7 +1059,7 @@ async function boot() {
     if(y<5||p.cycling)for(const c of traffic.cars)if((c.x-x)**2+(c.z-z)**2<range*range)localParked.push(c);
     return localParked;
   };
-  p.carTypes=CAR_TYPES;
+  p.carTypes=cars.sizes;
   p.tops = tops;
   p.surfaces = new Surfaces(city.roads);
   // Preserve links to the original Christmas tree and the aerial start.

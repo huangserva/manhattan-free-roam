@@ -1,6 +1,6 @@
 // Check the registration faces on the same merged geometry rendered in game.
 // The first hit must be a flat plate, from ahead AND across the nearest lane.
-// The centre of the pad must reach into the original Tripo bumper / tailgate.
+// The centre of the pad must reach into the underlying bumper / tailgate.
 ()=>{
   const {cars,THREE:T}=window.__game;
   const ray=new T.Raycaster(),mat=new T.MeshBasicMaterial({side:T.DoubleSide});

@@ -35,6 +35,7 @@ export class Vehicle {
     let vf = this.vx * sin - this.vz * cos; // along the nose
     let vr = this.vx * cos + this.vz * sin; // sideways
 
+    this.braking=!!input.handbrake || (input.f<0 && vf>.07) || (input.f>0 && vf<-.07);
     const top = input.boost ? TOP_BOOST : TOP;
     if (input.f > 0) vf += (vf < 0 ? 24 : (input.boost ? 15 : 10) * Math.max(0, 1 - vf / top)) * dt;
     else if (input.f < 0) vf -= (vf > 0.5 ? 26 : 7 * Math.max(0, 1 + vf / REVERSE)) * dt;

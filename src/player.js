@@ -464,8 +464,16 @@ export class Player {
       const t=this.carTypes[v.type],b=v.y||0;
       if(!t||b>=high||b+t.h<=low)continue;
       const c=Math.cos(v.h),s=Math.sin(v.h),px=x-v.x,pz=z-v.z;
-      const dx=Math.max(Math.abs(px*c+pz*s)-t.w/2,0),dz=Math.max(Math.abs(px*s-pz*c)-t.len/2,0);
-      if(dx*dx+dz*dz>.34*.34)continue;
+      const side=Math.abs(px*c+pz*s),along=pz*c-px*s;
+      const dx=Math.max(side-t.w/2,0),dz=Math.max(Math.abs(along)-t.len/2,0);
+      if(dx*dx+dz*dz>.34*.34){
+        // Test the small mirror pod only at its own height and longitudinal
+        // position. Enlarging the whole car would close narrow cycle gaps.
+        const pod=t.mirror;
+        if(floor||!pod||high<b+pod.centre-.104||low>b+pod.centre+.104)continue;
+        const X=Math.max(0,side-pod.x-.119),Z=Math.max(0,Math.abs(along-pod.stalk+.037)-.082);
+        if(X*X+Z*Z>.34*.34)continue;
+      }
       if(!floor)return true;
       if(b+t.h<=high)top=Math.max(top,b+t.h);
     }

@@ -6,6 +6,12 @@
 
 ![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
 
+## 从一排停靠的汽车旁骑过
+
+[佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)右边停着轿车、送货的厢式货车和黄色出租车。放慢速度，侧头留意街对面的窗户怎样从车窗上滑过去。按 `T` 切换昼夜，在路口看转弯的车打灯，跟车时可以看见刹车灯亮起。
+
+五种日常车辆改用分件车壳。19.5 米以内使用近景网格，稍远换用每辆不超过 2,000 个三角面的网格，更远继续使用街道远景。转向灯由实际转弯触发，只提示已经发生的动作。车身会随加减速和转弯俯仰、侧倾，轮轴和接地仍按游戏中的底盘计算。悬架是视觉近似，车窗反光和座椅纵深由着色器模拟，不能从驾驶座观察完整内饰。
+
 ## 借一圈风
 
 [去喷泉边](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=sail) · [Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=sail)

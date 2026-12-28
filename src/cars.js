@@ -15,7 +15,8 @@ import {settleKerb,distinctSpaces} from './island/parallel-parking.js';
 import {streetProbe} from './cycle/street-probe.js';
 import {wheelBatch} from './cycle/wheels.js';
 import {fitTrim,carMark} from './midtown/coachwork.js';
-import { flatMaterial, glowMaterial, carMaterial } from './shaders.js';
+import { flatMaterial, glowMaterial, carMaterial, env } from './shaders.js';
+import {balance} from './coach/balance.js';
 
 // Model space: the car faces -z, sits on y = 0, and is centred on x and z.
 export const CAR_TYPES = {
@@ -235,25 +236,30 @@ const place = (c) => {
   return m4.setPosition(c.x, c.y || 0, c.z);
 };
 
+function batch(scene,geometry,material){
+  const mesh=new THREE.InstancedMesh(geometry,material,CAP);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.setColorAt(0,tint.setRGB(1,1,1));
+  mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  mesh.count=0;
+  mesh.frustumCulled=false;
+  scene.add(mesh);
+  return mesh;
+}
+
 export class Cars {
   constructor(scene, context) {
     this.probe = streetProbe(context);
     this.scene = scene;
     this.material = flatMaterial();
+    this.sizes={...CAR_TYPES};
     this.models = {};
     this.dynamic = {};
     for (const type of Object.keys(CAR_TYPES)) {
       this.models[type] = { hi: standIn(type, true), lo: standIn(type, false), material: this.material };
       const pair = {};
       for (const lod of ['hi', 'lo']) {
-        const mesh = new THREE.InstancedMesh(this.models[type][lod], this.material, CAP);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        mesh.setColorAt(0, tint.setRGB(1, 1, 1));
-        mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-        mesh.count = 0;
-        mesh.frustumCulled = false;
-        scene.add(mesh);
-        pair[lod] = mesh;
+        pair[lod]=batch(scene,this.models[type][lod],this.material);
       }
       this.dynamic[type] = pair;
     }
@@ -282,8 +288,27 @@ export class Cars {
       return [];
     }
     const loaded = [];
+    // The street fleet now uses individually pressed doors, curved glass,
+    // corner lenses and actual wheel wells. Keep the legacy models available
+    // for older deployments if the optional chunk fails to arrive.
+    let fleet;
+    try { fleet=await import('./coach/factory.js'); }
+    catch(err){console.warn('Street fleet offline:',err.message);}
     for (const [type, cfg] of Object.entries(manifest)) {
       if (!CAR_TYPES[type]) continue;
+      if(fleet?.pressedCar(type,cfg.file)){
+        try{
+          const body=fleet.install(type,CAR_TYPES[type],CAP);
+          const middle=fleet.install(type,CAR_TYPES[type],CAP,true);
+          Object.assign(this.models[type],body,{middle});
+          this.sizes[type]={...CAR_TYPES[type],mirror:body.hi.userData.mirror};
+          this.dynamic[type].middle=batch(this.scene,middle.hi,middle.hiMaterial);
+          const mesh=this.dynamic[type].hi;
+          mesh.geometry=body.hi;mesh.material=body.hiMaterial;
+          loaded.push(type);
+          continue;
+        }catch(err){console.warn('Fallback for '+type+':',err.message);}
+      }
       try {
         const gltf = await loadModel(base + cfg.file);
         const { geo, map } = normalise(gltf.scene, CAR_TYPES[type], cfg.flip);
@@ -395,7 +420,10 @@ export class Cars {
   // cars: [{ type, tint, x, y, z, h }], re-uploaded every frame.
   drawDynamic(cars, cam, night, visible) {
     this.probe(cam);
-    for (const pair of Object.values(this.dynamic)) pair.hi.count = pair.lo.count = 0;
+    for(const pair of Object.values(this.dynamic)){
+      pair.hi.count=pair.lo.count=0;
+      if(pair.middle)pair.middle.count=0;
+    }
     this.wheels.begin();
     let lamps = 0;
     for (const c of this.closeList.length ? cars.concat(this.closeList) : cars) {
@@ -405,7 +433,9 @@ export class Cars {
         if (!visible(c, lit ? Math.max(26, CAR_TYPES[c.type].len * 4 + .5) : bodyRange[c.type])) continue;
       }
       const close = d2 < NEAR * NEAR;
-      const mesh = this.dynamic[c.type][close ? 'hi' : 'lo'];
+      const model=this.models[c.type];
+      const reduced=close && model.middle && d2>19.5*19.5;
+      const mesh = this.dynamic[c.type][close ? (reduced?'middle':'hi') : 'lo'];
       if (mesh.count >= CAP) continue;
       const paint = close && this.models[c.type].ownColour ? UNPAINTED : c.tint;
       place(c);
@@ -415,7 +445,10 @@ export class Cars {
         const parked = this.closeSet.has(c);
         const axle = mesh.material.uniforms.uAxle.value;
         const wheels = axle.z > 0 && this.wheels.place(c, m4, axle, d2, parked);
-        carMark(this.models[c.type].plates, mesh.count, c, !c.dark && !parked, wheels);
+        const {plates,motion}=reduced?model.middle:model;
+        const running=!c.dark&&!parked;
+        carMark(plates,mesh.count,c,running,wheels);
+        if(motion)balance(motion,mesh.count,c,running,env.uTime.value);
       }
       mesh.count++;
       if (night > 0.02 && !c.dark && !this.closeSet.has(c) && lamps < CAP * 2) { // (parked cars stand dark)
@@ -424,12 +457,15 @@ export class Cars {
         this.lights.setMatrixAt(lamps++, m4.multiply(s4.makeScale(t.w, Math.min(t.h / 1.45, 1.5), t.len)));
       }
     }
-    for (const pair of Object.values(this.dynamic))
-      for (const mesh of [pair.hi, pair.lo]) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
+    for(const group of Object.values(this.dynamic))for(const mesh of Object.values(group)){
+      if(!mesh.count)continue;
+      const {aRoad,balance}=mesh.geometry.attributes;
+      for(const attribute of [mesh.instanceMatrix,mesh.instanceColor,aRoad,balance]){
+        if(!attribute)continue;
+        attribute.clearUpdateRanges();attribute.addUpdateRange(0,mesh.count*attribute.itemSize);
+        attribute.needsUpdate=true;
       }
-    for(const m of Object.values(this.models))if(m.plates)m.plates.needsUpdate=true;
+    }
     this.wheels.end();
     if (lamps) this.surfaceLamp.needsUpdate = true;
     this.lights.count = lamps;

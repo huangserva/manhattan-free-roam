@@ -13,7 +13,7 @@ const sockets = {
 };
 // Hub centres measured after normalise(): front Z, rear Z, tyre radius,
 // half track. These five shapes have the same sockets in both car packs.
-const axles={
+export const axles={
   sedan:[-1.272,1.321,.322,.727],suv:[-1.431,1.431,.354,.746],
   taxi:[-1.366,1.266,.326,.699],pickup:[-1.614,1.428,.355,.727],
   van:[-1.362,1.362,.332,.737]
@@ -99,7 +99,7 @@ function registration(){
 
 export function fitTrim(type,model,capacity){
   const spec=sockets[type];if(!spec || typeof document==='undefined')return;
-  model.hi=bracket(model.hi,type,spec);
+  if(!model.hi.hasAttribute('aPanel'))model.hi=bracket(model.hi,type,spec);
   if(!model.hi.hasAttribute('aPanel'))return;
   const attr=new InstancedBufferAttribute(new Float32Array(capacity*2),2);
   attr.setUsage(DynamicDrawUsage);model.hi.setAttribute('aRoad',attr);
@@ -121,7 +121,7 @@ export function carMark(attr,i,c,running,wheels=false){
   attr.setXY(i,ids.get(c)+(wheels?32:0),running?1:0);
 }
 
-export const trimFragment=`
+export const registrationFragment=`
   uniform vec4 uTrim,uAxle,uHead,uTail,uLensFit;
   uniform sampler2D uPlates;
   varying vec3 vRoad;
@@ -144,6 +144,9 @@ export const trimFragment=`
     vec4 decal=texture2D(uPlates,uv);
     return mix(col,decal.rgb*lighting,inkBox(st)*decal.a);
   }
+`;
+
+export const trimFragment=registrationFragment+`
   // Tint only the sheet metal on the originally white vehicles. Dark parts
   // include glass and rubber. The generated pickup also has pale tyres and
   // a pale windscreen, so isolate those by the two measured hub positions.

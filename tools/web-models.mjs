@@ -1,3 +1,4 @@
+import {pressedCar} from "../src/coach/range.js";
 // Vite production builds only. Keep the source GLBs intact for editing, export and fallback.
 // Each pack is a sequence of self-contained GLBs. Its offsets travel with the hashed JS.
 import { createHash } from 'node:crypto';
@@ -65,6 +66,8 @@ export function webModels() {
         return io.writeBinary(doc);
       }
 
+      // The original five GLBs stay at their public URLs as a fallback.
+      // Don't queue and decompress them before drawing a code-built fleet.
       for (const kind of ['landmarks', 'cars', 'people', 'xmas']) {
         const dir = join('public/models', kind);
         let files;
@@ -74,7 +77,10 @@ export function webModels() {
           } else {
             const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
             manifests[kind] = manifest;
-            files = Object.values(manifest).flatMap(c => [c.file, c.far, c.base, ...Object.values(c.clips || {})]).filter(Boolean);
+            files = Object.entries(manifest).flatMap(([id,c]) => {
+              const local=kind==='cars' && pressedCar(id,c.file);
+              return [local?null:c.file,c.far,c.base,...Object.values(c.clips||{})];
+            }).filter(Boolean);
           }
         } catch (e) {
           if (e.code === 'ENOENT') continue; // optional model sets
