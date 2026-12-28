@@ -2,7 +2,7 @@
 // screens and air conditioners. Placement is tied to the actual window
 // grid. Upper-floor decorations are omitted on the fire stair flight.
 import {friezeClearance} from './row-levels.js';
-import {muted,mixSeed,houseKey,housePaint,sunburst} from './stonework.js';
+import {muted,mixSeed,houseKey,housePaint,houseSurface,sunburst} from './stonework.js';
 
 const dark=0x292b28,ash=0x484c46;
 const pair=[-1,1];
@@ -62,10 +62,54 @@ function valance(g,x,y,w,trim,arch){
   }
 }
 
+// A return at each jamb casts a narrow line at an oblique view.
+// Keep the existing sash footprint, shutters and stair landings free.
+// The height of each cap is measured from the head of its real opening.
+export function surround(g,x,w,bay,lo,hi,top,trim,kind,family,k,code){
+  if(hi+.303>=top-friezeClearance||bay-w<.61||lo<.32)return;
+  const stone=kind===2||kind===1;
+  const shutter=family===2||family===6;
+  const cap=(k===0&&family!==3)||(k===1&&family<5);
+  const high=muted(trim,1.077),ink=muted(trim,.714);
+  if(stone&&!shutter&&k<3){
+    const deep=kind===2?.164:.124;
+    // End blocks, recessed architrave and an inner stop. The return
+    // rises to the lintel, not into the cornice or the balcony floor.
+    for(const s of pair){
+      const u=x+s*(w*.5+.113);
+      g.box(u,(hi+lo)*.5,deep,.135,hi-lo,deep-.004,trim,15);
+      g.face(u-s*.056,(hi+lo)*.5,deep+.005,.019,hi-lo,high);
+      g.face(u+s*.053,(hi+lo)*.5,deep+.006,.016,hi-lo,ink);
+      g.box(u,lo+.062,deep+.024,.159,.134,deep+.016,trim,15);
+    }
+    if(!cap){
+      g.box(x,hi+.095,deep+.026,w+.37,.171,deep+.022,trim,15);
+      g.box(x,hi+.192,deep+.077,w+.438,.051,deep+.072,high,15);
+      if(kind===1||k===0)g.box(x,hi+.141,deep+.109,.176,.236,deep+.094,trim,15);
+    }
+    g.box(x,lo-.062,deep+.065,w+.393,.126,deep+.058,trim,15);
+    g.face(x,lo-.142,.034,w+.36,.064,ink,15);
+  }else if(!cap&&!shutter&&(code>>>16)%3!==0){
+    // A jack arch over a rectangular opening. The two halves are raked
+    // in opposite directions and tuck under a centred keystone.
+    const half=.5*w+.086;
+    g.box(x,hi+.109,.144,2*half,.188,.136,ink,15);
+    for(const s of pair){
+      const step=(half-.072)/4;
+      for(let j=0;j<4;j++){
+        const start=s*(.072+j*step)+(s<0?-step:0);
+        g.quad(x+start+.006,hi+.016,.157,step-.012,0,0,.042*s,.183,0,
+          muted(trim,j%2?.928:1),15);
+      }
+    }
+    g.box(x,hi+.137,.196,.174,.248,.134,high,15);
+  }
+}
+
 export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight,loft=false){
   if((b.st||0)>1||w<.85||hi>21)return;
   const g=B.g,code=houseKey(b,idx),key=mixSeed(code^Math.imul(i+1,2311)^Math.imul(k+1,8941)^idx);
-  const [,trim,,,sash,iron]=housePaint(b,idx);
+  const [wall,trim,,,sash,iron]=housePaint(b,idx);
   const edge=bay-w;
   let arched=false;
   if(residential&&hi+.493<top-friezeClearance){
@@ -82,6 +126,7 @@ export function dressWindow(B,b,idx,i,k,x,w,bay,lo,hi,top,residential,flight,lof
     }else if((k===0&&family!==3)||(k===1&&family<5)){
       valance(g,x,hi,w,trim,family===0||family===4);
     }
+    if(!flight&&!arched)surround(g,x,w,bay,lo,hi,top,trim,houseSurface(wall),family,k,code);
     if(!flight&&k===0&&(family===5||family===8)){
       ironwork(g,x,lo+.011,w+.19,iron);
     }else if(k===0&&family===1){

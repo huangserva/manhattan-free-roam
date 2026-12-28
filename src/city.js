@@ -8,7 +8,7 @@ import { roadEdge, lampsAlong, lampSites } from './island/kerbs.js';
 import { callSheet } from './neighbours/places.js';
 import { loftPaint, orderOf } from './island/lofts.js';
 import { isRowHome } from './island/porches.js';
-import { housePaint, frontsOn, firstBay } from './island/stonework.js';
+import { housePaint, houseSurface, frontsOn, firstBay } from './island/stonework.js';
 import { address } from './midtown/sites.js';
 import { L } from './lang.js';
 import * as THREE from 'three';
@@ -95,13 +95,14 @@ function addBuilding(b, o, street=true) {
       function quad(t0,t1,lo,hi,unit=0){
         const id=o.pos.length/3;
         const tint=unit?housePaint(b,unit)[0]:exterior;
+        const finish=row?code+64*houseSurface(tint):code;
         const X=x0+t0*dx,Z=z0+t0*dz,U=x0+t1*dx,V=z0+t1*dz;
         o.pos.push(X,lo,Z,U,lo,V,U,hi,V,X,hi,Z);
         o.uv.push(t0*bays,lo,base,top,t1*bays,lo,base,top,t1*bays,hi,base,top,t0*bays,hi,base,top);
         for(let k=0;k<4;k++){
           o.nor.push(nx,0,nz);
           o.col.push(tint>>16,(tint>>8)&255,tint&255);
-          o.info.push(seed,0,glass,code);
+          o.info.push(seed,0,glass,finish);
           o.b.push(crownTop,bays?len/bays:len);
         }
         o.idx.push(id,id+2,id+1,id,id+3,id+2);

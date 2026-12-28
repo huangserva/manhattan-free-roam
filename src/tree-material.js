@@ -29,9 +29,9 @@ const instances = /* glsl */ `
       // Ginkgos turn yellow, oaks copper and the last planes keep a
       // few green crowns. Both LODs use exactly the same keyed hue.
       float t=aTone.z;
-      vec3 gold=vec3(.662,.484,.268),lemon=vec3(.674,.567,.317);
-      vec3 rust=vec3(.475,.227,.165),ochre=vec3(.539,.351,.234);
-      vec3 olive=vec3(.387,.402,.216),copper=mix(ochre,rust,t);
+      vec3 gold=vec3(.733,.559,.273),lemon=vec3(.721,.65,.319);
+      vec3 rust=vec3(.566,.308,.194),ochre=vec3(.638,.474,.232);
+      vec3 olive=vec3(.437,.464,.25),copper=mix(ochre,rust,t);
       vec3 plane=mix(mix(olive,gold,smoothstep(.16,.57,t)),copper,smoothstep(.57,.97,t));
       vec3 late=kind==3?mix(gold,lemon,t):kind==2?copper:
         kind==4?mix(ochre,gold,t):kind==1?mix(olive,lemon,t):plane;
@@ -54,7 +54,7 @@ const lighting = /* glsl */ `
     float incidence = dot(n, uSunDir);
     vec3 ambient = mix(uGndCol, uSkyCol, 0.5 + 0.5 * n.y);
     // Thin leaves transmit some sunlight at grazing and back-facing angles.
-    vec3 transmission = uSunCol * vec3(0.64, 0.77, 0.36) * (0.065 + 0.21 * max(0.0, -incidence));
+    vec3 transmission = uSunCol * vec3(0.64, 0.77, 0.36) * (0.105 + 0.30 * max(0.0, -incidence));
     // (street lamps at night reach the leaves from below and beside, whichever way they face)
     return base * (ambient + uSunCol * max(0.0, incidence) * shadow + transmission * (0.57 + 0.43 * shadow) + streetLight(wp, vec3(0.0, 0.3, 0.0)));
   }

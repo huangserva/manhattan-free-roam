@@ -18,7 +18,7 @@ export class BlockBatch {
   frame(x,z,ux,uz){this.x=x;this.z=z;this.a=ux;this.b=uz;}
   // In local metres, the x axis runs to the right as you face the shop,
   // y is up, and +z is the outward normal of the actual footprint edge.
-  quad(x,y,z,dx,dy,dz,ex,ey,ez,col,id=0){
+  quad(x,y,z,dx,dy,dz,ex,ey,ez,col,id=0,u0=0){
     if(this.count+4>this.size)this.grow();
     const {a,b,p,n,rgb,attrib}=this;
     const X=this.x+a*x-b*z,Z=this.z+b*x+a*z;
@@ -31,11 +31,11 @@ export class BlockBatch {
       p[j]=X+u*U+v*S;p[j+1]=y+u*dy+v*ey;p[j+2]=Z+u*V+v*T;
       n[j]=Math.round(nx*scale);n[j+1]=Math.round(ny*scale);n[j+2]=Math.round(nz*scale);
       rgb[j]=col>>16;rgb[j+1]=col>>8;rgb[j+2]=col;
-      attrib[j]=u;attrib[j+1]=v;attrib[j+2]=id;
+      attrib[j]=u+u0;attrib[j+1]=v;attrib[j+2]=id;
     }
     this.count+=4;
   }
-  face(x,y,z,w,h,col,id){this.quad(x-w/2,y-h/2,z,w,0,0,0,h,0,col,id);}
+  face(x,y,z,w,h,col,id,u0=0){this.quad(x-w/2,y-h/2,z,w,0,0,0,h,0,col,id,u0);}
   top(x,y,z,w,d,col,id){this.quad(x-w/2,y,z+d/2,w,0,0,0,0,-d,col,id);}
   // Horizontal capping stone on a three-sided projecting window.
   taperedTop(x,y,front,back,halfFront,halfBack,col){

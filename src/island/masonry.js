@@ -19,7 +19,7 @@ uniform float uWallDetail;
 ${agedPaint}
 // Project onto the actual wall plane. A vertical joint is only meaningful
 // on cut stone; the brick scan already includes its own bed and head joints.
-vec3 wornWall(vec3 base,vec3 at,vec3 outward,float range,bool brickwork,bool blocks){
+vec3 agedSurface(vec3 base,vec3 at,vec3 outward,float range,bool brickwork,bool blocks,float course){
   float coverage=uWallDetail*(1.-smoothstep(28.,84.,range));
   if(coverage<=.0)return base;
   vec3 right=vec3(outward.z,0.,-outward.x);
@@ -36,10 +36,37 @@ vec3 wornWall(vec3 base,vec3 at,vec3 outward,float range,bool brickwork,bool blo
     // in the red channel belongs to individual bricks, not random pixels.
     float grout=1.-smoothstep(.034,.128,scan.r-scan.g);
     vec3 variation=clamp((scan-vec3(.50,.40,.35))*1.97,vec3(-.47),vec3(.36));
-    coat=mix(base*(1.+variation),mix(base,vec3(.68,.622,.548),.71),grout*.86);
+    if(course==3.){
+      // A thin lime coat keeps the pits and bed joints of the old brick
+      // but has a much smaller colour difference between brick and grout.
+      float washcoat=.812+.383*dot(scan,vec3(.39,.42,.19));
+      coat=base*(washcoat-.094*grout);
+      relief*=.81;
+    }else{
+      coat=mix(base*(1.+variation),mix(base,vec3(.68,.622,.548),.71),grout*.86);
+    }
   }else{
     coat=base*(.28+scan*1.47);
-    if(blocks){
+    if(course==2.){
+      // Sawn brownstone. Wide recessed beds and hairline upright joints,
+      // lit along the projecting upper bevel in the same wall coordinates
+      // as the door surrounds. Normal and colour share one measured scan.
+      vec2 size=vec2(1.618,.498);
+      vec2 ij=wall/size;
+      ij.x+=.5*mod(floor(ij.y),2.);
+      vec2 hash=floor(ij);
+      vec2 f=fract(ij)*size,seam=min(f,size-f);
+      vec2 pix=clamp(.72*fwidth(wall),vec2(.001),vec2(.063));
+      vec2 recess=1.-smoothstep(vec2(.001,.005),vec2(.005,.014)+pix,seam);
+      float key=max(.422*recess.x,recess.y);
+      float lip=1.-smoothstep(.002,.007+pix.y,abs(size.y-f.y-.023));
+      float shade=1.-smoothstep(.007,.022+pix.y,abs(f.y-.018));
+      vec2 visibility=1.-smoothstep(vec2(.016),vec2(.061),pix);
+      float grain=.5*dot(scan,vec3(.32,.54,.14))+.757;
+      coat=base*(.956+.091*hash21(hash))*grain;
+      coat*=1.+(.156*lip-.146*shade-(.446+.133*sun.y)*key)*visibility.y;
+      relief*=.58;
+    }else if(blocks){
       const vec2 size=vec2(1.08,.383);
       vec2 ij=wall/size;
       ij.x+=.5*mod(floor(ij.y),2.);
@@ -56,5 +83,11 @@ vec3 wornWall(vec3 base,vec3 at,vec3 outward,float range,bool brickwork,bool blo
   float age=wash(wall)*(1.-.75*uSnow);
   coat*=max(.38,1.+.166*dirt+relief-.226*foot+age*(brickwork?.615:.805));
   return mix(base,coat,coverage);
+}
+vec3 wornWall(vec3 base,vec3 at,vec3 outward,float range,bool brickwork,bool blocks){
+  return agedSurface(base,at,outward,range,brickwork,blocks,0.);
+}
+vec3 wornHouse(vec3 base,vec3 at,vec3 outward,float range,float course){
+  return agedSurface(base,at,outward,range,course==0.||course==3.,course==1.,course);
 }
 `;

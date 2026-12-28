@@ -79,11 +79,11 @@ export const AUTUMN_SUN = V(-.615,.65,.365).normalize();
 // of a street. Pavement bounce and mist follow the season, not the HUD.
 const AFTERNOON={
   sunDir:AUTUMN_SUN,
-  sun:V(1.065,.902,.674),
-  sky:V(.505,.55,.636),
-  gnd:V(.445,.364,.331),
-  fog:V(.894,.851,.77),
-  zenith:V(.208,.462,.802),
+  sun:V(.981,.894,.767),
+  sky:V(.621,.68,.787),
+  gnd:V(.478,.412,.369),
+  fog:V(.884,.865,.838),
+  zenith:V(.264,.512,.812),
 };
 
 // The cloud layer is slow to work out and the same wherever it is seen (the sky dome, every pane of glass
@@ -440,7 +440,7 @@ export function buildingMaterial() {
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       attribute vec4 aUv;    // x: bays along the wall, y: height above ground (m), z, w: this tier's base and top (m)
-      attribute vec4 aInfo;  // x: per-building seed, y: 1 = roof, z: 1 = glass facade, w: style (+8 plant-floor screen, +16 Times Square screens, +32 row house), over 255
+      attribute vec4 aInfo;  // x: per-building seed, y: 1 = roof, z: 1 = glass facade, w: style (+8 plant-floor screen, +16 Times Square screens, +32 row house, +64*order or row finish), over 255
       attribute vec2 aB;     // x: the whole building's top (m), y: width of one bay (m)
       varying vec3 vWorld, vNormal, vColor;
       varying vec4 vUv4, vInfo;
@@ -548,6 +548,8 @@ export function buildingMaterial() {
         float frontKind = floor(code / 64.);
         code -= 64. * frontKind;
         float house = step(31.5, code);
+        float rowFinish = house * frontKind;
+        frontKind *= 1. - house;
         code -= 32.0 * house;
         float screens = step(15.5, code);
         code -= 16.0 * screens;
@@ -585,7 +587,7 @@ export function buildingMaterial() {
           vec3 wallCol = vColor * (0.93 + 0.14 * blotch);
           // brick courses or stone joints, close up
           float fine = clamp(1.0 - dist / 70.0, 0.0, 1.0);
-          if (fine > 0.0 && masonry > 0.5) {
+          if (fine > 0.0 && masonry > 0.5 && house < .5) {
             float brick = step(1.5, style) < 0.5 && vColor.r > vColor.g * 1.2 ? 1.0 : 0.0;
             vec2 bs = brick > 0.5 ? vec2(0.215, 0.075) : vec2(0.9, 0.45);
             vec2 bc = vec2(u * bayM, y) / bs;
@@ -597,7 +599,8 @@ export function buildingMaterial() {
           }
           if (masonry > .5 && dist < 85. && plant < .5 && abs(n.y)<.1) {
             bool fired = style < 1.5 && vColor.r > vColor.g * 1.125;
-            wallCol=wornWall(wallCol, vWorld, n, dist, fired, !fired);
+            wallCol=house>.5 ? wornHouse(wallCol,vWorld,n,dist,rowFinish)
+                              : wornWall(wallCol,vWorld,n,dist,fired,!fired);
           }
           // rain streaks under the top of masonry walls
           wallCol *= 1.0 - 0.1 * masonry * vnoise(vec2(u * bayM * 1.3, y * 0.05) + seed * 5.0) * smoothstep(top - 14.0, top, y);
@@ -683,6 +686,21 @@ export function buildingMaterial() {
               (1.-smoothstep(.04,.21+.735*r1,run.y))*step(.0,run.y);
             if(frontKind==1.)face*=1.+.68*wash(vec2(dot(vWorld,T),y))*coverage;
             face*=1.-streak*coverage*humid*body;
+          }
+          if(house>.5 && dist<62. && y>=gf){
+            // Contact shadow of the real sill and lintel projected on
+            // the shell. Measured in metres to stay the same size on a
+            // narrow bay or a tall parlour. Preserve the sash opening.
+            vec2 jamb=vec2(f.x-lo.x,hi.x-f.x)*bayM;
+            float outside=-min(jamb.x,jamb.y);
+            float drop=(lo.y-f.y)*fh;
+            float dressed=step(.5,rowFinish)*(1.-step(2.5,rowFinish));
+            float extrude=.08+dressed*.074;
+            float down=step(.0,drop)*(1.-smoothstep(.12,.29+extrude,drop))*(1.-smoothstep(extrude,.26+extrude,outside));
+            float edge=step(.0,outside)*(1.-smoothstep(.035,.084+extrude,outside))
+                      *box(f,vec2(0.,lo.y),vec2(1.,hi.y),aa);
+            float contact=max(down,edge*.76)*body;
+            face*=1.-(.38+.073*dressed)*contact*(1.-smoothstep(26.,59.,dist));
           }
           face *= ao * light;
           // the cornice: a pale band catching the light, a line of shadow under it

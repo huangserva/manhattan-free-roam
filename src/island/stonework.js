@@ -1,20 +1,51 @@
 // A whole house shares one set of materials, even when its street edge
 // crosses two streaming tiles. Keys describe styles, not real addresses.
 // Bed brick or field stone, trim, stair stone, door paint, sash, iron.
-const finishes = [
+// Four finishes share the city surface and the pedestrian-scale skin.
+// Door colours retain their original twelve-house sequence. A change
+// to the stone must not recolour a subscriber’s door on the paper route.
+// The first channel uniquely identifies the surface within these sets.
+const brick = [
   [0x9b503c,0xceb295,0x9b8370,0x29443c,0x23211e,0x23252a],
   [0x904d3e,0x9f775f,0x846457,0x342420,0xe7ded1,0x212425],
   [0xa25643,0xdac4a5,0xae9380,0x162f36,0xefe5cd,0x1a2124],
   [0x824939,0xc2a788,0x956f58,0x782f24,0x2c231d,0x1e2122],
-  [0x864431,0x925f48,0x916a54,0x181d25,0x241f1d,0x191f1f],
+  [0x824337,0x9e704f,0x916a54,0x181d25,0x241f1d,0x191f1f],
   [0x784135,0xa58871,0x826858,0x473127,0xede2c8,0x272325],
-  [0x844737,0xb18b74,0x9b806e,0x214444,0x282223,0x172727],
-  [0xada795,0xe8ddc4,0xa99c87,0x283a58,0x30323a,0x24292a],
-  [0xbab1a2,0xe2d5bf,0xb3a18f,0x29444e,0x222827,0x232724],
-  [0xa27251,0xd2ad84,0x896c5e,0x3f2421,0x272727,0x281d18],
-  [0x884b39,0xd8cdbd,0x937865,0x2a4e48,0xece0d1,0x152422],
-  [0x683d36,0xb29377,0x796358,0x752e2b,0xbdb6a2,0x171d23]
+  [0x944732,0xd3b499,0x9b806e,0x214444,0x282223,0x172727],
+  [0x884b39,0xd8cdbd,0x937865,0x283a58,0xece0d1,0x152422],
+  [0xa06d4f,0xd6bda5,0x836d5a,0x29444e,0x292425,0x1f2527]
 ];
+const limestone = [
+  [0xada795,0xe8ddc4,0xa99c87,0x3f2421,0x30323a,0x24292a],
+  [0xcac2b1,0xf8efd9,0xb3a18f,0x2a4e48,0x222827,0x232724],
+  [0xcdad87,0xe7cca6,0x987c65,0x752e2b,0x272727,0x281d18],
+  [0xb6997d,0xcdb296,0x9c8a79,0x29443c,0xf5eedc,0x1d1c1f],
+  [0xd5c5a7,0xf5edd9,0xab9982,0x342420,0x3c2e26,0x21221f]
+];
+const brownstone = [
+  [0x926649,0x865f47,0x815a41,0x162f36,0x1f1a18,0x241919],
+  [0x885e4c,0xa47c66,0x765345,0x782f24,0xd1c0ac,0x151b1d],
+  [0x754939,0x79503e,0x6c4a38,0x181d25,0x201a17,0x151b1d],
+  [0x8f6659,0x926b58,0x836050,0x473127,0x2d2324,0x171e20],
+  [0x9f7359,0xb2927e,0x976d51,0x214444,0xede2ce,0x241d19],
+  [0x785447,0x8b6954,0x826551,0x283a58,0x211f1e,0x18181b]
+];
+const limewash = [
+  [0xd7d6cd,0xe8ddcb,0xb0a08a,0x29444e,0x22272d,0x1a2020],
+  [0xafb6ae,0xe3deca,0x928c7c,0x3f2421,0x2c312f,0x2b2b2a],
+  [0xe5dbbf,0xf3e9d0,0xb9a789,0x2a4e48,0x213839,0x1c2124],
+  [0xbaa599,0xe5dcd1,0x927965,0x752e2b,0xe1d6c9,0x151a1e]
+];
+const masonry = [brick,limestone,brownstone,limewash];
+const finishes = masonry.flat();
+const surface = new Map(masonry.flatMap((rows,i)=>rows.map(([wall])=>[wall,i])));
+export const houseSurface=wall=>surface.get(wall)??0;
+
+// A finish can be carried by the spare high bits of a row facade or by
+// a constant UV offset on its porch quad. Preserve both local UV axes.
+export const wallOffset=wall=>2*houseSurface(wall);
+
 export function mixSeed(n){
   n=Math.imul(n^(n>>>16),0x7feb352d);
   n=Math.imul(n^(n>>>15),0x846ca68b);
@@ -34,7 +65,7 @@ export function houseKey(b,unit=0){
 }
 export function housePaint(b,unit=0){
   const base=houseKey(b);
-  // Both strides visit all twelve palettes before repeating.
+  // Both strides visit all twenty-four palettes before repeating.
   return finishes[(base+unit*((base>>>10)&1?7:5))%finishes.length];
 }
 
@@ -118,7 +149,12 @@ export function sunburst(B,x,y,w,trim,sash,seed,upper){
 }
 
 export function muted(col,t=.82){
-  return (Math.round((col>>16)*t)<<16)|(Math.round(((col>>8)&255)*t)<<8)|Math.round((col&255)*t);
+  // Highlighted limestone can exceed 255. Clamp before packing, otherwise
+  // one bright red channel wraps to black and the bevel turns cyan.
+  const r=Math.min(255,Math.round((col>>16)*t));
+  const g=Math.min(255,Math.round(((col>>8)&255)*t));
+  const b=Math.min(255,Math.round((col&255)*t));
+  return (r<<16)|(g<<8)|b;
 }
 // Profiles articulated at real storey heights. Shortening one of these
 // pieces must not move a window, the fire escape, or any collision.

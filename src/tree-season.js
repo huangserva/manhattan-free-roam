@@ -15,8 +15,14 @@ export const sprayGrowth = /* glsl */ `
       // Follow the sun into the open lane. Flatten the reach at its
       // outer limit so forks do not stretch beyond the measured gap.
       float reach = smoothstep(4.08, 7.42, p.y) * smoothstep(.08, 2.74, -side);
-      p.xz -= aWall.xy * (turn + aWall.w * reach);
-      p.y += .16 * turn - .106 * reach * aWall.w;
+      // A street crown reaches up first. Keep the lane open above the
+      // street and leave a notch of sky between trees on opposite kerbs.
+      // The tallest tips keep their original height in the skyline.
+      float arm = max(0., -side - .52);
+      float extra = reach * aWall.w;
+      float lift = smoothstep(.0, 2.6, arm) * smoothstep(1.7, 4.6, p.y);
+      p.xz -= aWall.xy * (turn + .394 * extra - .071 * arm);
+      p.y += .16 * turn + (.83*lift + .085*extra) * (1. - smoothstep(7., 12., p.y));
     }
     return p;
   }
@@ -29,10 +35,10 @@ export const sprayGrowth = /* glsl */ `
     // space so the remaining gaps never switch sides as a rider passes.
     float late = smoothstep(.38, .86, tone.z + .18 * tone.y);
     float sheltered = smoothstep(.09, .28, vigor);
-    float loss = late * (.31 - .17 * sheltered) + .074;
+    float loss = late * (.38 - .137 * sheltered) + .132;
     float bare = 1. - smoothstep(loss*.48,loss+.158,weight);
-    float retained = .496 + .313 * weight + .169 * vigor;
+    float retained = .475 + .251 * weight + .142 * vigor;
     float span = retained + (tone.w == 1. ? .09 : tone.w == 3. ? -.044 : 0.);
-    return min(1.,span * (1. - .74 * bare - .084 * late));
+    return min(1.,span * (1. - .86 * bare - .103 * late));
   }
 `;

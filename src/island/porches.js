@@ -1,6 +1,6 @@
 // A reversible layer over the OSM shells. Use the same BlockBatch, shadow
 // model, material and collision owner as the other street frontages.
-import {mixSeed as hash,houseKey,housePaint,fan,sunburst,muted,cornice,downpipe,climber} from './stonework.js';
+import {mixSeed as hash,houseKey,housePaint,houseSurface,wallOffset,fan,sunburst,muted,cornice,downpipe,climber} from './stonework.js';
 import {architrave,pairOfDoors,frenchWindows,leadedLight} from './parlour-craft.js';
 import {entranceRoof,hallLight,grille,doorFurniture} from './entrances.js';
 import {buildGardenRoom,gardenPlan} from './garden-room.js';
@@ -419,11 +419,14 @@ export function addPorch(B,b,width,gf,key,road,cover,city,openings,unit=0){
   const rise=n*riser;
   const start=g.count;
   const band=.243+.075*((look>>>4)%4);
-  const ashlar=(wall>>16)<1.125*((wall>>8)&255)||style===3;
+  // Some houses have a faced basement under the brick. Dressed sandstone
+  // continues down to its plinth, even when the door has an arch.
+  const finish=houseSurface(wall);
+  const ashlar=finish!==2&&(style===3||finish===1&&style===1);
   const canted=bay>=2.276&&room>=bayDepth+.042&&(s>>>9)%7<4;
   const garden=centre||canted?null:gardenPlan(B,s,slots,bay,side,room,
     (u,w,d,h)=>space(B,city,u,w,d,h));
-  g.face(0,gf*.5,.039,w,gf,ashlar?cap:wall,ashlar?10:16);
+  g.face(0,gf*.5,.039,w,gf,ashlar?cap:wall,ashlar?10:16,ashlar?0:wallOffset(wall));
   g.box(0,band*.5,.109,w,band,.104,cap,15);
   if(style===1||style===3){
     g.face(0,gf-.249,.052,w,.105,muted(cap,.52),15);

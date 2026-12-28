@@ -118,3 +118,33 @@ test('A stopped bus finishing its turn does not pin a pedestrian inside its foot
   }
   assert.ok(clearance(person,car)>.32);
 });
+
+// Local survey from the last stretch of Perry. At this angle there is
+// room behind the parked sedan but no straight step to the sidewalk.
+test('a walker caught between the waiting truck and kerbside cars rounds the end of the row',()=>{
+  const cars=[
+    {x:-1522.82358,z:2297.81276,type:'truck',h:Math.acos(.189056),de:{},v:0},
+    {x:-1523.43592,z:2301.11553,type:'van',h:Math.acos(.21725),chunk:{}},
+    {x:-1516.66504,z:2299.77839,type:'sedan',h:Math.acos(.13924),chunk:{}}
+  ];
+  const world={hitPoint:()=>false};
+  const v=new WalkVehicles();
+  const point={x:-1518.184,z:2298.658,y:0};
+  const home={x:-1522.238,z:2302.437,y:0,h:-1.765};
+  for(const hz of [20,30,60]){
+    const dt=1/hz,p={...point},m={route:{edge:{kind:1}},s:21,pace:1.67685,side:2.8};
+    v.update({nearVehicles:()=>cars,carTypes:CAR_TYPES},point,80,dt);
+    let tick=0;
+    for(;tick<13*hz&&Math.hypot(p.x-home.x,p.z-home.z)>.38;tick++){
+      const pose={...home};
+      m.s+=dt*m.pace;
+      p.crossing=v.crossing(p);
+      steerWalker(world,null,p,m,pose,dt,1-Math.exp(-14*dt),v);
+      assert(Math.hypot(p.x-pose.x,p.z-pose.z)<=dt*(m.pace+.8)+.00001);
+      assert(!v.blocked(pose.x,0,pose.z,.34));
+      p.x=pose.x;p.z=pose.z;
+    }
+    assert(tick<13*hz,[hz,p.x,p.z].join(' '));
+    assert(!v.crossing(p));
+  }
+});

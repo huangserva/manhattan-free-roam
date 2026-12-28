@@ -100,7 +100,11 @@ export function porchAtlas(){
 
 export const porchSurface=`
       else if(id==10. || id==16. || id==15.){
-        col=light*wornWall(dye,wp,n,dist,id==16.,id==10.);
+        if(id==16.){
+          float course=floor(q.x*.5+.1);
+          p.x-=course*2.;
+          col=light*wornHouse(dye,wp,n,dist,course);
+        }else col=light*wornWall(dye,wp,n,dist,false,id==10.);
         if(id!=15.){
           col*=.68+.32*smoothstep(0.,.082,q.y);
           col*=.84+.16*smoothstep(.0,.081,.5-abs(p.x));

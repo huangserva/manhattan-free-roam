@@ -1,7 +1,7 @@
 // A projecting, flat-roofed parlour with a return window facing the stoop.
 // Only use space between the mapped shell and the clear sidewalk. No change
 // to the house footprint, upstairs bays, door, treads or position of a reader.
-import {mixSeed,muted} from './stonework.js';
+import {mixSeed,muted,wallOffset} from './stonework.js';
 
 const both=[-1,1];
 const apron=.249;
@@ -52,7 +52,7 @@ export function buildGardenRoom(B,plan,palette,base,drawWindow,stone){
     const j=s<0?left:right;
     const origin=d*.5+.02;
     g.frame(x+a*j-b*origin,z+b*j+a*origin,s*b,-s*a);
-    g.face(0,h*.5,0,d+.04,h,skin,stone?15:16);
+    g.face(0,h*.5,0,d+.04,h,skin,stone?15:16,stone?0:wallOffset(skin));
     if(s===side&&d>=.97)sidelights(g,base,d,palette,seed);
     else{
       const v=muted(cap,.86);
@@ -60,7 +60,7 @@ export function buildGardenRoom(B,plan,palette,base,drawWindow,stone){
     }
   }
   g.frame(x,z,a,b);
-  g.face(u,h*.5,d+.039,w,h,skin,stone?10:16);
+  g.face(u,h*.5,d+.039,w,h,skin,stone?10:16,stone?0:wallOffset(skin));
   const band=Math.min(.439,base-.568);
   g.box(u,band*.5,d+.093,w+.079,band,d+.077,cap,15);
   g.box(u,band+.027,d+.115,w+.105,.063,d+.075,trim,15);

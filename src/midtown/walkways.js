@@ -1,5 +1,6 @@
 // Keep the original path and its crossing schedule. Bend the last metre
 // around a piece of furniture instead of replacing the whole mapped walk.
+import {leaveTraffic} from './rejoin.js';
 import {walkingGap} from '../cycle/clearance.js';
 
 const tile = 12;
@@ -240,6 +241,7 @@ export function steerWalker(world, player, person, m, pose, dt, ease, vehicles, 
       return;
     }
   }
+  if(close&&(m.escape||person.crossing)&&leaveTraffic(person,m,pose,dt,clear,swept))return;
   if (!swept(X,Z)) {
     m.nextProbe = 0;
     m.detour = true;
