@@ -1,4 +1,5 @@
 import {L} from '../lang.js';
+import {crossing} from './spray-game.js';
 import {regatta} from './circle-game.js';
 import {watchmaker} from './iron-hour.js';
 import {matinee} from '../matinee/run.js';
@@ -98,11 +99,12 @@ export function islandGame(ctx){
   const asking=()=>!!atlas&&!sail?.active&&!coffee?.active&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
     !locals.subject&&!paperView.stage&&!locals.album.active;
   const sail=regatta(ctx,storage,go,asking);
+  const spray=crossing(ctx,storage,go,asking);
   const clock=ctx.prow&&watchmaker(ctx,locals,asking);
   const byRack=()=>asking()&&!!locals.album.cover&&atPaperBox(player,cycle,locals.stands.near,sight);
   const bySeller=()=>asking()&&!!locals.list.length&&!lantern?.visible&&news.at();
   const trainCount=()=>railway&&asking()?railway.count():-1;
-  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee,clock,sail);
+  const panel=streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee,clock,sail,spray);
   const printMarks=streetInk(ctx.scene,journal,book.ink);
   const lines=markers(ctx.scene);
   const active=()=>ctx.player.active&&!ctx.player.flying&&player.mode!=='sleigh';
@@ -147,7 +149,7 @@ export function islandGame(ctx){
   // Travelling, making a detour or trying a course never forfeits a stamp.
   // A paid-off leg remains active until the player leaves or switches jobs.
   function resetRoute(){
-    partner.stop();route.cancel();news.clear();coffee?.clear();sail?.clear();
+    partner.stop();route.cancel();news.clear();coffee?.clear();sail?.clear();spray?.clear();
     trial=null;hunt=null;nav.setDestination(null);
   }
   function cancel(){resetRoute();}
@@ -326,6 +328,7 @@ export function islandGame(ctx){
   }
   function command(code){
     if(code==='KeyI'&&atlas){
+      if(spray?.fresh){atlas.open('spray');return true;}
       if(sail?.fresh){atlas.open('boat');return true;}
       if(coffee?.fresh){atlas.open('ticket');return true;}
       const rail=railway?.fresh&&locals.album.cover?.site.kind==='rail';
@@ -349,7 +352,7 @@ export function islandGame(ctx){
         if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
         if(railway&&asking()&&railway.ring(locals))return true;
         if(sail?.ring()||sail?.active)return true;
-        if(clock?.ring())return true;
+        if(clock?.ring()||spray?.ring())return true;
         const wave=subscriber.ring();
         const visit=wave&&paperView.stage==='hello'&&!trial&&!hunt&&!book.task;
         if(visit)paperView.greeting(locals.album.cover);
@@ -400,6 +403,7 @@ export function islandGame(ctx){
     timed(dt);
     coffee?.update(dt,valid,asking()&&!lantern?.visible);
     sail?.update(dt,valid);
+    spray?.update(dt,valid,asking()&&!lantern?.visible&&!paperView.busy&&!buskerView.busy);
     if(trial||route.active||coffee?.active||sail?.active)messenger.stop();
     partner.update(dt,trial,valid);
     if(!trial&&!route.active&&!coffee?.active&&!sail?.active)messenger.update(dt,valid);
@@ -424,7 +428,12 @@ export function islandGame(ctx){
       nightNow(0);weather(false,true);
       return race(courses.find(c=>c.id==='park'),true);
     },
-    route,cinema,news,railway,stages,coffee,clock,sail,
+    route,cinema,news,railway,stages,coffee,clock,sail,spray,
+    splash(id){
+      if(!spray||book.task||route.active||trial||hunt||!spray.start(id))return false;
+      nightNow(0);weather(false,true);
+      return true;
+    },
     regatta(){
       if(!sail||book.task||route.active||trial||hunt||!sail.start())return false;
       nightNow(1);weather(false,true);
@@ -481,6 +490,6 @@ export function islandGame(ctx){
     atlas=createAtlas(ctx,api);
     doc.classList.add('has-island');
   }
-  window.addEventListener('pagehide',()=>{locals.album.finish();book.flush();});
+  window.addEventListener('pagehide',()=>{locals.album.finish();spray?.develop();book.flush();});
   return api;
 }

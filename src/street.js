@@ -412,7 +412,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     if (!sq) squares.set(k, (sq = { x: (Math.floor(x / CHUNK) + 0.5) * CHUNK, z: (Math.floor(z / CHUNK) + 0.5) * CHUNK, items: [], buildings: [], meshes: null }));
     return sq;
   };
-  const bounds={},racks=[],kiosks=[];
+  const bounds={},racks=[],kiosks=[],hydrants=[];
   const stand = (item) => {
     if(city.island?.grid.reserved(item.x,item.z,1.2))return;
     if(city.island&&median(item.x,item.z,.8))return;
@@ -428,6 +428,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     const {piece,x,z,ux,uz}=item, field=colliders.contacts;
     if(piece==='newsboxes')racks.push(item);
     if(piece==='newsstand')kiosks.push(item);
+    if(piece==='hydrant')hydrants.push(item);
     if(item.garland){
       const X=x+ux*item.d,Z=z+uz*item.d;
       take(X,Z,.58);
@@ -886,7 +887,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   const last = new THREE.Vector3(1e9, 0, 1e9);
   return {
     group,
-    stats,racks,kiosks,
+    stats,racks,kiosks,hydrants,
     // The layer within r metres of (x, z) for the offline renderer (tools/still.mjs --export, tools/blender_xmas.py):
     // triangles as flat lists (game axes, metres), colours 0..255; what gives light with the colour it has when lit
     // (the avenues' signals at green, the cross streets' at red); the lettered panels with their two pictures.

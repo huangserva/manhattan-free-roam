@@ -524,6 +524,15 @@ export class GameAudio {
         this.#tone(t+.266,'sine',hz*.923,hz,.132,amp*a,.109,.972);
         this.#tone(t+1.498,'sine',hz*.972,hz,.112,amp*a*.81,.086,.561);
       }
+    }else if(kind==='spigot'){
+      for(const wait of [0,.052,.158,.313]){
+        this.#noiseHit(t+wait,'bandpass',1870,3160,.076*a,.001,.036);
+        this.#tone(t+wait,'sine',671,404,.079,.030*a,.002,.094);
+      }
+      this.#noiseHit(t+.053,'bandpass',467,2401,.142*a,.312,.51);
+    }else if(kind==='spray'){
+      this.#noiseHit(t,'highpass',3890,2060,.069*a,.198,.431);
+      this.#noiseHit(t+.045,'bandpass',1809,3422,.112*a,.161,.423);
     }else if(kind==='fountain'){
       this.#noiseHit(t,'highpass',3720,1840,.079*a,.051,.61);
       this.#noiseHit(t+.135,'bandpass',773,1740,.21*a,.047,.564);

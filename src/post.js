@@ -90,8 +90,32 @@ const GRADE = /* glsl */ `
   uniform vec4 uEye;
   uniform float uLocalContact;
   uniform vec2 uTexel;
-  uniform float uStrength, uSharp, uNight, uTime, uAspect;
+  uniform float uStrength, uSharp, uNight, uTime, uAspect, uSplash;
   varying vec2 vUv;
+
+  // Rain beads on the rider's glasses after one crossing. The streaks
+  // carry a refracted copy of the street; never warp the HUD or print.
+  vec3 sprinkle(vec3 c,vec2 screen){
+    vec2 tile=screen*9.1;
+    vec2 cell=floor(tile);
+    vec3 noise=fract(vec3(cell.xyx)*vec3(.3391,.3037,.116));
+    noise+=dot(noise,noise.yxz+19.63);
+    vec3 seed=fract((noise.xxy+noise.yzz)*noise.zyx);
+    float t=uSplash;
+    float mark=smoothstep(.208,.438,length(screen))*
+      smoothstep(.02,.13,t)*(1.-smoothstep(.436+.175*seed.x,1.43,t));
+    vec2 bead=fract(tile)-(.26+.48*seed.xy);
+    bead.y+=min(.237,.26*seed.x*t*t);
+    float radius=.033+seed.z*seed.z*.122;
+    vec2 n=bead*vec2(1.,1.-.19*seed.y)/radius;
+    float d=dot(n,n);
+    float weight=mark*(1.-smoothstep(.63,1.10,d));
+    vec2 at=clamp(vUv-.026*n*vec2(1./uAspect,1.),.001,.999);
+    vec3 image=texture2D(tScene,at).rgb;
+    float rim=1.-smoothstep(.001,.109,dot(n-vec2(-.3,.44),n-vec2(-.3,.44)));
+    image=image*.78+rim*.72+.073*vec3(.68,.83,1.);
+    return mix(c,min(image,vec3(1.)),weight*.79);
+  }
   // Reconstruct camera-space positions, with the world measured in metres.
   // The inner taps close the seam under shoes and shelf brackets. The outer
   // taps pick up an overhanging sill or the end of an alley.
@@ -153,6 +177,7 @@ const GRADE = /* glsl */ `
     // the corners fall off a little, as through a lens
     vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
     c *= 1.0 - (.134 + .166 * uNight) * smoothstep(0.35, 1.05, length(d));
+    if(uSplash>0.)c=sprinkle(c,d);
     // fine grain hides banding in skies and night gradients
     float g = fract(sin(dot(vUv * 1000.0 + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     c += g * 0.012;
@@ -193,7 +218,7 @@ export function createPost(renderer, scene, camera) {
   const grade = material(GRADE, {
     tDepth:{value:null},uEye:{value:new THREE.Vector4()},uLocalContact:{value:0},
     tScene: { value: null }, tGlow: { value: null }, uTexel: texel(), uStrength: { value: 0 }, uSharp: { value: 0 },
-    uNight: env.uNight, uTime: env.uTime, uAspect: { value: 16 / 9 },
+    uNight: env.uNight, uTime: env.uTime, uAspect: { value: 16 / 9 }, uSplash: {value:0},
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blend);
   quad.frustumCulled = false;
@@ -241,6 +266,7 @@ export function createPost(renderer, scene, camera) {
     grade.uniforms.uTexel.value.set(1 / pixels.x, 1 / pixels.y);
     grade.uniforms.uStrength.value = 0.15 + 0.24 * env.uNight.value;
     grade.uniforms.uSharp.value = photo ? .08 : scale < 0.99 ? 0.6 * Math.min(1, (1 - scale) * 4) : 0;
+    grade.uniforms.uSplash.value = photo ? 0 : scene.userData.lensSpray||0;
     grade.uniforms.uAspect.value = photo ? pixels.x/pixels.y : size.x / Math.max(size.y, 1);
     pass(grade, photo?.out||null);
   };

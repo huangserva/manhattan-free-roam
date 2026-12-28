@@ -111,6 +111,8 @@ if (useTouch) {
     L('点「响铃」请放映师开场。再点一次，给石柱上的夜空添一朵烟花。','Tap Bell to light up Federal Hall. Tap again to paint the sky with fireworks.');
   if (document.body.dataset.ride === 'train') document.querySelector('.quarter-script').textContent =
     L('等红色和银色列车一起经过，点「响铃」拍照。点「全岛」看特刊。','Tap Bell as the red and silver trains pass together. Tap Guide to read the special edition.');
+  if (document.body.dataset.ride === 'spray') document.querySelector('.quarter-script').textContent =
+    L('先点「响铃」，等水流升高，向上推住左摇杆从水拱底下穿过去。点「全岛」收下照片。','Tap Bell, wait for the arch to rise and push the left stick up to ride through. Tap Guide for your photo.');
   if (document.body.dataset.ride === 'sail') document.querySelector('.quarter-script').textContent =
     L('今晚是西奥最后一次值班。按住左摇杆向前绕过三座水池，等他放船。点「全岛」收下明信片。','It’s Theo’s last shift. Hold the left stick forward for one lap. When his paper boat sets sail, tap Guide for your postcard.');
   if (document.body.dataset.ride === 'hour') document.querySelector('.quarter-script').textContent =
@@ -723,6 +725,7 @@ function frame() {
   tick(dt);
   post.render();
   island?.locals.afterFrame(renderer.domElement,camera,post.portrait);
+  island?.spray?.afterFrame(post.portrait);
 }
 // Advance everything by dt. With a pose ({ pos, quat, fov }, as director.bake() gives them) the camera is
 // put there instead of following the player: that is how a recording drives the game. fine: this is one
@@ -1145,6 +1148,7 @@ async function boot() {
       const cinema=params.get('show')==='wall'&&island.cinema()||
         params.get('show')==='train'&&island.express()||
         params.get('show')==='coffee'&&island.matinee()||
+        params.get('show')==='spray'&&island.splash(island.spray?.stops.has(params.get('district'))?params.get('district'):undefined)||
         params.get('show')==='sail'&&island.regatta()||
         params.get('show')==='hour'&&island.hour();
       const news=!cinema&&params.get('news')==='1'&&island.kiosk();
@@ -1176,6 +1180,7 @@ async function boot() {
   overlayText.textContent = browseStart?L('选一家店','Choose a shop'):
     shopEntry&&city.island?L('到店门口','Start at the door'):
     rideStart&&document.body.dataset.ride==='post'&&island.route.active?L('领取三份早报','Pick up the papers'):
+    rideStart&&document.body.dataset.ride==='spray'&&island.spray?L('去街角玩水','Ride through the spray'):
     rideStart&&document.body.dataset.ride==='sail'&&island.sail?L('去喷泉边','Visit the fountain'):
     rideStart&&document.body.dataset.ride==='hour'&&island.clock?L('到橱窗前','Visit the clock'):
     rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :

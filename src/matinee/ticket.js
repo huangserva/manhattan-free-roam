@@ -13,7 +13,7 @@ export function openTicket(host,run,leave,direct){
   });
 }
 
-export function openMemento(host,run,leave,direct,{draw,title,alt,address,message,by,save,prefix,visit}){
+export function openMemento(host,run,leave,direct,{draw,title,alt,address,message,by,save,prefix,visit,action}){
   run.read();
   function append(tag,parent,style,text){
     const node=document.createElement(tag);
@@ -40,7 +40,7 @@ export function openMemento(host,run,leave,direct,{draw,title,alt,address,messag
   a.href=sheet.toDataURL('image/png');
   a.download=prefix+run.shows+'.png';
   if(visit){
-    const enter=append('button',side,'mh-home mh-dock',L('去中庭看小轮船','See the ferry in the atrium'));
+    const enter=append('button',side,'mh-home mh-dock',action||L('去中庭看小轮船','See the ferry in the atrium'));
     enter.onclick=()=>{if(visit()){dismiss();if(!direct)leave();}};
   }
   const done=append('button',side,'mh-home',direct?L('继续骑行','Ride on'):L('返回地图','Back to guide'));

@@ -1,3 +1,4 @@
+import {openPass} from './spray-card.js';
 import {openBoat} from './circle-card.js';
 import {openTicket} from '../matinee/ticket.js';
 import {L,EN} from '../lang.js';
@@ -171,6 +172,9 @@ export function createAtlas(ctx,api){
         if(api.coffee)button(results,'mh-read mh-coffee',L('送咖啡 · 西 42 街','The Last Cup · West 42nd'),()=>{
           if(api.matinee())close();
         });
+        if(api.spray)button(results,'mh-read mh-spray',L('穿过水拱 · 佩里街','Under the Spray · Perry Street'),()=>{
+          if(api.splash())close();
+        });
         if(api.sail)button(results,'mh-read mh-sail',L('借一圈风 · 哥伦布环岛','A Little Wind · Columbus Circle'),()=>{
           if(api.regatta())close();
         });
@@ -182,6 +186,9 @@ export function createAtlas(ctx,api){
         });
       }
       if(tab==='events'&&peopleView(gallery.value)&&!search.value){
+        if(api.spray?.shows)button(results,'mh-read mh-season',L('我的水拱纪念票','My splash pass'),()=>{
+          openPass(dlg,api,close,false);
+        });
         if(api.sail?.shows)button(results,'mh-read mh-postcard',L('西奥的明信片','Theo’s postcard'),()=>{
           openBoat(dlg,api,close,false);
         });
@@ -281,6 +288,8 @@ export function createAtlas(ctx,api){
       subtitle=doors+' '+L('处开放','open doors')+'  /  '+o.n;
       line=L(o.line,o.hint);
       act(byBike(),()=>api.travel(o,true),true);
+      if(api.spray?.stops.has(o.id)&&!book.task&&!api.route.active&&!api.trial&&!api.hunt)
+        act((api.spray.stamps.has(o.id)?'✓ ':'')+L('穿过水拱','Under the Spray'),()=>api.splash(o.id));
       const j=book.jobs.find(j=>j.id===o.id);
       if(j)button(quick,'',L('看看委托','Errand'),()=>select('jobs',j));
       button(quick,'',L('附近店铺','Shops'),()=>{
@@ -418,8 +427,10 @@ export function createAtlas(ctx,api){
     const paper=key==='morning'&&!!album.cover;
     const ticket=key==='ticket'&&!!api.coffee?.shows;
     const boat=key==='boat'&&!!api.sail?.shows;
-    dlg.classList.toggle('mh-reading',!!(paper||ticket||boat));
+    const spray=key==='spray'&&!!api.spray?.last;
+    dlg.classList.toggle('mh-reading',!!(paper||ticket||boat||spray));
     dlg.showModal();
+    if(spray){openPass(dlg,api,close,true);return;}
     if(boat){openBoat(dlg,api,close,true);return;}
     if(ticket){openTicket(dlg,api.coffee,close,true);return;}
     if(paper){readPaper(true);return;}

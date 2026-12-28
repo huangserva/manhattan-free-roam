@@ -12,6 +12,17 @@
 
 五种日常车辆改用分件车壳。19.5 米以内使用近景网格，稍远换用每辆不超过 2,000 个三角面的网格，更远继续使用街道远景。转向灯由实际转弯触发，只提示已经发生的动作。车身会随加减速和转弯俯仰、侧倾，轮轴和接地仍按游戏中的底盘计算。悬架是视觉近似，车窗反光和座椅纵深由着色器模拟，不能从驾驶座观察完整内饰。
 
+## 穿过水拱
+
+[东村东七街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray&district=east) · [西村佩里街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray) · [哈莱姆西 123 街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray&district=harlem)
+
+1. 骑车靠近路边的喷水口，顺着街道朝前看。有人向你招手时按 `L`，触屏点车铃。从上面三个入口出发时，车头已经对准了水拱。
+2. 水流升高后按住 `W`，触屏把摇杆往前推。要从水下面穿过去才能得到印章。骑手遇到车或行人停下来时，街坊最多会多开 12 秒。晚了一步就掉头再响一次铃。按 `C` 切换视角，第一人称能看见水珠溅上镜片。开启系统的减少动态效果选项后，镜片不会变形。
+3. 过了水拱松开手。按 `I` 或点「全岛」查看纪念票，点「保存纪念票」下载 PNG，点「下一站」前往下一处街角。浏览器会在本机保存已经拿到的印章和**最近一张**照片，想留住每一张，请在出发前保存。浏览器限制存储时，记录可能只在本次游戏有效。
+4. 想自己选地点时，打开全岛地图选择街区，点「穿过水拱」。也可以在「街坊」里翻看纪念票。下雪时街坊收起喷水设备，使用直达入口会回到晴天。
+
+游戏里的 36 个街区各有一处喷水口，共用一套玩法。喷水口接在街道模型已有的消防栓上。阀门、手轮和喷水头按零件建模，街坊使用项目已有的四套 Tripo 人物骨架。画面中的水滴按发射时间和重力运动，遇到车辆按车身轮廓截断。照片从游戏现场的另一个机位拍摄，经过的汽车和行人也可能入镜。
+
 ## 借一圈风
 
 [去喷泉边](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=sail) · [Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=sail)

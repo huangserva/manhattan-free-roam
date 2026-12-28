@@ -159,6 +159,12 @@
         setCopy('#overlay-title','高架桥下的相遇','Under the El');
         setCopy('.quarter-script','听见车轮声，抬头看看高架桥。等红色和银色列车一起经过，按 L 拍下它们，再按 I 看街坊特刊。','Look up as the tracks begin to rumble. Press L when the red and silver trains pass together. Open the special edition with I.');
         setCopy('.quarter-help','L 拍照　I 特刊　W 骑行　B 下车','L Photo　I Special edition　W Pedal　B Dismount');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='spray') {
+        document.body.dataset.ride = 'spray';
+        document.getElementById('district-name').textContent = 'OPEN STREETS   /   MANHATTAN';
+        setCopy('#overlay-title','穿过水拱','Under the Spray');
+        setCopy('.quarter-script','街角有人在招手。按 L 响铃，等水流升高，按住 W 骑过去。穿过水拱后按 I 收下照片。','Someone’s waving from the kerb. Ring with L, wait for the water to rise and hold W to ride through. Press I for your photograph.');
+        setCopy('.quarter-help','L 响铃　W 骑车　I 纪念票　B 下车','L Bell　W Ride　I Pass　B Dismount');
       } else if (rideEntry && entry === 'ride' && params.get('show')==='sail') {
         document.body.dataset.ride = 'sail';
         document.getElementById('district-name').textContent = 'COLUMBUS CIRCLE   /   WEST 59TH ST';
@@ -220,6 +226,10 @@
       if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');
       if(document.body.dataset.ride==='train')translated.set('show','train');
+      if(document.body.dataset.ride==='spray'){
+        translated.set('show','spray');
+        if(params.has('district'))translated.set('district',params.get('district'));
+      }
       if(document.body.dataset.ride==='sail')translated.set('show','sail');
       if(document.body.dataset.ride==='hour')translated.set('show','hour');
       if(document.body.dataset.ride==='coffee')translated.set('show','coffee');

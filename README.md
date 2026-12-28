@@ -14,6 +14,14 @@
 
 [沿着路边慢慢骑](ISLAND.md#从一排停靠的汽车旁骑过)，能看到车窗映出的街景。路口的车减速、转弯时，留意它的尾灯。
 
+### [穿过水拱 · 东七街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray&district=east)
+
+街坊站在路边，水只喷到脚踝高。按一下 `L` 响铃，等他把阀门拧开，按住 `W` 穿过水拱。松开按键，按 `I` 收下刚才那张骑行照。碰到车流可以等等，他会帮你多开一会儿。
+
+[![东村东七街，骑手从水拱下经过，街坊站在路边挥手](docs/island/under-the-spray.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray&district=east)
+
+[Under the Spray](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=spray&district=east) · Ring with **L**, hold **W** to ride through, then release and press **I** for your picture. [怎么找另外 35 个街角](ISLAND.md#穿过水拱)
+
 ### [借一圈风 · 哥伦布环岛](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=sail)
 
 今晚是西奥在喷泉值班的最后一晚。他折好了一条纸船，正等着起风。
