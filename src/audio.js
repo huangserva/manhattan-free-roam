@@ -517,6 +517,18 @@ export class GameAudio {
       // Brief, inharmonic decay of the brass foyer bell.
       for(const [hz,vol] of [[1103,.052],[2179,.014],[3238,.018],[5181,.008]])
         this.#tone(t+.044,'sine',hz,hz*.996,.07,vol*a,.004,.714);
+    }else if(kind==='ferry'){
+      // Low steam whistle and the little pressure valve just before it.
+      this.#noiseHit(t+.084,'bandpass',551,2780,.135*a,.063,.651);
+      for(const [hz,amp] of [[149.2,.095],[301.9,.061],[443.7,.028],[608.3,.011]]){
+        this.#tone(t+.266,'sine',hz*.923,hz,.132,amp*a,.109,.972);
+        this.#tone(t+1.498,'sine',hz*.972,hz,.112,amp*a*.81,.086,.561);
+      }
+    }else if(kind==='fountain'){
+      this.#noiseHit(t,'highpass',3720,1840,.079*a,.051,.61);
+      this.#noiseHit(t+.135,'bandpass',773,1740,.21*a,.047,.564);
+      for(const [dt,hz] of [[.09,1016],[.15,630],[.231,1357],[.418,949],[.534,1611]])
+        this.#tone(t+dt,'sine',hz,hz*1.87,.056,.022*a,.009,.081);
     }else if(kind==='newsprint'){
       this.#noiseHit(t,'bandpass',1855,5238,.116*a,.062,.187);
       this.#noiseHit(t+.14,'bandpass',3896,1291,.177*a,.096,.24);

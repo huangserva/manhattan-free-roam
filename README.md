@@ -10,6 +10,18 @@
 | :---: | :---: | :---: |
 | ![骑手拿着头版印有上一站故事的卷报](docs/island/perry-delivery.webp) | ![住户从门厅出来，沿着台阶走下来](docs/island/perry-reader.webp) | ![收到早报的住户举手向你致意](docs/island/perry-door.webp) |
 
+### [借一圈风 · 哥伦布环岛](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=sail)
+
+今晚是西奥在喷泉值班的最后一晚。他折好了一条纸船，正等着起风。
+
+按住 `W`，沿着水池骑一圈。车停稳后松手，看看纸船会落在哪里。按 `I` 收下明信片，选「去中庭看小轮船」。骑到展柜前，按一下 `L`。
+
+| 环岛夜色 | 船到了 |
+| :---: | :---: |
+| ![从自行车上看环岛喷泉和玻璃中庭](docs/island/circle-pools.webp) | ![展柜里的小轮船和给西奥送行的招牌](docs/island/circle-ferry.webp) |
+
+[Play A Little Wind in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=sail) · Hold **W** for one lap, release when you stop, then press **I** once the little boat is afloat. Choose the atrium, ride up to the model ferry and ring with **L**. [触屏操作和场景说明](ISLAND.md#借一圈风)
+
 ### [给熨斗大厦的橱窗上发条](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=hour)
 
 在 23 街按 `L` 响铃。橱窗里那辆红色单车开始飞转，车轮下升起一座小城。等两根指针重合、照片出现，按 `T` 切换昼夜，再响一次车铃。按 `I` 看昼夜合刊，下一站去百老汇找放纸飞机的街坊。

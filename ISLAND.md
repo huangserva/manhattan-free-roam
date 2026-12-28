@@ -6,6 +6,19 @@
 
 ![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
 
+## 借一圈风
+
+[去喷泉边](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=sail) · [Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=sail)
+
+- **遇见西奥**　从上面的链接出发，或打开「全岛地图」里的街坊列表，选择「借一圈风」。自由骑行时，沿着三座水池的内侧靠近拿着纸船的人，见到邀请再按 `L`。
+- **绕喷泉骑一圈**　按住 `W`。手机上，把左摇杆向前推住。三组水柱依次亮起，车在西奥面前停下。松开踏板。想自由骑行时，用 `A` 或 `D` 转向离开，或按 `B` 下车。
+- **收下明信片**　纸船下水后，按 `I` 或点「全岛」。明信片可以下载，也能从街坊列表里重新打开。浏览器会在本机保存获赠次数。清除网站数据会重置次数。
+- **送行**　从明信片选「去中庭看小轮船」，按住 `W` 或把左摇杆向前推住。停在展柜前，按 `L` 或点车铃。再看一眼轮船上面的招牌。离开时，在原地按住 `A` 或 `D` 掉头。
+
+双塔、裙楼和水池的位置取自游戏已有的 OpenStreetMap 数据。双塔的体量、玻璃索网和环岛水景分别参考 [SOM](https://www.som.com/projects/deutsche-bank-center/)、[Enclos](https://enclos.com/project/time-warner-center/) 和 [OLIN](https://theolinstudio.com/projects/columbus-circle/) 的项目介绍。门廊、喷泉、航海雕塑、纸船和中庭展柜由代码分件建模。西奥沿用项目的 Tripo 人物，重新调色并加入手臂动作。故事和展览为虚构，开放区域限于广场和中庭一层，扶梯和楼上的商铺仅供观赏。
+
+本地运行 `node --test tools/island/circle.test.mjs` 检查建筑轮廓、通道、绕圈、行人让行和纸船落点。启动网页后运行 `python3 tools/island/boat-check.py --url http://localhost:4173/` 检查骑行、进门、响铃和刷新后领取记录。加 `--touch` 可在 Chrome 中模拟触屏。
+
 ## 哈莱姆的两列车
 
 [骑到西 125 街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=train) · [Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=train)

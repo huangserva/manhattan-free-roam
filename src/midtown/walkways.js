@@ -229,6 +229,17 @@ export function steerWalker(world, player, person, m, pose, dt, ease, vehicles, 
       if (!clear(person.x+(tx-person.x)*i/n,person.z+(tz-person.z)*i/n)) return false;
     return true;
   };
+  if(close&&player?.cycling){
+    const edge=player.cycle?.yieldStep?.(person,Math.min(.157,stride,max),X,Z);
+    if(edge&&swept(edge.x,edge.z)){
+      // Keep progress on the footpath while stepping out of a bend.
+      // A blocked sidestep falls through to the normal obstacle checks.
+      pose.x=edge.x;pose.z=edge.z;
+      m.s=Math.max(0,m.s-m.pace*dt);
+      m.nextProbe=0;
+      return;
+    }
+  }
   if (!swept(X,Z)) {
     m.nextProbe = 0;
     m.detour = true;

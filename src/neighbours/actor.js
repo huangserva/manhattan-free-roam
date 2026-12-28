@@ -6,10 +6,10 @@ import {env,COMMON} from '../shaders.js';
 const vec=(...a)=>new T.Vector3(...a), quat=()=>new T.Quaternion();
 const identity=quat(), yAxis=vec(0,1,0);
 const colourByMap=new WeakMap();
-function coat(map,kit,shade,track){
+function coat(map,kit,shade,track,pool){
   let cache=colourByMap.get(map);
   if(!cache)colourByMap.set(map,cache=new Map());
-  const key=kit+'-'+shade+(track?'-track':'');
+  const key=kit+'-'+shade+(track?'-track':'')+(pool?'-pool':'');
   if(cache.has(key))return cache.get(key);
   const m=new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:{...env,pigment:{value:map},
@@ -54,6 +54,12 @@ function coat(map,kit,shade,track){
         if(dot(n,eye)<0.)n=-n;
         vec3 direct=lambert(n,pos);
         vec3 ambient=vec3(.075+.103*uNight);
+        ${pool?`
+        // The keeper is just inside the spill of the lamps on the coping.
+        float bounce=max(0.,dot(n,vec3(-.388,.81,.441)));
+        float apron=max(0.,dot(n,vec3(.782,.166,-.592)));
+        ambient+=uNight*(.292+.71*apron)*vec3(.98,.749,.426)+vec3(.119,.411,.709)*bounce;
+        `:''}
         vec3 col=rgb*(ambient+direct)*(.65+.35*smoothstep(.03,.38,pos.y));
         col+=vec3(.089,.077,.055)*pow(max(0.,1.-dot(normalize(eye),n)),4.)*(.72+.28*n.y);
         gl_FragColor=vec4(applyFog(col,length(eye)),1.);
@@ -150,7 +156,7 @@ export function performer(source,height,kit='',shade=0,options={}){
   for(const mesh of skins){
     const mat=Array.isArray(mesh.material)?mesh.material[0]:mesh.material;
     if(!mat.map)return;
-    mesh.material=coat(mat.map,kit,shade,options.track);
+    mesh.material=coat(mat.map,kit,shade,options.track,options.pool);
     mesh.frustumCulled=false;
   }
   const face=vec();

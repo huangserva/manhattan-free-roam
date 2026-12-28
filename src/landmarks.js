@@ -10,6 +10,8 @@ import { loadModel, modelManifest } from './web-models.js';
 import { landmarkMaterial } from './shaders.js';
 import { bake } from './cars.js';
 import { buildFlatiron } from './island/iron-building.js';
+import {circlePlan} from './island/circle-plan.js';
+import {buildCircle} from './island/circle-building.js';
 import { wedge } from './island/iron-plan.js';
 
 // The fit puts a model's longer side along the landmark's longer side, which leaves its front facing
@@ -77,7 +79,8 @@ export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/
     return models;
   }
   const replace=prowBody(city);
-  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron'));
+  const circle=circlePlan(city);
+  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron')&&!(circle&&id==='deutschebank'));
   let done = 0;
   const modelsById = await Promise.all(entries.map(async ([id, cfg]) => {
     try {
@@ -148,13 +151,25 @@ export function fitMatrix(lm, box, turns = TURNS) {
   return m;
 }
 
-export function streetBodies(buildings,prow){
-  if(!prow)return buildings;
+export function streetBodies(buildings,prow,circle){
+  if(!prow&&!circle)return buildings;
   // Preserve the rest of the building indices for the streamed streets.
-  const out=buildings.slice(),slot=out.indexOf(prow.body);
-  if(slot<0)return buildings;
-  out[slot]={...prow.body,p:prow.foot,h:84.66};
-  out.push(prow.display);
+  const out=buildings.slice();
+  if(prow){
+    const slot=out.indexOf(prow.body);
+    if(slot>=0){
+      out[slot]={...prow.body,p:prow.foot,h:84.66};
+      out.push(prow.display);
+    }
+  }
+  if(circle){
+    const {changes,extras}=circle.plan;
+    for(const [b,adjustment] of changes){
+      const slot=buildings.indexOf(b);
+      if(slot>=0)out[slot]={...b,...adjustment};
+    }
+    out.push(...extras);
+  }
   return out;
 }
 
@@ -165,7 +180,17 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
   placed.shapes = []; // each model's full geometry where it stands (collide.js: Tops)
   const lods = [];
   const body=prowBody(city);
+  const circle=circlePlan(city);
   (city.landmarks || []).forEach((lm, i) => {
+    if(circle&&circle.index===i){
+      const building=buildCircle(circle);
+      for(const block of circle.centre)block.lm=i;
+      city.island.court=circle.reserved;
+      placed.circle=building;
+      placed.add(i);placed.shapes.push(building.shape);
+      scene.add(building.root);
+      return;
+    }
     if(body&&lm.id==='flatiron'){
       const building=buildFlatiron(body.p);
       // Street, low projection and top each have their own clearance.

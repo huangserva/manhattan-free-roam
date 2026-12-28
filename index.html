@@ -159,6 +159,12 @@
         setCopy('#overlay-title','高架桥下的相遇','Under the El');
         setCopy('.quarter-script','听见车轮声，抬头看看高架桥。等红色和银色列车一起经过，按 L 拍下它们，再按 I 看街坊特刊。','Look up as the tracks begin to rumble. Press L when the red and silver trains pass together. Open the special edition with I.');
         setCopy('.quarter-help','L 拍照　I 特刊　W 骑行　B 下车','L Photo　I Special edition　W Pedal　B Dismount');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='sail') {
+        document.body.dataset.ride = 'sail';
+        document.getElementById('district-name').textContent = 'COLUMBUS CIRCLE   /   WEST 59TH ST';
+        setCopy('#overlay-title','借一圈风','A Little Wind');
+        setCopy('.quarter-script','今晚是西奥在喷泉值班的最后一晚。他折好了一条纸船，正等着起风。按住 W 骑过三座水池，等船下水，按 I 收下他的明信片。','It’s Theo’s last shift at the fountain. He’s folded a little boat and is waiting for the wind. Hold W past three pools. Once it sails, press I for a postcard.');
+        setCopy('.quarter-help','W 绕喷泉骑行　A D 自己转向　I 明信片　B 下车','W Pedal　A D Steer freely　I Postcard　B Dismount');
       } else if (rideEntry && entry === 'ride' && params.get('show')==='hour') {
         document.body.dataset.ride = 'hour';
         document.getElementById('district-name').textContent = 'FLATIRON   /   23RD STREET';
@@ -214,6 +220,7 @@
       if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');
       if(document.body.dataset.ride==='train')translated.set('show','train');
+      if(document.body.dataset.ride==='sail')translated.set('show','sail');
       if(document.body.dataset.ride==='hour')translated.set('show','hour');
       if(document.body.dataset.ride==='coffee')translated.set('show','coffee');
       if(document.body.dataset.ride==='cinema')translated.set('show','wall');

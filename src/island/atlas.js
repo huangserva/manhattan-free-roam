@@ -1,3 +1,4 @@
+import {openBoat} from './circle-card.js';
 import {openTicket} from '../matinee/ticket.js';
 import {L,EN} from '../lang.js';
 import {doorLink} from './shop-link.js';
@@ -170,6 +171,9 @@ export function createAtlas(ctx,api){
         if(api.coffee)button(results,'mh-read mh-coffee',L('送咖啡 · 西 42 街','The Last Cup · West 42nd'),()=>{
           if(api.matinee())close();
         });
+        if(api.sail)button(results,'mh-read mh-sail',L('借一圈风 · 哥伦布环岛','A Little Wind · Columbus Circle'),()=>{
+          if(api.regatta())close();
+        });
         if(api.clock)button(results,'mh-read mh-hour',L('给橱窗上发条 · 东 23 街','Wind the clock · East 23rd'),()=>{
           if(api.hour())close();
         });
@@ -178,6 +182,9 @@ export function createAtlas(ctx,api){
         });
       }
       if(tab==='events'&&peopleView(gallery.value)&&!search.value){
+        if(api.sail?.shows)button(results,'mh-read mh-postcard',L('西奥的明信片','Theo’s postcard'),()=>{
+          openBoat(dlg,api,close,false);
+        });
         if(api.coffee?.shows)button(results,'mh-read mh-seats',L('榆树剧院的戏票','Elm Theatre tickets'),()=>{
           openTicket(dlg,api.coffee,close,false);
         });
@@ -410,8 +417,10 @@ export function createAtlas(ctx,api){
     // focus owner, without building the concealed map or decoding the album.
     const paper=key==='morning'&&!!album.cover;
     const ticket=key==='ticket'&&!!api.coffee?.shows;
-    dlg.classList.toggle('mh-reading',!!(paper||ticket));
+    const boat=key==='boat'&&!!api.sail?.shows;
+    dlg.classList.toggle('mh-reading',!!(paper||ticket||boat));
     dlg.showModal();
+    if(boat){openBoat(dlg,api,close,true);return;}
     if(ticket){openTicket(dlg,api.coffee,close,true);return;}
     if(paper){readPaper(true);return;}
     galleryChoices();refreshDistricts();

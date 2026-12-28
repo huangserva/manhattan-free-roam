@@ -16,7 +16,7 @@ function create(parent,tag,cl=''){
   const el=document.createElement(tag);el.className=cl;parent.append(el);return el;
 }
 const arrows={back:'↶',left:'↰',right:'↱',end:'◎',forward:'↑'};
-export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee,timepiece){
+export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,buskerView,route,bySeller,news,trainCount,railway,coffee,timepiece,sail){
   const {city,nav,player,rooms,winter,encounters,cycle,useTouch}=ctx;
   const hud=document.querySelector('#hud'),body=document.body;
   const tag=create(hud,'section','mh-street'),circle=create(tag,'span','mh-roundel'),box=create(tag,'div');
@@ -114,10 +114,10 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     tag.hidden=!active;
     if(!ride)stack.length=0;
     if(active&&ride&&until<=0&&stack.length)showPrint(stack.shift());
-    passing.hidden=!active||until<=0||!!encounters.journal||!!coffee?.active;
+    passing.hidden=!active||until<=0||!!encounters.journal||!!coffee?.active||!!sail?.active;
     const firstTip=nav.dest?.placeType==='gazette'&&nav.dest.stop;
     path.hidden=!active||!!site||!nav.dest||firstTip||!nav.route?.legs?.length;
-    bar.hidden=!active||framed||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||coffee?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
+    bar.hidden=!active||framed||useTouch||!ride||!!locals?.lantern?.visible||entry<=0||route?.active||coffee?.active||sail?.active||buskerView?.busy||!!paperView?.stage&&paperView.stage!=='offer'||!!encounters.journal||!!nav.dest||!!trial&&trial.started;
     clock.hidden=!trial||!active;
     chessDiagram(active&&ride&&!trial&&!hunt&&!site&&!book.task&&Math.abs(cycle.speed)<.18&&
       !encounters.journal&&path.hidden?locals?.study:null);
@@ -312,6 +312,8 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     if(hour){({badge,label,hint}=hour);bar.hidden=framed=true;}
     const visit=ride&&coffee?.hud();
     if(visit)({badge,label,hint}=visit);
+    const boat=ride&&sail?.hud();
+    if(boat){({badge,label,hint}=boat);bar.hidden=framed=true;}
     if(route?.active&&ride){
       ({badge,label,hint}=route.hud());
     }

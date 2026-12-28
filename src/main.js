@@ -111,6 +111,8 @@ if (useTouch) {
     L('点「响铃」请放映师开场。再点一次，给石柱上的夜空添一朵烟花。','Tap Bell to light up Federal Hall. Tap again to paint the sky with fireworks.');
   if (document.body.dataset.ride === 'train') document.querySelector('.quarter-script').textContent =
     L('等红色和银色列车一起经过，点「响铃」拍照。点「全岛」看特刊。','Tap Bell as the red and silver trains pass together. Tap Guide to read the special edition.');
+  if (document.body.dataset.ride === 'sail') document.querySelector('.quarter-script').textContent =
+    L('今晚是西奥最后一次值班。按住左摇杆向前绕过三座水池，等他放船。点「全岛」收下明信片。','It’s Theo’s last shift. Hold the left stick forward for one lap. When his paper boat sets sail, tap Guide for your postcard.');
   if (document.body.dataset.ride === 'hour') document.querySelector('.quarter-script').textContent =
     L('点「响铃」给橱窗上发条。拍到第一张照片后，从 ••• 切换昼夜，再响一次铃。点「全岛」看合刊。','Tap Bell to wind the clock. After the first picture, use ••• to change the time of day. Ring again and tap Guide to see both photos.');
   if (document.body.dataset.ride === 'coffee') document.querySelector('.quarter-script').textContent =
@@ -154,7 +156,7 @@ let city = null;
 let nightTarget = 0;
 let bellTime = 0;
 let sleighSince = -100; // when the player last took the sleigh's reins (the hint shows for a few seconds)
-let study, winter, blocks, encounters, market, album, island, icons, parkDetail, rooms, relight, prow;
+let study, winter, blocks, encounters, market, album, island, icons, parkDetail, rooms, relight, prow, circle;
 let paused = false, pauseMute = false, showMap = null;
 let directorUI = null; // the shot-design panel (F9)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
@@ -788,6 +790,7 @@ function tick(dt, pose, fine = false) {
     if(xmas?.sleigh.rig)xmas.sleigh.rig.visible=camera.position.distanceToSquared(xmas.sleigh.rig.position)<1200**2;
     icons?.update(camera.position);
     prow?.update(camera.position,(player.active&&!eye)||pose?dt:0);
+    circle?.update(camera.position,(player.active&&!eye)||pose?dt:0);
     parkDetail?.(camera);
     relight?.(camera.position);
     windfall?.(camera.position,rooms?.inside);
@@ -940,6 +943,7 @@ async function boot() {
     overlayText.textContent = L(`安放地标 ${done} / ${total}`, `Placing landmarks ${done} / ${total}`);
   },city));
   prow=landmarks.prow;
+  circle=landmarks.circle;
   const shoreline=city.island?waterfront(city):null;
   world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks, shoreline);
   const stage = stageWindows(world.shopFronts);
@@ -972,7 +976,7 @@ async function boot() {
   trees.build();
   overlayText.textContent = L('计算碰撞…', 'Working out what is solid…');
   await new Promise((r) => setTimeout(r));
-  const colliders = new Colliders(streetBodies(city.buildings,prow));
+  const colliders = new Colliders(streetBodies(city.buildings,prow,circle));
   const contacts=colliders.contacts=new SolidField();
   if(city.island){
     icons=addIslandIcons({scene,contacts,quarter:city.island.trade});
@@ -1128,7 +1132,7 @@ async function boot() {
     if(street)parks=parkTrail({scene,city,player,env});
     cycle.door=rooms.atDoor;cycle.water=colliders.water;
   }
-  island=islandGame({player,prow,people,city,scene,study,blocks,street,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
+  island=islandGame({player,prow,circle,people,city,scene,study,blocks,street,graph,rooms,icons,nav,winter,encounters,peds,traffic,cars,loose,xmas,
     cycle,env,leaveCar,audio,toast,releaseControls,pause:()=>pause(false),start,nightNow,useTouch});
   if (useTouch) {
     const {touchInput} = await touchModule;
@@ -1141,6 +1145,7 @@ async function boot() {
       const cinema=params.get('show')==='wall'&&island.cinema()||
         params.get('show')==='train'&&island.express()||
         params.get('show')==='coffee'&&island.matinee()||
+        params.get('show')==='sail'&&island.regatta()||
         params.get('show')==='hour'&&island.hour();
       const news=!cinema&&params.get('news')==='1'&&island.kiosk();
       if(!cinema&&!news&&(params.get('post')!=='1'||!island.post())){
@@ -1171,6 +1176,7 @@ async function boot() {
   overlayText.textContent = browseStart?L('选一家店','Choose a shop'):
     shopEntry&&city.island?L('到店门口','Start at the door'):
     rideStart&&document.body.dataset.ride==='post'&&island.route.active?L('领取三份早报','Pick up the papers'):
+    rideStart&&document.body.dataset.ride==='sail'&&island.sail?L('去喷泉边','Visit the fountain'):
     rideStart&&document.body.dataset.ride==='hour'&&island.clock?L('到橱窗前','Visit the clock'):
     rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :
     entry === 'xmas' ? L('走进广场','Enter the gardens') : L('开始飞行','Start flying');

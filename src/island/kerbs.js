@@ -119,6 +119,7 @@ export function lampSites(city,toKerb,residents=[],fronts=[],water=null){
   if(trees)for(let i=0;i<trees.length;i+=3)reserve(trees[i],trees[i+1],1.24);
   for(const p of residents)reserve(p.tx,p.tz,1.36);
   function busy(x,z){
+    if(city.island?.court?.(x,z))return true;
     const i=Math.floor(x/size),j=Math.floor(z/size);
     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
       const p=cells.get(id(a,b));
