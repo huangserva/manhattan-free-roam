@@ -4,6 +4,7 @@
 // Traffic keeps a pool of cars alive around the player: each follows its lane, keeps a gap to the car
 // ahead, and takes turns at junctions (one approach gets a short green at a time).
 
+import { touchesBody } from './coach/clearance.js';
 import { RIDER_SAMPLES, bikeInExit } from './cycle/clearance.js';
 import { clearViews } from './island/parking-rows.js';
 import { crossingTest } from './island/crosswalks.js';
@@ -126,16 +127,15 @@ const tmp = { x: 0, y: 0, z: 0, h: 0 };
 // The same five body contacts and .34 m vehicle clearance as the
 // rider's collision test in Cycle.obstacle and Player._carTest.
 function crossesBike(p,car,x,y,z,h){
-  const model=CAR_TYPES[car.type];
+  const model=p.carTypes?.[car.type]||CAR_TYPES[car.type];
   const feet=p.pos.y-1.7;
   if(!model||y+model.h<=feet+.12||y>=feet+1.85)return false;
   const c=Math.cos(h),s=Math.sin(h),u=Math.sin(p.yaw),v=Math.cos(p.yaw);
   for(const d of RIDER_SAMPLES){
     if(Math.abs(d)>.5&&y>=feet+.82)continue;
     const dx=p.pos.x+d*u-x,dz=p.pos.z-d*v-z;
-    const a=Math.max(0,Math.abs(dx*c+dz*s)-model.w/2);
-    const b=Math.max(0,Math.abs(dx*s-dz*c)-model.len/2);
-    if(a*a+b*b<=.34**2)return true;
+    const high=feet-y+(Math.abs(d)>.5?.82:1.85);
+    if(touchesBody(model,Math.abs(dx*c+dz*s),dz*c-dx*s,feet-y+.12,high))return true;
   }
   return false;
 }

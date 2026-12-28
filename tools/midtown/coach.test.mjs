@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 import * as THREE from 'three';
 import {CAR_TYPES} from '../../src/cars.js';
 import {Player} from '../../src/player.js';
+import {RoadGraph,Traffic} from '../../src/traffic.js';
 import {balance} from '../../src/coach/balance.js';
 import {assemble,coachTypes,install,pressedCar} from '../../src/coach/factory.js';
 import {pattern} from '../../src/coach/profile.js';
@@ -82,6 +83,30 @@ test('outside mirrors take up space locally, leaving a passable gap alongside do
       assert.ok(!testAt(.40,d.mirror.stalk,d.mirror.centre-.12));
       assert.ok(!testAt(.40,d.mirror.stalk,1.9,car));
       assert.ok(!testAt(.49));
+    }
+  }
+});
+
+test('a passing driver leaves the rider the same mirror clearance as a standing car',()=>{
+  const g=new RoadGraph([{k:0,c:1,l:2,w:12,p:[0,0,0,-80]}]);
+  const traffic=new Traffic(g),de=g.edges[0].fwd,lat=g.laneOffset(de.edge,0);
+  for(const type of coachTypes){
+    const t=CAR_TYPES[type],shape=pattern(type,t);
+    for(const sign of [1,-1]){
+      const car={type,de,lane:0,lat,v:6,hit:0,stuck:0,half:t.len/2,s:15,pace:1};
+      g.pose(de,car.s,lat,car);
+      const rider={yaw:0,pos:{x:car.x+sign*(t.w/2+.4),y:1.7,z:car.z+shape.mirror.stalk-2},
+        carTypes:{[type]:{...t,mirror:shape.mirror}},nearVehicles:()=>[car]};
+      for(let i=0;i<80;i++){
+        traffic._drive(car,1/30,[],rider);
+        for(const d of [0,.34,-.34]){
+          assert(!Player.prototype._carTest.call(rider,rider.pos.x,rider.pos.z+d,.12,1.85),type);
+        }
+      }
+      assert(car.s>15&&car.s<19&&car.v===0,type);
+      rider.pos.x+=sign*.18;
+      for(let i=0;i<80;i++)traffic._drive(car,1/30,[],rider);
+      assert(car.s>23,type);
     }
   }
 });

@@ -25,21 +25,25 @@ export function bikeInExit(car,rider,offset){
 }
 
 // Signed room to the tail of a vehicle turning across the bike into
-// its lane. A parked or waiting vehicle still has a solid body, but
-// does not reserve a corner. The rear clears progressively as it departs.
+// its lane. A queue behind a line doesn't claim the junction. A car
+// already inside it can halt for a crossing pedestrian halfway round
+// the bend. The rider must still leave space for its rear to swing.
 export function rearGap(car,p,yaw){
-  if(!car.de||!car.half||car.yieldBike||!(car.v>=.35))return Infinity;
+  if(!car.de||!car.half||car.yieldBike)return Infinity;
   const leaving=car.enteredFrom&&car.s<car.half+1.5;
   const incoming=leaving?car.enteredFrom:car.de,outgoing=leaving?car.de:car.next;
   if(!outgoing)return Infinity;
   const t=leaving?car.s:car.s-car.de.edge.len;
-  if(t<-(car.half+car.v*.62+1.4))return Infinity;
+  // Once the bumper is within the turn envelope the same gap applies
+  // down to a standstill. Before that point leave the exit unclaimed.
+  const speed=Math.max(0,car.v||0);
+  if(t<-(car.half+speed*.62+1.4))return Infinity;
   const exit=direction(outgoing,false);
   if(Math.cos(exit-yaw)<.8||Math.abs(Math.cos(direction(incoming,true)-exit))>.8)return Infinity;
   const s=Math.sin(exit),c=Math.cos(exit),x=p.x-outgoing.from.x,z=p.z-outgoing.from.z;
   const before=z*c-x*s;
   if(before<0||Math.abs(x*c+z*s)>2.32+Math.abs(car.lat))return Infinity;
-  return before-car.half-1.38+Math.max(0,t-.16*car.v);
+  return before-car.half-1.38+Math.max(0,t-.16*speed);
 }
 
 // When following traffic, leave room for the front tyre and match the

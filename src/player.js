@@ -3,6 +3,7 @@
 // this.pos is the eye position. Yaw 0 looks north (-z); positive yaw turns right (east).
 
 import * as THREE from 'three';
+import { touchesBody } from './coach/clearance.js';
 
 const EYE = 1.7;
 const FLY_SPEED = 55, FLY_BOOST = 250;
@@ -465,15 +466,7 @@ export class Player {
       if(!t||b>=high||b+t.h<=low)continue;
       const c=Math.cos(v.h),s=Math.sin(v.h),px=x-v.x,pz=z-v.z;
       const side=Math.abs(px*c+pz*s),along=pz*c-px*s;
-      const dx=Math.max(side-t.w/2,0),dz=Math.max(Math.abs(along)-t.len/2,0);
-      if(dx*dx+dz*dz>.34*.34){
-        // Test the small mirror pod only at its own height and longitudinal
-        // position. Enlarging the whole car would close narrow cycle gaps.
-        const pod=t.mirror;
-        if(floor||!pod||high<b+pod.centre-.104||low>b+pod.centre+.104)continue;
-        const X=Math.max(0,side-pod.x-.119),Z=Math.max(0,Math.abs(along-pod.stalk+.037)-.082);
-        if(X*X+Z*Z>.34*.34)continue;
-      }
+      if(!touchesBody(t,side,along,low-b,high-b,floor))continue;
       if(!floor)return true;
       if(b+t.h<=high)top=Math.max(top,b+t.h);
     }

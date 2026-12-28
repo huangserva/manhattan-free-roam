@@ -35,7 +35,13 @@ test('the back of a turning bus clears the junction later than the cab in both d
     const bus={half:6,lat:1.3,v:7,de,next,s:36};
     assert(rearGap(bus,rider,yaw)<0);
     assert.equal(rearGap(bus,rider,yaw+Math.PI),Infinity);
-    Object.assign(bus,{enteredFrom:de,de:next,next:null,s:1.7});
+    bus.v=0; // A pedestrian has stopped the bus on its way round.
+    assert(rearGap(bus,rider,yaw)<0);
+    bus.s=15;
+    assert.equal(rearGap(bus,rider,yaw),Infinity);
+    Object.assign(bus,{enteredFrom:de,de:next,next:null,s:1.7,v:2});
+    assert(rearGap(bus,rider,yaw)<0);
+    bus.v=0;
     assert(rearGap(bus,rider,yaw)<0);
     bus.s=9;
     assert.equal(rearGap(bus,rider,yaw),Infinity);
