@@ -35,6 +35,16 @@
 
       <canvas id="minimap"></canvas>
 
+      <div id="sky-strip">
+        <span id="sky-label"></span>
+        <i id="sky-progress" aria-hidden="true"></i>
+        <span class="sky-begin" data-en="O  Flyover">O　空中环游</span>
+        <span class="sky-stop" data-en="O  Pause · W  Take over">O　停留　W　自己飞</span>
+        <span data-en="7  8  9  0   Viewpoints">7  8  9  0　观景点</span>
+        <span data-en="T  Day / night">T　昼夜</span>
+        <span data-en="N  Map">N　地图</span>
+        <span data-en="H  Hide">H　隐藏</span>
+      </div>
       <div id="help" class="panel">
         <span data-en="&lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; move"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
         <span><kbd data-en="Mouse">鼠标</kbd> <span id="mouse-hint" data-en="look">转向</span></span>
@@ -48,6 +58,7 @@
         <span data-en="&lt;kbd&gt;E&lt;/kbd&gt; on foot by a car: get in / out"><kbd>E</kbd> 步行时走到车旁上车 / 下车</span>
         <span data-en="Driving: &lt;kbd&gt;W&lt;/kbd&gt; gas &lt;kbd&gt;S&lt;/kbd&gt; brake, reverse &lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; steer &lt;kbd&gt;Space&lt;/kbd&gt; handbrake">开车：<kbd>W</kbd> 油门 <kbd>S</kbd> 刹车倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <kbd>Space</kbd> 手刹</span>
         <span data-en="&lt;kbd&gt;F&lt;/kbd&gt; find a place and be guided there"><kbd>F</kbd> 搜索地点并导航</span>
+        <span data-en="In flight &lt;kbd&gt;7&lt;/kbd&gt; Hudson · &lt;kbd&gt;8&lt;/kbd&gt; Bridges · &lt;kbd&gt;9&lt;/kbd&gt; Village · &lt;kbd&gt;0&lt;/kbd&gt; Midtown">飞行时 <kbd>7</kbd> 哈德逊河　<kbd>8</kbd> 双桥　<kbd>9</kbd> 西村　<kbd>0</kbd> 中城</span>
         <span data-en="&lt;kbd&gt;T&lt;/kbd&gt; day / night"><kbd>T</kbd> 白天 / 夜景</span>
         <span data-en="&lt;kbd&gt;G&lt;/kbd&gt; fire a light: the whole city answers"><kbd>G</kbd> 发射光球，引爆全城灯光秀</span>
         <span data-en="&lt;kbd&gt;M&lt;/kbd&gt; mute"><kbd>M</kbd> 静音</span>
@@ -109,7 +120,7 @@
           <a href="?start=shops" id="browse-shops" data-en="Browse shops">逛全岛</a>
           <a href="?start=winter" data-route="winter" data-en="West 50th St">西 50 街</a>
           <a href="?start=xmas" data-route="xmas" data-en="Christmas tree">圣诞树广场</a>
-          <a href="?start=fly" data-route="fly" data-en="Free flight">自由飞行</a>
+          <a href="?start=fly&amp;sky=harbor&amp;tour=1&amp;time=cycle" data-route="fly" data-en="Flyover">空中环游</a>
         </nav>
         <p class="quarter-help" data-en="W A S D  Move　·　Mouse  Look　·　J  Field notes　·　P  Photo　·　Esc  Pause">W A S D  移动　·　鼠标转向　·　J  街头手册　·　P  留影　·　Esc  暂停</p>
       </div>
@@ -226,7 +237,13 @@
         document.getElementById('district-name').textContent = tree ? 'MANHATTAN   /   ROCKEFELLER CENTER' : 'MANHATTAN   /   MIDTOWN';
         setCopy('#overlay-title', tree ? '圣诞树广场' : '曼哈顿漫游', tree ? 'The Christmas Tree' : 'Manhattan Free Roam');
         if (tree) setCopy('.quarter-script', '穿过天使长廊。按 R 驾驶雪橇，向亮着灯的烟囱投递礼物。', 'Walk through the Channel Gardens. Press R to fly the sleigh and deliver presents to glowing chimneys.');
-        else setCopy('.quarter-script', '从空中俯瞰曼哈顿，按 V 降落。走到路边的汽车旁，按 E 上车。', 'Fly over Midtown, then press V to land. Walk up to a parked car and press E to drive.');
+        else {
+          const place=new Map([['harbor','HUDSON RIVER'],['bridges','EAST RIVER'],['village','WEST VILLAGE'],['midtown','MIDTOWN']]).get(params.get('sky'));
+          if(place)document.getElementById('district-name').textContent='MANHATTAN   /   '+place;
+          if(params.get('tour')==='1')setCopy('.quarter-script','从哈德逊河看世贸中心，穿过布鲁克林大桥的石拱。按 O 停留，按 W 自己飞。','Follow the Hudson past One World Trade Center and fly through the arches of the Brooklyn Bridge. O pauses. W takes control.');
+          else setCopy('.quarter-script','按 7 看哈德逊河，8 看东河双桥，9 看西村屋顶，0 看中城。按 O 空中环游。','Press 7 for the Hudson, 8 for the bridges, 9 for West Village rooftops or 0 for Midtown. Press O for a flyover.');
+          setCopy('.quarter-help','W A S D 飞行　·　空格 上升　·　Q 下降　·　V 落地　·　H 隐藏界面','W A S D Fly　·　Space Rise　·　Q Descend　·　V Land　·　H Hide controls');
+        }
       }
       if (en) {
         document.documentElement.lang = 'en';
@@ -240,6 +257,7 @@
       const changeLang = document.getElementById('switch-language');
       changeLang.lang = en ? 'zh' : 'en';
       const translated = new URLSearchParams({start:rideEntry || atShop ? entry : routeName,lang:en ? 'zh' : 'en'});
+      if(routeName==='fly')for(const k of ['sky','time','tour'])if(params.has(k))translated.set(k,params.get(k));
       if(atShop && entry==='shop' && params.has('door'))translated.set('door',params.get('door'));
       if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');

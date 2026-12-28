@@ -1,3 +1,4 @@
+import {air,atlas,cityFloor,condenser,fieldLines,remoteWall,patches,aerialWalls,estuary} from './island/horizon/optics.js';
 import {cedar,roofing} from './water-tower.js';
 import {weatherMaps,parkFloor} from './island/weathering.js';
 import {rowSpacing} from './island/row-levels.js';
@@ -44,6 +45,8 @@ export const env = {
   uZenith: { value: DAY.zenith.clone() },
   uFogDensity: { value: 0.00019 },
   uStreetAir: { value: 0 },
+  uHarbor: { value: null }, uChart: { value: 0 },
+  uReturn: { value: null }, uReturnMatrix: { value: new THREE.Matrix4() }, uReflect:{ value: 0 },
   uNight: { value: 0 },
   uTime: { value: 0 },
   uShadowMap: { value: null },
@@ -195,6 +198,7 @@ float displayLight(vec3 wp,vec3 normal){
 }
 uniform sampler2D uStreet;
 uniform vec4 uStreetBox;
+${air}
 vec3 applyFog(vec3 col, float dist) {
   float f = dist * uFogDensity;
   // Low, forward-lit air between street corners. A little scattered light
@@ -202,7 +206,16 @@ vec3 applyFog(vec3 col, float dist) {
   // Don't add a veil between the rider and a nearby shop window.
   float range = max(0., dist - 12.);
   float air = uStreetAir * (.26 * range / (range + 143.)) * (1. - smoothstep(12.,74.,cameraPosition.y));
-  return mix(col, uFogCol, 1. - (1. - air) * exp(-f * f));
+  float a=aloft();
+  // Aerial visibility reaches beyond the local light tile. Approach the
+  // same horizon colour as the dome, with blue scatter between blocks.
+  float haze=dist*.000081;
+  float high=exp(-haze*(.76+.64*haze))*(1.-smoothstep(7230.,15100.,dist));
+  // Below the horizon the haze is cooler and deeper than the sky. The
+  // 20 km clip plane and the lower rim of the dome meet in the same hue.
+  float lower=a*(1.-smoothstep(6800.,20000.,dist));
+  vec3 fog=horizonLight()-lower*mix(vec3(.219,.159,.083),vec3(.065,.029,.006),uNight);
+  return mix(col,fog,1.-(1.-air)*mix(exp(-f*f),high,a));
 }
 // 1 where the sun reaches this point, 0 where a building or tree is in the way (see shadows.js)
 // The moving shadow map is two square views stacked vertically in one depth
@@ -421,12 +434,33 @@ uniform sampler2D uClouds; // the cloud layer, drawn once (bakeClouds)
 // fair-weather cloud that thins and flattens towards the horizon. (The discs and the stars are
 // added by the dome itself.)
 vec3 skyAt(vec3 d) {
-  vec3 col = mix(uFogCol, uZenith, pow(clamp(d.y, 0.0, 1.0), 0.5));
+  vec3 col = mix(horizonLight(), uZenith, pow(clamp(d.y, 0.0, 1.0), 0.5));
+  float height=aloft();
+  // At altitude the apparent horizon dips below a level gaze. Preserve
+  // the colour at the last visible ground fragment as the eye climbs.
+  float dip=clamp(cameraPosition.y*.00005,.0,.29);
+  float elev=clamp(d.y+dip,.0,1.);
+  vec3 blue=mix(vec3(.09,.307,.643),vec3(.012,.022,.08),uNight);
+  vec3 highSky=mix(horizonLight(),blue,1.-exp(-2.63*elev));
+  col=mix(col,highSky,height);
   float sd = max(dot(d, uSunDir), 0.0);
   col += mix(vec3(1.0, 0.93, 0.78) * pow(sd, 12.0) * 0.16, vec3(0.85, 0.9, 1.0) * pow(sd, 80.0) * 0.07, uNight);
-  vec2 p = d.xz / (d.y + 0.14) * 2.1 + vec2(uTime * 0.0035, uTime * 0.0012);
+  vec2 p = d.xz / max(.064,d.y + .14 + height*dip*.68) * 2.1 + vec2(uTime * 0.0035, uTime * 0.0012);
   vec2 cloud = texture2D(uClouds, p / ${CLOUD_PERIOD.toFixed(1)}).rg;
   float cover = smoothstep(0.5, 0.7, cloud.r) * smoothstep(0.015, 0.2, d.y);
+  if(height>.0){
+    vec2 detail=texture2D(uClouds,p*vec2(.19,.16)+vec2(.264,.031)).rg;
+    vec2 wisp=texture2D(uClouds,p*vec2(.042,.083)-vec2(.019,.056)).rg;
+    float billow=smoothstep(.49,.648,.52*cloud.r+.35*detail.g+.13*wisp.r);
+    float highCirrus=smoothstep(.42,.704,wisp.r)*.273;
+    cover=mix(cover,(billow+(1.-billow)*highCirrus)*smoothstep(.0,.19,elev),height);
+    cloud.g=mix(cloud.g,cloud.g*.56+detail.r*.44,height);
+    vec2 dir=d.xz/max(.01,length(d.xz));
+    float streak=texture2D(uClouds,dir*.172+vec2(.24,elev*.913)).r;
+    float edge=smoothstep(.0,.048,elev)*(1.-smoothstep(.045,.242,elev));
+    float warmth=.39+.46*dot(dir,normalize(uSunDir.xz))+.44*(streak-.5);
+    col+=height*edge*warmth*mix(vec3(.159,.067,-.013),vec3(.074,.046,.043),uNight);
+  }
   float body = cloud.g;
   vec3 lit = mix(vec3(1.0, 0.98, 0.94) * (0.86 + 0.24 * pow(sd, 3.0)), vec3(0.17, 0.145, 0.15), uNight);
   vec3 shade = mix(vec3(0.66, 0.71, 0.8), vec3(0.06, 0.06, 0.085), uNight);
@@ -466,6 +500,10 @@ export function buildingMaterial() {
 
       ${streetMasonry}
       ${roofing}
+      ${atlas}
+      ${patches}
+      ${aerialWalls}
+      ${remoteWall}
       ${streetFragment}
       uniform float uAutumn;
       uniform sampler2D uPlaybills;
@@ -569,12 +607,15 @@ export function buildingMaterial() {
         float win = 0.0; // how much of this pixel is window: the light show plays on it
         if (roof > 0.5) {
           vec3 felt = n.y>.999 ? membrane(vColor,vUv4.xy,floor(seed*255.+.5),dist) : vColor;
+          if(n.y>.999)felt=roofField(felt,vUv4,vB,floor(seed*255.+.5),dist);
           col = mix(felt, snowColour(vWorld, dist), snowOn(n, vWorld, 0.96)) * light;
           col += vec3(0.45, 0.8, 1.0) * showAt(vWorld.xz).x * 0.45;
         } else {
           float u = vUv4.x, y = vUv4.y, base = vUv4.z, top = vUv4.w, crownY = vB.x, bayM = max(vB.y, 0.5);
           vec3 T = vec3(-n.z, 0.0, n.x);
           vec3 vt = vec3(dot(view, T), view.y, max(dot(view, n), 0.05));
+          float distant=smoothstep(26.,79.,cameraPosition.y)*smoothstep(392.,625.,dist)*uChart;
+          if(distant<.999){
           // the building's own numbers
           float fh = style < 0.5 ? 3.3 : style < 1.5 ? 3.0 : style < 2.5 ? 3.5 : style < 3.5 ? 4.0 : style < 4.5 ? 3.6 : 3.8;
           float gf = style < 1.5 ? 4.3 : 5.8;
@@ -982,13 +1023,24 @@ export function buildingMaterial() {
           vec3 crownCol = mix(vec3(1.0, 0.92, 0.75), hue(fract(seed * 11.0)) * 0.7 + 0.3, step(0.7, fract(seed * 17.0)));
           col += crownCol * crown * uNight * (0.35 + 0.5 * plant) * (1.0 - win * 0.6);
 
+          }
+          if(distant>.0){
+            float windows;
+            vec3 distantColor=longLens(vColor,vWorld,n,view,vUv4,crownY,seed,style,glass,plant,light,windows);
+            if(distant<.999){
+              col=mix(col,distantColor,distant);
+              win=mix(win,windows,distant);
+            }else{col=distantColor;win=windows;}
+          }
           // light show: behind the shock front every window joins in, each building with its own colour and rhythm
           vec2 show = showAt(vWorld.xz);
           if (show.x + show.y > 0.001) {
             float drift = fract(seed * 7.31 + uTime * 0.05);
             float city = fract(seed * 5.3) < 0.12 ? 0.11 : 0.53 + 0.4 * abs(2.0 * drift - 1.0);
             vec3 rgb = mix(vec3(1.0), hue(mix(fract(seed * 7.31 + uTime * 0.07), city, uShowPalette)), 0.85);
-            float kind = fract(seed * 3.7), fl = (y - gf) / fh, beat;
+            float fh = style < 0.5 ? 3.3 : style < 1.5 ? 3.0 : style < 2.5 ? 3.5 : style < 3.5 ? 4.0 : style < 4.5 ? 3.6 : 3.8;
+            float kind = fract(seed * 3.7), fl = (y - (style < 1.5 ? 4.3 : 5.8)) / fh, beat;
+            vec2 id = floor(vec2(u,fl));
             if (kind < 0.34) beat = 0.55 + 0.45 * sin(uTime * 4.0 + seed * 40.0);                       // whole tower pulsing
             else if (kind < 0.67) beat = smoothstep(0.3, 0.7, fract(fl / 14.0 - uTime * 0.6 + seed));   // bands climbing
             else beat = step(y / max(top, 3.4), 0.2 + 0.8 * abs(sin(uTime * (1.2 + 2.0 * hash21(vec2(id.x, seed * 9.0))) + id.x))); // equaliser bars
@@ -996,6 +1048,7 @@ export function buildingMaterial() {
             col += (rgb * beat * show.y + vec3(0.8, 0.95, 1.0) * show.x * 1.6) * screen * 1.15 + rgb * show.x * 0.22;
           }
         }
+        col=skylight(col,vWorld,n,seed,lit0,dist);
         gl_FragColor = vec4(applyFog(col, dist), 1.0);
       }`,
   });
@@ -1017,6 +1070,9 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       varying vec3 vWorld, vNormal, vColor;
+      #ifdef CONDENSER
+        varying vec3 cellPos,cellSize,cellRoot;
+      #endif
       #ifdef WATERWORKS
         attribute float plank;
         varying vec3 vCask;
@@ -1037,6 +1093,10 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
         vec3 p = position, n = normal, c = aColor;
         #ifdef WATERWORKS
           vCask=vec3(plank,p.y,fract(instanceMatrix[0].x*5.731+instanceMatrix[2].x*21.79));
+        #elif defined(CONDENSER)
+          cellPos=p;
+          cellSize=vec3(length(instanceMatrix[0].xyz),instanceMatrix[1].y,length(instanceMatrix[2].xyz));
+          cellRoot=instanceMatrix[3].xyz;
         #endif
         #ifdef MARKS
           vMarkA = aMarkA; vMarkB = aMarkB;
@@ -1061,6 +1121,17 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
     fragmentShader: /* glsl */ `
       ${COMMON}
       ${cedar}
+      #ifdef HARBOR_PARK
+        ${fieldLines}
+      #endif
+      #if SURFACE == 1 || SURFACE == 3 || SURFACE == 4 || SURFACE == 5
+        ${atlas}
+        ${cityFloor}
+      #endif
+      #ifdef CONDENSER
+        varying vec3 cellPos,cellSize,cellRoot;
+        ${condenser}
+      #endif
       uniform vec3 uEmissive;
       varying vec3 vWorld, vNormal, vColor;
       #ifdef MARKS
@@ -1081,8 +1152,28 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) n = -n;
         vec3 base = vColor;
+        #ifdef GRANITE
+          // Ashlar courses follow the bridge axis. Keep joints steady
+          // between instanced pieces and filter them at rooftop distance.
+          vec2 axis=vec2(.692177,.721728);
+          float s=dot(vWorld.xz,abs(dot(n.xz,axis))>.5?vec2(-axis.y,axis.x):axis);
+          vec2 uv=vec2(s/1.77,vWorld.y/.717);
+          float scale=max(fwidth(uv.x),fwidth(uv.y));
+          uv.x+=.5*mod(floor(uv.y),2.);
+          float age=hash21(floor(uv));
+          vec2 f=fract(uv);
+          vec2 gap=abs(f-.5);
+          float seams=max(gap.x,gap.y);
+          float shade=smoothstep(.456,.502,seams);
+          float lip=smoothstep(.421,.47,gap.y)*(1.-smoothstep(.478,.50,gap.y));
+          float mark=(lip*sign(f.y-.5)*.22-shade*.43+.27*(age-.51))*(1.-smoothstep(.26,1.21,scale));
+          float wet=1.-smoothstep(1.,9.,vWorld.y);
+          base*=(.907+mark+.17*(vnoise(vec2(s*.39,vWorld.y*.59))-.5))*(1.-wet*.43);
+        #endif
         #ifdef WATERWORKS
           base=patina(base,vCask);
+        #elif defined(CONDENSER)
+          base=cabinet(base,cellPos,cellSize,n,cellRoot);
         #endif
         #if SURFACE > 0
         {
@@ -1205,6 +1296,9 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
           base = mix(base, paintCol, paint * 0.9);
         }
         #endif
+        #ifdef HARBOR_PARK
+          base=parkDeck(base,vWorld.xz);
+        #endif
         if (uSnow > 0.001) {
           float eyeS = length(cameraPosition - vWorld);
           #if SURFACE == 3
@@ -1230,6 +1324,26 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
             col += polish * low * low * (.034+.051*uSnow) * mix(vec3(.77,.84,1.),vec3(.35,.49,.78),uNight);
           }
         #endif
+        #if SURFACE == 1
+          col=blocksBelow(col,vWorld,length(cameraPosition-vWorld));
+        #elif SURFACE == 3 || SURFACE == 5 || SURFACE == 4
+          float aerial=aloft();
+          if(aerial>.001){
+            col*=1.-aerial*(1.-uNight)*.337;
+            if(uNight>.001&&uChart>0.){
+              vec2 st=chartUV(vWorld.xz);
+              float m=texture2D(uHarbor,st).g;
+              float l=textureLod(uHarbor,st,1.7).g;
+              float pools=vnoise(vWorld.xz*.098);
+              col+=uNight*survey(st)*aerial*lamplight(vWorld.xz,m,l,pools);
+            }
+          }
+        #elif SURFACE == 2
+          col*=1.-aloft()*(1.-uNight)*.32;
+        #elif defined(SUSPENSION)
+          col+=uNight*(mix(vec3(.126,.178,.228),vec3(.49,.378,.234),smoothstep(.49,.67,base.r))
+            *(.64+.36*cos(vWorld.y*.188)))*(.74+.26*abs(n.x));
+        #endif
         col += vec3(0.35, 0.7, 1.0) * showAt(vWorld.xz).x * 0.55;
         gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
       }`,
@@ -1252,6 +1366,9 @@ export function waterMaterial() {
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
+      ${SKY}
+      ${atlas}
+      ${estuary}
       varying vec3 vWorld;
       void main() {
         vec3 toCam = cameraPosition - vWorld;
@@ -1268,6 +1385,7 @@ export function waterMaterial() {
         vec3 nrm = normalize(vec3(0.05 * w * near, 1.0, 0.05 * w * near));
         float glint = pow(max(dot(reflect(-uSunDir, nrm), view), 0.0), 180.0);
         col += uSunCol * glint * 0.9;
+        if(uChart>0.)col=mix(col,harbor(vWorld,view,dist),uChart);
         gl_FragColor = vec4(applyFog(col, dist), 1.0);
       }`,
   });
@@ -1287,16 +1405,18 @@ export function lightsMaterial() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
         float d = max(-mv.z, 0.1);
-        gl_PointSize = clamp(uSize * uScale / d, 2.4, 30.0);
+        // At rooftop height street bulbs must separate, even in a long lens.
+        float lift=smoothstep(43.,126.,cameraPosition.y);
+        gl_PointSize=clamp(uSize*uScale/d*(1.-.32*lift),2.4,30.-19.*lift);
         float f = d * uFogDensity;
-        vFade = exp(-f * f);
+        vFade=exp(-f*f)*(1.-.89*smoothstep(1860.,4290.,d));
       }`,
     fragmentShader: /* glsl */ `
       uniform float uNight;
       varying float vFade;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
-        float a = smoothstep(1.0, 0.0, r);
+        float a = 1.0-smoothstep(0.0,1.0,r);
         gl_FragColor = vec4(vec3(1.0, 0.72, 0.4) * a * (0.35 + a) * uNight * vFade, 1.0);
       }`,
   });
@@ -1680,24 +1800,45 @@ export function glowMaterial() {
     vertexShader: /* glsl */ `
       attribute vec3 aColor;
       attribute float aSurfaceLamp;
-      varying vec3 vColor;
+      varying vec3 vColor, vLens;
       varying float vDist;
       void main() {
         // A detailed model carries its own lenses. Keep the road fan, and
         // collapse only its four distant proxy rectangles outside the view.
         if(aSurfaceLamp>.5&&position.y>.1){gl_Position=vec4(2.,2.,2.,1.);return;}
-        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        mat4 model=modelViewMatrix*instanceMatrix;
+        vec4 mv = model * vec4(position, 1.0);
         vColor = aColor;
         vDist = -mv.z;
+        vLens=vec3(.0);
         gl_Position = projectionMatrix * mv;
+        // For an airborne eye these lenses shrink below one pixel.
+        // Interpolate toward a small camera-facing point spread centred
+        // on each actual light. Never move the road fan or light parked cars.
+        float flight=smoothstep(45.,115.,cameraPosition.y);
+        if(flight>0.&&position.y>.1){
+          bool tail=position.z>.0;
+          vec3 center=vec3(sign(position.x)*(tail?.36:.33),tail?.68:.60,position.z);
+          vec2 corner=sign(position.xy-center.xy);
+          vec4 aim=model*vec4(center,1.);
+          float facing=-sign(position.z)*dot(normalize(aim.xyz),normalize(model[2].xyz));
+          float gain=mix(.14,1.,smoothstep(-.52,.54,facing));
+          vLens=vec3(corner,flight);
+          aim.xy+=corner*clamp(.0077*(-aim.z),1.18,7.);
+          gl_Position=mix(gl_Position,projectionMatrix*aim,flight);
+          float spread=clamp(162./max(1.,-mv.z),.098,.55);
+          vColor*=mix(1.,gain*spread,flight);
+        }
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
-      varying vec3 vColor;
+      varying vec3 vColor, vLens;
       varying float vDist;
       void main() {
         float f = vDist * uFogDensity;
-        gl_FragColor = vec4(vColor * (exp(-f * f) * uNight), 1.0);
+        float r2=dot(vLens.xy,vLens.xy);
+        float halo=mix(1.,exp(-5.4*r2)*(1.-smoothstep(.51,1.,r2)),vLens.z);
+        gl_FragColor = vec4(vColor * (exp(-f * f) * uNight * halo), 1.0);
       }`,
   });
 }

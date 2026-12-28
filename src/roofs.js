@@ -109,6 +109,7 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set()) {
 
   const box = boxGeometry(), tower = towerGeometry(), mat = flatMaterial(), wood = flatMaterial();
   wood.defines.WATERWORKS = 1;
+  mat.defines.CONDENSER = 1;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const pos = new THREE.Vector3(), scl = new THREE.Vector3(), tint = new THREE.Color();
   let triangles = 0;

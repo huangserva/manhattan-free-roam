@@ -225,6 +225,8 @@ export function treeMaterial(tier, map) {
         float tone = sampleView.r;
         vec3 lit = tone < 0.275 ? bark(tone * 255.0 / 43.0) * lambert(n, vPlane) :
           foliage(vTint * max(.38,(tone * 255.0 - 48.) / 95.), n, shadow, vPlane);
+        float aerial=aloft()*(1.-uSnow)*(1.-uNight);
+        lit=mix(lit,mix(lit,vec3(dot(lit,vec3(.29,.59,.12))),.22)*vec3(.59,.605,.57),aerial);
         gl_FragColor = vec4(applyFog(lit, vDistance), alpha);
       }`;
     return material;

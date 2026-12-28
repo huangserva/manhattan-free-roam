@@ -8,6 +8,8 @@
 
 | 内容 | 位置 | 来源 | 授权 |
 | --- | --- | --- | --- |
+| 高空与河岸地图 | `src/island/horizon/` 中的 `banks.bin`、`harbor.webp`、`estuary.js`、`plots.js`、`river-park.js`、`square.js` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。从同一份 BBBike 纽约数据提取，详见[生成步骤](ISLAND.md#重新生成地图)。高度图用作着色数据，河岸树木复用已有树种 | 地图数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供 |
+| 飞行场景 | 桥塔与悬索、码头建筑、渡船、航线及水面效果 | 项目用代码分件搭建。桥位及建筑轮廓参照上列地图。README 和 ISLAND 中的双桥与中城夜景由游戏直接绘制 | 代码按 MIT 提供，地图沿用上列署名 |
 | 城市数据 | `public/city.json` | 由 `tools/build-city.mjs` 从 OpenStreetMap 数据生成 | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。© OpenStreetMap contributors。你再分发或修改这份数据，也要按 ODbL 署名并以同样的协议公开 |
 | 主岛扩展及地点数据 | `public/island/` 与构建时生成的 `assets/map-*.bin` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，经 [BBBike](https://download.bbbike.org/osm/bbbike/NewYork/) 提取，再用 `tools/island/` 处理。商号、任务、玩法与推断用途为游戏设计 | 地图数据库按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供，原始可编辑数据和[处理步骤](ISLAND.md#重新生成地图)随仓库发布 |
 | 自行车、分件地标、住宅门廊和凸窗、阳台、店铺、柜台游戏和活动装置 | `src/cycle/`、`src/island/`、`src/venues/`、`src/trades/`、`src/passing/` | 项目内代码搭建。骑手、配饰及部分专用车沿用下列模型并调整装配 | 自制代码采用 MIT，已有模型和贴图沿用各自许可 |

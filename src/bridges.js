@@ -475,7 +475,7 @@ function addTower(boxes, p) {
   }
 }
 
-function structureBoxes() {
+export function structureBoxes(bridgeName='Queensboro',illuminate=bridgeName!=='Queensboro') {
   const batches = new Map();
   const axisY = new THREE.Vector3(), axisX = new THREE.Vector3(), axisZ = new THREE.Vector3();
   const position = new THREE.Vector3(), scale = new THREE.Vector3();
@@ -498,7 +498,7 @@ function structureBoxes() {
       block(name, shaft, 0, capBase, shaftLength, shaftWidth, 0x9f998c);
       block(name, cap, capBase, top, capLength, capWidth, 0xb2aa9b);
     },
-    tower: (...args) => block('Queensboro tower masonry and trim', ...args),
+    tower: (...args) => block(bridgeName+' tower masonry and trim', ...args),
     beam(a, b, width, colour) {
       axisY.set(b.x - a.x, b.y - a.y, b.z - a.z);
       const length = axisY.length();
@@ -509,7 +509,7 @@ function structureBoxes() {
       else axisX.normalize();
       axisZ.crossVectors(axisX, axisY).normalize();
       rotation.setFromRotationMatrix(basis.makeBasis(axisX, axisY, axisZ));
-      push('Queensboro steel', (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2,
+      push(bridgeName+' steel', (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2,
         width, length, width, colour);
       members++;
     },
@@ -520,9 +520,13 @@ function structureBoxes() {
       const colours = new Uint8Array(geometry.attributes.position.count * 3).fill(255);
       geometry.setAttribute('aColor', new THREE.BufferAttribute(colours, 3, true));
       const material = flatMaterial(), tint = new THREE.Color();
+      if(illuminate)material.defines.SUSPENSION=1;
       let triangles = 0;
       for (const [name, boxes] of batches) {
-        const mesh = new THREE.InstancedMesh(geometry, material, boxes.length);
+        const stone=bridgeName==='Brooklyn'&&name.endsWith('tower masonry and trim');
+        const surface=stone?flatMaterial():material;
+        if(stone)Object.assign(surface.defines,{SUSPENSION:1,GRANITE:1});
+        const mesh = new THREE.InstancedMesh(geometry, surface, boxes.length);
         mesh.name = name;
         boxes.forEach((box, i) => {
           mesh.setMatrixAt(i, box.matrix);

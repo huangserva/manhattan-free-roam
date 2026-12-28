@@ -190,3 +190,33 @@ kbd {
   #status { min-width: 0; font-size: 12px; }
   #help { font-size: 11px; }
 }
+
+/* Aerial shortcuts only. N brings the complete navigation panels back.
+   The attribution remains visible even with the condensed instruments. */
+#sky-strip,body.sky-cruise .sky-begin,body:not(.sky-cruise) .sky-stop { display:none }
+body.sky-flight:not(.show-map) #hud :is(#brand,#help,.finds:not(.finds-open)) { display:none; }
+body.sky-flight:not(.show-map):not(.touch) #hud #status {
+  top:18px;right:20px;min-width:0;padding:6px 13px;
+  font-size:12px;display:flex;gap:17px;background:#0c1721a8;
+  font-variant-numeric:tabular-nums;
+}
+body.sky-flight:not(.show-map) #hud #status div:not(:nth-child(3),:nth-child(4)),
+body.sky-cruise:not(.show-map) #hud #status div:nth-child(4) {display:none}
+#sky-progress { display:none }
+body.sky-cruise #sky-progress {
+  display:block; position:absolute; bottom:0; left:8px; right:8px;
+  height:2px; transform-origin:left; background:#ffdc97;
+}
+body.sky-flight:not(.show-map) #hud #status div {gap:6px}
+body.sky-flight:not(.show-map):not(.touch) #sky-strip {
+  display:flex;align-items:center;gap:19px;white-space:pre;
+  position:absolute;left:20px;bottom:20px;padding:8px 15px;
+  background:#0c1721b5;border:1px solid #dbeaff29;border-radius:9px;
+  backdrop-filter:blur(9px);font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+#sky-label {color:#ffdc97;font-weight:650;font-size:14px;letter-spacing:.05em}
+@media(max-width:700px){
+  #sky-strip > span:nth-of-type(n+4){display:none}
+  body.sky-flight:not(.show-map):not(.touch) #sky-strip {bottom:28px;left:8px;gap:10px}
+}

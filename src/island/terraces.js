@@ -2,6 +2,7 @@
 // collision footprint. High wings use the ordinary indexed city geometry
 // and prism tests, so the view, shadow and landing surface agree.
 import survey from './terrace-data.js';
+import {wings} from './horizon/square.js';
 import {isRowHome} from './porches.js';
 
 function stamp(b){
@@ -23,6 +24,16 @@ for(const [id,plan,h,rows] of survey){
 export function prepareTerraces(buildings){
   const blocks=[];
   for(const b of buildings){
+    // One Manhattan Square has the peak height on the whole parent.
+    // Preserve its ground plan and shop IDs. Only OSM building:part
+    // 641104358 and 611246737 rise above the two-storey podium.
+    if(b.osm===34493235&&b.h===258&&b.p[0]===-658.9&&b.p[1]===5048.7&&wings.length===2){
+      Object.assign(b,{h:9,t:258,terraced:true,st:1,c:0x876856,g:0});
+      const layers=wings.map(({h,p},i)=>({p:p.slice(),m:9,h,t:h,s:b.s,st:i?3:1,
+        c:i?0x557589:0x8a634e,g:i,nr:1,terrace:b.osm}));
+      blocks.push({b,layers});
+      continue;
+    }
     const list=sections.get(b.osm);
     if(!list||b.m||b.wtc||b.terraced||b.nr||b.lm!=null||isRowHome(b))continue;
     const signature=stamp(b);

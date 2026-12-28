@@ -1,5 +1,6 @@
 import {filterIconBuilding,clearIconApproaches} from './icons-sites.js';
 import {prepareTerraces} from './terraces.js';
+import {grove} from './horizon/river-park.js';
 import {prepareTradeCenter} from './trade-plans.js';
 import {matineeStreet} from '../matinee/path.js';
 import {prepareParkDrives} from './park-drives.js';
@@ -110,7 +111,7 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
   prepareParkDrives(city.roads);
   matineeStreet(city.roads);
   const grid=new PlaceGrid(shops);
-  const trees=city.trees.concat(extra.trees),edge=roadEdge(city.roads);
+  const trees=city.trees.concat(extra.trees,grove),edge=roadEdge(city.roads);
   // Remove precisely the obstructing trees. Preserve the original Midtown
   // tree indices (also used by Christmas lights and screenshot controls).
   for(let i=0;i<trees.length;i+=3)if(grid.reserved(trees[i],trees[i+1],.48)||edge(trees[i],trees[i+1],0,true)<.29)trees[i+2]=0;

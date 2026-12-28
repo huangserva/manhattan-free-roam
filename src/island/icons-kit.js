@@ -2,6 +2,7 @@
 // Coordinates stay local until the very last transform. One opaque batch
 // per shell and one for nearby carved work, regardless of its trim count.
 import * as T from 'three';
+import { atlas } from './horizon/optics.js';
 import { COMMON, env } from '../shaders.js';
 import { Shell } from './icons-pack.js';
 
@@ -18,7 +19,8 @@ export function iconMaterial(surfaces='',uniforms={},projection=''){
       attribute vec3 shade;
       attribute vec2 fx;
       varying vec3 vp, wn, wp, albedo;
-      varying vec2 traits;
+      centroid varying vec2 traits;
+      flat varying float surfaceKind;
       void main() {
         vp = position;
         #ifdef USE_INSTANCING
@@ -30,15 +32,18 @@ export function iconMaterial(surfaces='',uniforms={},projection=''){
         wn = mat3(frame)*normal;
         albedo=shade;
         traits=fx;
+        surfaceKind=floor(fx.y+.001);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp,1.);
       }`,
     fragmentShader:COMMON+`
       varying vec3 vp, wn, wp, albedo;
-      varying vec2 traits;
+      centroid varying vec2 traits;
+      flat varying float surfaceKind;
       float stripe(float x,float halfWidth) {
         float aa = max(.001, fwidth(x)*.52);
         return 1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(fract(x+.5)-.5));
       }
+      ${atlas}
       ${surfaces}
       ${projection}
       void main(){
@@ -46,7 +51,10 @@ export function iconMaterial(surfaces='',uniforms={},projection=''){
         vec3 eye=normalize(cameraPosition-wp), r=reflect(-eye,n);
         float dist=length(cameraPosition-wp);
         float edge=1.-abs(dot(n,eye));
-        float metal=traits.y, kind=floor(metal+.001), glow=traits.x;
+        // The Flatiron packs a pane ID (up to 5919) into the same field
+        // as emission. A sub-pixel MSAA triangle can extrapolate the
+        // packed UV beyond its edge. Never interpolate the material ID.
+        float metal=traits.y, kind=surfaceKind, glow=traits.x;
         float altitude=smoothstep(-.08,.77,r.y);
         float light=max(.0,dot(r,uSunDir));
         vec3 reflection=mix(vec3(.09,.14,.19),vec3(.5,.72,.91),altitude);
@@ -78,6 +86,34 @@ export function iconMaterial(surfaces='',uniforms={},projection=''){
           vec3 night=vec3(.048,.091,.159)*(.66+height+face)+lighted*tint*(.31+.34*face);
           col=mix(day,night,uNight)*(1.-.41*row-.25*bay);
           col+=vec3(.51,.68,.91)*pow(edge,3.)*.32;
+          // Actual city masses across from the glazed facets. Thin
+          // alternating bands of shaded offices survive at aerial scale.
+          float distant=aloft()*smoothstep(55.,185.,wp.y+dist*.09);
+          if(distant>.001){
+            vec2 dir=normalize(r.xz+vec2(.0001));
+            float reach=0.;
+            for(int j=0;j<9;j++){
+              float d=45.+float(j*j)*13.;
+              vec2 uv=chartUV(wp.xz+d*dir);
+              float target=heightAt(textureLod(uHarbor,uv,.28).r);
+              reach=max(reach,survey(uv)*smoothstep(-6.,15.,target-wp.y-r.y*d));
+            }
+            float key=hash21(floor(q)+vec2(.485,.831));
+            float bands=hash21(vec2(dot(floor(n.xz*10.),vec2(6.,3.)),floor(q.y)));
+            float blind=(bands-.5)*.068+(key-.5)*.071;
+            float sheen=vnoise(vec2(r.x*16.+r.z*18.,r.y*39.));
+            float sky=smoothstep(-.20,.13,r.y+.21*height)*(1.-.76*reach);
+            vec3 pale=mix(vec3(.115,.185,.238),vec3(.529,.642,.718),height);
+            pale+=vec3(.199,.183,.15)*(sky-.31)+vec3(.091,.128,.155)*(face-.28);
+            pale+=blind+vec3(.082,.072,.044)*smoothstep(.54,.89,sheen);
+            pale+=uSunCol*.48*pow(light,86.);
+            pale*=1.-.16*row-.077*bay;
+            float band=step(.15,bands);
+            vec3 office=mix(vec3(.951,.714,.432),vec3(.672,.824,.937),step(.5,bands));
+            vec3 dark=mix(vec3(.025,.049,.068),vec3(.085,.136,.175),sky);
+            dark+=office*(.68*lighted+.096*skyDeck)*(.38+.62*band)*(1.-.41*row-.26*bay);
+            col=mix(col,mix(pale,dark,uNight),distant);
+          }
         } else {
           vec2 local=vec2(vp.x+vp.z, vp.y);
           if(kind>2.5 && kind<3.5) {

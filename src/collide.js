@@ -87,13 +87,14 @@ export class Colliders {
       this.hitPoint(x + r, z, y0, y1) ||
       this.hitPoint(x - r, z, y0, y1) ||
       this.hitPoint(x, z + r, y0, y1) ||
-      this.hitPoint(x, z - r, y0, y1)
+      this.hitPoint(x, z - r, y0, y1) ||
+      !!this.offshore?.hit(x,z,y0,y1,r)
     );
   }
 
   // Highest surface under (x, z) that feet at height y can stand on (roofs count; the street is 0).
   floor(x, z, y, step = 0.6) {
-    let best = 0;
+    let best = this.offshore?.floor(x,z,y,step)||0;
     const cell = this._cell(x, z);
     if (!cell) return best;
     for (const idx of cell) {

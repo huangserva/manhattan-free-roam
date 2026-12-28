@@ -1,5 +1,11 @@
 # 曼哈顿漫游 · manhattan-free-roam
 
+**[飞越曼哈顿 · 48 秒空中环游](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=harbor&tour=1&time=cycle&lang=zh)**　·　[东河双桥](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=bridges&lang=zh)　·　[中城夜景](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=midtown&time=night&lang=zh)　·　[Fly over Manhattan](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=harbor&tour=1&time=cycle&lang=en)
+
+[![在空中看布鲁克林大桥和曼哈顿大桥，河面映出桥塔，两岸街区沿河展开](docs/island/brooklyn-spans.webp)](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=harbor&tour=1&time=cycle&lang=zh)
+
+从哈德逊河飞向世贸中心，穿过布鲁克林大桥的两座石拱门，再看西村和中城亮灯。点击「开始空中环游」，按 `O` 停留或继续，按 `W` 随时自己飞。手机上拖动画面就能接手。[飞行操作与画面说明](ISLAND.md#飞越曼哈顿) · [地图署名](ASSETS.md)
+
 **[骑车给三户人家送早报](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)**　·　[骑过佩里街，认识街坊](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)　·　[逛全岛的店](https://huangserva.github.io/manhattan-free-roam/?start=shops)　·　[中央公园轻松跟骑](https://huangserva.github.io/manhattan-free-roam/?start=park)　·　[西 50 街的雪夜](https://huangserva.github.io/manhattan-free-roam/)　·　[Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en)　·　[圣诞树广场](https://huangserva.github.io/manhattan-free-roam/?start=xmas)　·　[自由飞行](https://huangserva.github.io/manhattan-free-roam/?start=fly)
 
 [![曼哈顿西村，秋天。第一人称骑行实机画面，沿佩里街穿过树影和褐石住宅](src/island/perry.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride)
@@ -212,6 +218,7 @@
 - **2,987 处可以进门的地点**　西 50 街的 32 处加上散布在主岛的 2,955 处。进店可以做柜台小游戏，36 份街区委托各有两站。商家是虚构的，部分室内和玩法复用。普通住宅及多数办公楼只做了外观。
 - **骑行**　8 条计时路线、734 处骑行图鉴点、37 处街头动态小景，以及分布在 36 个街区的 45 次街坊留影和 9 张纪念卡。
 - **找地标**　45 座原有的 Tripo 地标，加上用代码分件搭建的 13 处，包括联邦大厅、世贸中心一号楼、世贸交通枢纽和华盛顿广场拱门。按 `J` 还可以翻阅西 50 街的 18 条线索。
+- **空中环游**　五段航线在浏览器中实时运行。飞行时按 `7`、`8`、`9`、`0`，分别停在哈德逊河、东河双桥、西村屋顶和中城。对岸的简化建筑只供远观。
 - **夜景和拍摄**　按 `T` 切换昼夜，`G` 看灯光秀。可以设计运镜、录制视频，也可以把镜头导入 Blender 渲染。
 
 ## 快速开始

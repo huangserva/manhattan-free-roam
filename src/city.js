@@ -11,6 +11,9 @@ import { isRowHome } from './island/porches.js';
 import { housePaint, houseSurface, frontsOn, firstBay } from './island/stonework.js';
 import { address } from './midtown/sites.js';
 import { L } from './lang.js';
+import {plots} from './island/horizon/plots.js';
+import {promenade} from './island/horizon/river-park.js';
+import {waterways} from './island/horizon/estuary.js';
 import * as THREE from 'three';
 import {hidesFront} from './island/party-walls.js';
 import { Earcut } from 'three/src/extras/Earcut.js';
@@ -143,6 +146,7 @@ function addBuilding(b, o, street=true) {
   const tris = Earcut.triangulate(flat, holeIdx, 2);
   const cap = (y, up, r, g, bl, roofFlag) => {
     const v0 = o.pos.length / 3;
+    let u0=Infinity,u1=-Infinity,vLo=Infinity,vHi=-Infinity;
     for (let i = 0; i < flat.length; i += 2) {
       o.pos.push(flat[i], y, flat[i + 1]);
       o.nor.push(0, up ? 127 : -127, 0);
@@ -150,8 +154,19 @@ function addBuilding(b, o, street=true) {
       o.info.push(seed, roofFlag, glass, code);
       // Coordinates on a flat cap are local metres, not wall bays.
       const dx=flat[i]-flat[0],dz=flat[i+1]-flat[1];
-      o.uv.push(ux*dx+uz*dz,-uz*dx+ux*dz,y,y);
+      const u=ux*dx+uz*dz,v=-uz*dx+ux*dz;
+      o.uv.push(u,v,y,y);
       o.b.push(crownTop, 1);
+      if(up){
+        u0=Math.min(u0,u);u1=Math.max(u1,u);
+        vLo=Math.min(vLo,v);vHi=Math.max(vHi,v);
+      }
+    }
+    // On upward flat caps the shader has no use for storeys or bay
+    // spacing. Store the local extents there to avoid another attribute.
+    if(up)for(let i=v0;i<o.b.length/2;i++){
+      o.uv[i*4+2]=u0;o.uv[i*4+3]=vLo;
+      o.b[i*2]=u1;o.b[i*2+1]=vHi;
     }
     for (let i = 0; i < tris.length; i += 3) {
       const a = tris[i], b2 = tris[i + 1], c = tris[i + 2];
@@ -442,9 +457,10 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     if(!target)set.cells.set(id,target=set.make());
     return target;
   };
-  const green = tiles(newFlat), water = newFlat(), hard = tiles(newFlat);
+  const green = tiles(newFlat), water = newFlat(), hard = tiles(newFlat), quays=newFlat();
   for (const a of city.areas) {
     if (a.k === 'water') addPolygon(water, a, [0, 0, 0]);
+    else if(a.k==='pier'&&city.island)addPolygon(quays,a,[121,117,105]);
     else if (a.k === 'pier' || a.k === 'plaza') addPolygon(layer(hard,a), a, AREA_COLOUR[a.k]);
     else {
       const c = AREA_COLOUR[a.k] || AREA_COLOUR.grass;
@@ -452,6 +468,9 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
       addPolygon(layer(green,a), a, [c[0] + j, c[1] + j, c[2] + j * 0.6]);
     }
   }
+  // The OSM tidal area stops across the width of the Hudson. Carry the
+  // adjoining upriver polygons in the same pass with exactly the same waves.
+  if(city.island?.shore)for(const a of waterways)addPolygon(water,a,[0,0,0]);
   const decal = (o, order, material, tiled=false) => {
     if(o.cells){for(const v of o.cells.values())decal(v,order,material,true);return;}
     if (!o.pos.length) return null;
@@ -466,6 +485,17 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   decal(green, -49, flatMaterial({ decal: true, doubleSide: true, surface: 2 }));
   decal(water, -48, waterMaterial());
   decal(hard, -47, flatMaterial({ decal: true, doubleSide: true, surface: 4 }));
+  if(city.island&&quays.pos.length){
+    // The default vegetation pass is below water. Reapply *only* the
+    // clipped pier landscapes above the deck, before pavement and roads.
+    const colors={pitch:[76,108,76],playground:[151,102,76],park:[98,121,81],garden:[54,92,53]};
+    for(const a of plots)addPolygon(quays,a,colors[a.k]||[74,107,59]);
+    const edgeColors={pier:[148,137,119],garden:[68,101,54],pitch:[47,92,78],walk:[178,167,145]};
+    for(const a of promenade)addPolygon(quays,a,edgeColors[a.k]);
+    const mats=flatMaterial({decal:true,doubleSide:true,surface:4});
+    mats.defines.HARBOR_PARK=1;
+    decal(quays,-46.6,mats);
+  }
   await tick();
 
   // roads

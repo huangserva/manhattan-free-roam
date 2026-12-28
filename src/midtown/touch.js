@@ -54,6 +54,9 @@ export function touchInput({player, winter, encounters, canvas, down, up, island
     menu.appendChild(document.createElement('hr'));
   }
   const fly = control(menu,'KeyV',L('切换飞行','Fly / walk'));
+  const view = control(menu,'NextSky',L('下一个观景点','Next viewpoint'));
+  const cruise=control(menu,'KeyO',L('空中环游 / 停留','Flyover / stop'));
+  view.hidden=cruise.hidden=true;
   const sleigh = control(menu,'KeyR',L('乘坐雪橇','Ride sleigh'));
   const camera = control(menu,'KeyC',L('切换视角','Camera'));
   control(menu,'KeyT',L('切换昼夜','Day / night'));
@@ -214,6 +217,7 @@ export function touchInput({player, winter, encounters, canvas, down, up, island
     jump.hidden = false;
     enter.hidden = !canEnter;
     fly.hidden = ride || car;
+    view.hidden=cruise.hidden=player.mode!=='fly'||!player.colliders.water;
     sleigh.hidden = car;
     camera.hidden = !walk;
     cycle.hidden=!walk||journal||select||!!winter?.inShop;

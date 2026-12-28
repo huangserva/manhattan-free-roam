@@ -88,7 +88,7 @@ const GRADE = /* glsl */ `
   uniform sampler2D tScene, tGlow;
   uniform highp sampler2D tDepth;
   uniform vec4 uEye;
-  uniform float uLocalContact;
+  uniform float uLocalContact, uAerial;
   uniform vec2 uTexel;
   uniform float uStrength, uSharp, uNight, uTime, uAspect, uSplash;
   varying vec2 vUv;
@@ -126,17 +126,21 @@ const GRADE = /* glsl */ `
   }
   float occlusion(vec2 uv){
     vec3 p=positionAt(uv);
-    if(p.z< -59.||p.z>-.06)return 0.;
+    if(p.z< -mix(59.,2830.,uAerial)||p.z>-.06)return 0.;
     vec2 ux=vec2(uTexel.x,0.),uy=vec2(0.,uTexel.y);
     vec3 a=positionAt(uv+ux)-p,b=p-positionAt(uv-ux);
     vec3 c=positionAt(uv+uy)-p,d=p-positionAt(uv-uy);
     vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
     float scale=mix(.34,.87,smoothstep(2.,20.,-p.z));
+    // Match the sampling radius to a building at altitude. A constant
+    // metre-wide filter misses virtually every roof when flying.
+    float high=uAerial*smoothstep(18.,132.,-p.z);
+    scale=mix(scale,clamp(-p.z*.047,3.8,58.),high);
     vec2 radius=min(uEye.zw*(.5*scale/-p.z),uTexel*54.);
     float occ=0.;
     // Same pattern in every frame. A small interleaved rotation avoids bands
     // on the edges of cast iron work without any temporal history.
-    float phase=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    float phase=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))*(1.-.923*high);
     vec2 dir=vec2(cos(phase),sin(phase));
     for(int i=0;i<12;i++){
       float r=(float(i)+.75)/12.;
@@ -147,7 +151,8 @@ const GRADE = /* glsl */ `
       float h=(dot(delta,n)-.00085+min(0.,p.z)*.000069)/(len+.0001);
       occ+=max(0.,h-.066)*(1.-smoothstep(scale*.44,scale,len));
     }
-    return smoothstep(-59.,-19.,p.z)*clamp(occ*(1.29/12.),0.,.39);
+    float weight=mix(smoothstep(-59.,-19.,p.z),smoothstep(-2830.,-833.,p.z),uAerial);
+    return weight*clamp(occ*mix(1.29,2.27,high)/12.,0.,.44);
   }
   void main() {
     vec3 c = max(texture2D(tScene, vUv).rgb, 0.0);
@@ -162,6 +167,14 @@ const GRADE = /* glsl */ `
       c*=1.-nearShade*(1.-.83*smoothstep(.67,1.3,max(c.r,max(c.g,c.b))));
     }
     c += texture2D(tGlow, vUv).rgb * uStrength;
+    if(uAerial>.0){
+      float level=dot(c,vec3(.246,.662,.092));
+      vec3 toned=mix(vec3(level),c,.91);
+      vec3 base=(toned-.293)*1.084+.275;
+      base+=vec3(-.003,.008,.022)*(1.-smoothstep(.21,.55,level));
+      vec3 night=c*vec3(1.02,1.014,1.022)+vec3(.012,.019,.031)*(1.-smoothstep(.06,.372,level));
+      c=mix(c,mix(max(vec3(.0),base),night,uNight),uAerial);
+    }
     // highlights: leave everything up to 0.8 alone, then ease towards white instead of clipping
     vec3 over = max(c - 0.8, 0.0);
     c = min(c, 0.8) + 0.2 * (1.0 - exp(-over * 3.2));
@@ -216,7 +229,7 @@ export function createPost(renderer, scene, camera) {
     { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const blend = material(BLEND, { tMap: { value: null }, uWeight: { value: 1 } });
   const grade = material(GRADE, {
-    tDepth:{value:null},uEye:{value:new THREE.Vector4()},uLocalContact:{value:0},
+    tDepth:{value:null},uEye:{value:new THREE.Vector4()},uLocalContact:{value:0},uAerial:{value:0},
     tScene: { value: null }, tGlow: { value: null }, uTexel: texel(), uStrength: { value: 0 }, uSharp: { value: 0 },
     uNight: env.uNight, uTime: env.uTime, uAspect: { value: 16 / 9 }, uSplash: {value:0},
   });
@@ -259,12 +272,14 @@ export function createPost(renderer, scene, camera) {
     const lens=photo?.lens||camera, pixels=photo?.size||drawn;
     const pr=lens.projectionMatrix.elements;
     grade.uniforms.uEye.value.set(lens.near,lens.far,pr[0],pr[5]);
-    grade.uniforms.uLocalContact.value=(photo||scale>=.69)?(scene.userData.contactShade||0):0;
+    const altitude=THREE.MathUtils.smoothstep(lens.position.y,17,122);
+    grade.uniforms.uAerial.value=altitude;
+    grade.uniforms.uLocalContact.value=(photo||scale>=.69)?Math.max(scene.userData.contactShade||0,altitude*(1.-.57*env.uNight.value)):0;
     grade.uniforms.tDepth.value=(photo?.buffer||(texture===sceneRT.texture?sceneRT:plainRT)).depthTexture;
     grade.uniforms.tScene.value = texture;
     grade.uniforms.tGlow.value = levels[0].texture;
     grade.uniforms.uTexel.value.set(1 / pixels.x, 1 / pixels.y);
-    grade.uniforms.uStrength.value = 0.15 + 0.24 * env.uNight.value;
+    grade.uniforms.uStrength.value = 0.15 + (0.24+.087*altitude) * env.uNight.value;
     grade.uniforms.uSharp.value = photo ? .08 : scale < 0.99 ? 0.6 * Math.min(1, (1 - scale) * 4) : 0;
     grade.uniforms.uSplash.value = photo ? 0 : scene.userData.lensSpray||0;
     grade.uniforms.uAspect.value = photo ? pixels.x/pixels.y : size.x / Math.max(size.y, 1);

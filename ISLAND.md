@@ -6,6 +6,28 @@
 
 ![从哈莱姆的西 125 街向前看，车把、车铃、机械表和小地图都在画面里](docs/island/harlem.jpg)
 
+## 飞越曼哈顿
+
+[白天出发，夜里到中城](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=harbor&tour=1&time=cycle&lang=zh)　·　[直接看布鲁克林大桥](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=bridges&lang=zh)　·　[直接看帝国大厦夜景](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=midtown&time=night&lang=zh)
+
+[![从帝国大厦南侧望向中城，街灯沿路网延伸，远处是中央公园](docs/island/sky-midtown.webp)](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=midtown&time=night&lang=zh)
+
+点击「开始空中环游」后，五段航线依次带你飞过哈德逊河、东河双桥、布鲁克林大桥石拱、西村和中城。航线切换时会换位置，段内可以随时接手。环游结束后，镜头停在中城上空。路上的车和水上的渡船仍在移动。
+
+| 想做什么 | 键盘和鼠标 |
+| --- | --- |
+| 开始环游、原地停留或继续 | `O`（字母） |
+| 自己飞行、调整视线 | `W A S D` 移动，鼠标转向。空格上升，`Q` 下降 |
+| 直接去一个观景点 | `7` 哈德逊河，`8` 东河双桥，`9` 西村，`0` 中城 |
+| 切换昼夜、地图、界面 | `T`、`N`、`H` |
+| 落地步行或从街上起飞 | `V` |
+
+手机建议横屏。拖动画面或推动摇杆即可自己飞，点开「•••」可以停留、继续、换观景点或切换昼夜。直接打开某个观景点时，镜头会停在那里等你操作。
+
+河岸、灯光和楼高来自本项目的地图数据。布鲁克林、曼哈顿、威廉斯堡、罗伯特·肯尼迪和乔治·华盛顿五座桥分别搭建了桥塔、悬索和桁架。桥下水面随视角反射简化的楼群和桥身。地图缺少楼高时会根据层数或建筑用途估算。对岸另有 80,516 个简化建筑轮廓，不计入主岛建筑和门店数量。渡船供观赏，航线与外形是游戏设计。
+
+飞行或靠近河岸时，浏览器会按需读取两份远景数据。普通街区的骑行可以先开始。远景下载失败时，仍可在基础地图上游玩。夜景、河面倒影和高空可见范围都会影响设备负载，游戏会自动调整画面分辨率。
+
 ## 沿自由街看窗户
 
 [从金融区的自由街骑出去](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray&district=wall)　·　[去东村看低层街屋](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray&district=east)
@@ -249,7 +271,7 @@ At 200 Park Avenue, ring the bell with **L** and watch the skyline turn from dus
 ```bash
 python3.12 -m venv /tmp/manhattan-geo
 source /tmp/manhattan-geo/bin/activate
-python -m pip install osmium "shapely>=2" numpy scipy
+python -m pip install osmium "shapely>=2" numpy scipy Pillow
 WORK=$(mktemp -d)
 python tools/island/extract.py NewYork.osm.pbf "$WORK"
 python tools/island/compile.py "$WORK"
@@ -257,7 +279,13 @@ python tools/island/terraces.py NewYork.osm.pbf
 python tools/island/venues.py "$WORK"
 python tools/island/prints.py NewYork.osm.pbf "$WORK"
 node tools/island/prints.mjs "$WORK"
+python tools/island/horizon.py NewYork.osm.pbf "$WORK"
+python tools/island/pier-plots.py "$WORK"
+python tools/island/river-park.py NewYork.osm.pbf
+node --test tools/island/horizon.test.mjs
 ```
+
+后三个 Python 脚本生成 `src/island/horizon/` 下的楼群、灯光与高度图、水域、码头、河岸公园和桥头建筑数据。请使用同一份提取文件和工作目录。只有在提取文件完全相同时，才可给 `horizon.py` 加上 `--cached`，复用工作目录中的 `fringe.json.gz`。
 
 `public/island/` 里的 `island.json`、`banks.json`、`shops.json`、`prints.json` 使用同一坐标系，门位会引用楼体序号。请同步更新这四个文件。`npm run build` 生成带内容指纹的压缩数据，浏览器不能解压时可用原始 JSON。扩展下载失败时，页面可以回到原有中城。
 

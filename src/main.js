@@ -6,6 +6,13 @@ import { buildCity, buildingsMesh } from './city.js';
 import { buildingMaterial } from './shaders.js';
 import {streetWindow} from './island/sightlines.js';
 import {cityFocus} from './island/draw.js';
+import {overlooks,placeOverlook,flightLens,flightStreet} from './island/horizon/flights.js';
+import {isVent} from './island/horizon/piers.js';
+import {cruise} from './island/horizon/cruise.js';
+import {waterReturn} from './island/horizon/mirror.js';
+import {addFerries} from './island/horizon/ferries.js';
+import {addSpans,towerFootprint} from './island/horizon/spans.js';
+import {addHorizon} from './island/horizon/skyline.js';
 import { loadCity, waterfront, omitBridgeTowers } from './island/world.js';
 import { roomStream } from './island/rooms.js';
 import { localLightMap } from './island/lighting.js';
@@ -140,7 +147,7 @@ if (useTouch) {
   if (entry === 'xmas') document.querySelector('.quarter-script').textContent =
     L('穿过天使长廊。从 ••• 乘坐雪橇，向烟囱投递礼物。','Walk the Channel Gardens. Ride the sleigh via ••• to deliver gifts.');
   if (entry === 'fly') document.querySelector('.quarter-script').textContent =
-    L('飞越曼哈顿，从 ••• 切换到步行，走到车旁就能上车。','Fly over Midtown. Switch to walking via ••• and approach a car to drive.');
+    L('从 ••• 选择「空中环游 / 停留」或「下一个观景点」。拖动画面就能自己飞。','Use ••• to start a flyover or change viewpoints. Drag to take the controls.');
   document.querySelector('.quarter-help').textContent = L(
     '左侧摇杆移动，右侧滑动转向。横屏更方便操作。',
     'Move with the left stick. Drag to look. Landscape recommended.');
@@ -172,7 +179,7 @@ let directorUI = null; // the shot-design panel (F9)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
 let nav = null; // minimap, search, route
 let trees = null, windfall=null, parks=null;
-let shadow = null;
+let shadow = null, skyline = null, skyIndex = -1, movedSky = false;
 let people = null; // draws passers-by and the player's figure
 const crowd = [];
 // Cull instances, not simulation. A mirrored sphere protects reflections on
@@ -302,6 +309,15 @@ const COAST = { f: 0, r: 0, handbrake: true, boost: false };
 
 const drawn = new THREE.Vector2();
 const fitBars = handlebarLens(camera,scaleLights);
+const fitSky = flightLens(camera,scaleLights);
+let skyLens=null,lightAtDusk=false;
+function chooseSky(i){
+  skyIndex=i;
+  movedSky=true;
+  skyLens=overlooks[i];
+  $('sky-label').textContent=L(skyLens.zh,skyLens.en);
+}
+const glide=cruise(chooseSky);
 // the street lights are points: their size on screen follows the picture's height and the lens
 function scaleLights() {
   if (world) world.lights.material.uniforms.uScale.value = (renderer.getDrawingBufferSize(drawn).y * post.scale) / (2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -492,7 +508,20 @@ function command(code, e) {
   if (code === 'KeyG') fireLight();
   if (code === 'KeyM') audio.setMuted(!audio.muted);
   if (code === 'KeyC' && player.mode === 'walk') player.thirdPerson = !player.thirdPerson;
+  if(glide.active)glide.interrupt(code);
   if (code === 'KeyV') player.toggleMode();
+  if(skyline && player.mode==='fly' && !recorder?.busy){
+    if(code==='KeyO'){
+      glide.toggle(player);
+      return;
+    }
+    const i=code==='NextSky'?(skyIndex+1)%overlooks.length:overlooks.findIndex(v=>v.key===code);
+    if(i>=0 && placeOverlook(player,overlooks[i])){
+      glide.stop();
+      chooseSky(i);
+      if(useTouch||showMap)toast(L(skyLens.zh,skyLens.en));
+    }
+  }
   // R: take the reins of the Christmas sleigh, or let it go back to its round
   if (code === 'KeyR' && xmas && player.mode !== 'drive') {
     if (player.mode === 'sleigh') player.dismount();
@@ -510,7 +539,10 @@ function command(code, e) {
       else toast(L('走近一辆停靠的车，面向车门再试。','Move closer to a parked car and face its door.'));
     }
   }
-  if (code === 'KeyT') nightTarget = nightTarget ? 0 : 1;
+  if (code === 'KeyT') {
+    lightAtDusk=false;
+    nightTarget=nightTarget?0:1;
+  }
   if (code === 'KeyH') document.body.classList.toggle('no-hud');
 }
 function keyOff(code, e) {
@@ -648,7 +680,7 @@ let xmas = null; // the Christmas edition (xmas.js)
 let street = null; // what stands on the pavements (street.js)
 let carry = null; // last parcel of the evening (carry.js)
 let night = 0, hudTimer = 0, frames = 0, fpsTime = 0, fps = 60;
-const look = new THREE.Vector3(), filmed = new THREE.Vector3();
+const look = new THREE.Vector3(), filmed = new THREE.Vector3(), sunFocus = new THREE.Vector3();
 // Day (0) or night (1): read it with no argument, or switch at once, without the usual dusk.
 function nightNow(v) {
   if (v === undefined) return nightTarget;
@@ -740,6 +772,7 @@ function frame() {
 // of many small steps within a frame (a recording's motion blur), so only what moves needs doing.
 function tick(dt, pose, fine = false) {
   env.uTime.value += dt;
+  skyline?.ferries?.update(env.uTime.value,camera.position);
   if (xmas) {
     xmas.update(dt);
     player?.colliders.contacts.move();
@@ -754,7 +787,18 @@ function tick(dt, pose, fine = false) {
   }
 
   if (player) {
-    fitBars(!pose&&!directorUI?.open&&!recorder?.busy&&player.cycling&&!player.thirdPerson);
+    const live=!pose&&!directorUI?.open&&!recorder?.busy;
+    const panorama=skyIndex>=0&&player.mode==='fly';
+    const course=(!pose&&!directorUI?.open&&glide.active)?glide.tick(player,dt):null;
+    if(course){
+      skyLens=course;
+      if(lightAtDusk&&glide.shot===3&&glide.time>=1.5){
+        nightTarget=1;
+        lightAtDusk=false;
+      }
+    }
+    if(live||course)fitSky(panorama?skyLens:null);
+    fitBars(live&&player.cycling&&!player.thirdPerson);
     const near=(player.mode==='walk'||player.mode==='drive') ? .106 : .4;
     if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix();}
     // A complete tap can fit between two frames on a busy device. Keep it
@@ -763,7 +807,7 @@ function tick(dt, pose, fine = false) {
     queuedJump = false;
     if (tap) player.keys.add('Space');
     rooms?.update(dt,camera.position);
-    player.update(dt);
+    if(!course)player.update(dt);
     if (toastUntil && env.uTime.value > toastUntil) {
       toastUntil = 0;
       toastBox.classList.remove('show');
@@ -807,6 +851,7 @@ function tick(dt, pose, fine = false) {
     shed?.update(camera.position,(player.active&&!eye)||pose?dt:0);
     parkDetail?.(camera);
     relight?.(camera.position);
+    skyline?.update(camera.position,dt);
     windfall?.(camera.position,rooms?.inside);
     if(!fine)island?.update(dt,!!eye);
     encounters?.update(dt, !!eye || !!pose || recorder?.busy || directorUI?.open ||
@@ -842,6 +887,11 @@ function tick(dt, pose, fine = false) {
     pedFocus.x = eye ? eye.x : v ? v.x : player.pos.x;
     pedFocus.z = eye ? eye.z : v ? v.z : player.pos.z;
     pedFocus.y = eye ? eye.y : v ? v.y : player.flying ? player.pos.y : player.pos.y - 1.7;
+    if(!eye&&skyline&&player.mode==='fly'&&camera.position.y>60){
+      flightStreet(camera.position,camera.getWorldDirection(look),pedFocus);
+      if(movedSky)traffic.arrive(pedFocus);
+    }
+    movedSky=false;
     peds.update(dt, pedFocus, movers);
     // ...and traffic gives way to cars the player has used, the player on foot, and anyone on a crossing
     yieldTo.length = 0;
@@ -855,7 +905,8 @@ function tick(dt, pose, fine = false) {
     for (const p of peds.people) if (p.crossing) yieldTo.push(p);
     if(player.visitors)for(const p of player.visitors)if(p.crossing)yieldTo.push(p);
     traffic.clock=env.uTime.value;
-    traffic.update(dt, eye || (v ? { x: v.x, y: 0, z: v.z } : player.pos), yieldTo,player.cycling?player:null);
+    const roadFocus=player.mode==='fly'?pedFocus:v?{x:v.x,y:0,z:v.z}:player.pos;
+    traffic.update(dt, eye||roadFocus, yieldTo,player.cycling?player:null);
     // driving into someone knocks them down
     if (v && Math.abs(v.speed) > 3) {
       const sn = Math.sin(v.h), cs = Math.cos(v.h), reach = (v.radius + 0.35) ** 2;
@@ -883,7 +934,11 @@ function tick(dt, pose, fine = false) {
     cars.drawDynamic(loose.length ? traffic.cars.concat(loose) : traffic.cars, camera.position, env.uNight.value,visible);
     if (!fine) {
       const guided = player.cycling || !!nav.dest || nav.arrived > 0 || !!encounters?.tracked;
-      const autoMap = useTouch ? !!nav.dest || nav.arrived > 0 : !winter || player.mode !== 'walk' || guided;
+      const autoMap = useTouch||panorama ? !!nav.dest || nav.arrived > 0 : !winter || player.mode !== 'walk' || guided;
+      document.body.classList.toggle('sky-flight',panorama);
+      document.body.classList.toggle('sky-cruise',panorama&&glide.active);
+      if(panorama&&glide.active&&!document.body.classList.contains('no-hud'))
+        $('sky-progress').style.transform='scaleX('+glide.progress.toFixed(4)+')';
       const mapVisible = (showMap ?? autoMap) && !nav.searching && !document.body.classList.contains('winter-finale');
       document.body.classList.toggle('show-map', mapVisible);
       nav.update(dt, v || player.pos, v ? player.camH + player.orbit : player.yaw, player.flying ? player.pos.y : 0, !!v, hudDest, mapVisible, player.mode);
@@ -907,7 +962,21 @@ function tick(dt, pose, fine = false) {
     if (!fine) {
       // The reflection pass samples the same comparison texture as the
       // main camera. Allocate and update that shadow target before either.
-      shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.flying ? player.pos.y : 0, env.uNight.value, player.cycling ? player.cycle.rig : null, island?.locals.live);
+      // A lifted follow camera can be several kilometres away from a
+      // stationary rider. Move only the sun coverage, never simulation.
+      let subject=eye||player.vehicle||player.pos;
+      let altitude=eye?eye.y:player.flying?player.pos.y:0;
+      if(camera.position.y>35){
+        camera.getWorldDirection(look);
+        altitude=camera.position.y;
+        const reach=Math.min(altitude/Math.max(.08,-look.y),altitude*1.1+340);
+        subject=sunFocus.copy(camera.position).addScaledVector(look,reach);
+      }
+      shadow.update(subject,altitude,env.uNight.value,player.cycling ? player.cycle.rig : null,island?.locals.live);
+      if(skyline&&env.uChart.value){
+        skyline.mirror??=waterReturn(city,scene,skyline.ferries,player.colliders.water);
+        skyline.mirror.update(renderer,camera);
+      }
       study?.mirror(camera);
     }
     // sound follows what the player is doing
@@ -948,6 +1017,10 @@ function tick(dt, pose, fine = false) {
 async function boot() {
   overlayText.textContent = L('下载城市数据…', 'Fetching the city…');
   city=await loadCity(import.meta.env?.BASE_URL ?? '/',new URLSearchParams(location.search).get('island')!=='0');
+  if(city.island){
+    skyline=addHorizon(scene,city,entry==='fly');
+    skyline.tour=glide;
+  }
   omitBridgeTowers(city);
   shareFronts(city.buildings);
   $('area').textContent = city.meta.name;
@@ -1016,7 +1089,14 @@ async function boot() {
   const roofs = addRoofDetails(scene, city.buildings, colliders, landmarks);
   world.focus = cityFocus(scene);
   if(city.island)scene.userData.streetWindow=streetWindow(scene,city,colliders);
-  if(city.island)scene.add(buildingsMesh(city.island.banks,buildingMaterial()));
+  if(city.island){
+    const banks=city.island.banks.filter(b=>!towerFootprint(b));
+    scene.add(buildingsMesh(banks.filter(b=>!isVent(b)),buildingMaterial()));
+    skyline.attach(colliders,banks);
+    bridges.spans=addSpans(scene,contacts,banks.some(isVent));
+    skyline.ferries=addFerries(scene,contacts);
+    bridges.spans.lights.material.uniforms.uScale=world.lights.material.uniforms.uScale;
+  }
   else addSurroundings(scene, city);
   overlayText.textContent = L('停车、发车…', 'Parking cars, starting traffic…');
   await new Promise((r) => setTimeout(r));
@@ -1179,6 +1259,22 @@ async function boot() {
       }
     }
   }
+  if(entry==='fly'&&skyline){
+    const query=new URLSearchParams(location.search);
+    const tour=query.get('tour')==='1';
+    skyIndex=overlooks.findIndex(spot=>spot.id===query.get('sky'));
+    if(skyIndex<0&&tour)skyIndex=0;
+    if(placeOverlook(player,overlooks[skyIndex])){
+      island.weather(false,true);
+      nightNow(query.get('time')==='night'?1:0);
+      chooseSky(skyIndex);
+      if(tour){
+        lightAtDusk=query.get('time')==='cycle';
+        glide.start(player,skyIndex);
+      }
+      if(skyline.stats.state==='ready')skyline.update(p.pos,1);
+    }
+  }
   // Start drawing once the scene is assembled, not behind the opaque loading card.
   frame();
   const s = world.stats;
@@ -1206,12 +1302,13 @@ async function boot() {
     rideStart&&document.body.dataset.ride==='sail'&&island.sail?L('去喷泉边','Visit the fountain'):
     rideStart&&document.body.dataset.ride==='hour'&&island.clock?L('到橱窗前','Visit the clock'):
     rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :
-    entry === 'xmas' ? L('走进广场','Enter the gardens') : L('开始飞行','Start flying');
+    entry === 'xmas' ? L('走进广场','Enter the gardens') :
+    glide.active?L('开始空中环游','Start the flyover'):L('开始飞行','Start flying');
   overlayText.disabled = false;
   overlay.classList.add('ready');
 
   // handy for debugging from the console
-  window.__game = { island, icons, rooms, cycle, Vehicle, study, winter, blocks, encounters, album, tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
+  window.__game = { skyline, island, icons, rooms, cycle, Vehicle, study, winter, blocks, encounters, album, tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
 }
 
 boot().catch((err) => {
