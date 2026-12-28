@@ -694,14 +694,14 @@ export function buildingMaterial() {
             if(frontKind==1.)face*=1.+.68*wash(vec2(dot(vWorld,T),y))*coverage;
             face*=1.-streak*coverage*humid*body;
           }
-          if(house>.5 && dist<62. && y>=gf){
+          if((house>.5 || apartment) && dist<62. && y>=gf){
             // Contact shadow of the real sill and lintel projected on
             // the shell. Measured in metres to stay the same size on a
             // narrow bay or a tall parlour. Preserve the sash opening.
             vec2 jamb=vec2(f.x-lo.x,hi.x-f.x)*bayM;
             float outside=-min(jamb.x,jamb.y);
             float drop=(lo.y-f.y)*fh;
-            float dressed=step(.5,rowFinish)*(1.-step(2.5,rowFinish));
+            float dressed=apartment?.5:step(.5,rowFinish)*(1.-step(2.5,rowFinish));
             float extrude=.08+dressed*.074;
             float down=step(.0,drop)*(1.-smoothstep(.12,.29+extrude,drop))*(1.-smoothstep(extrude,.26+extrude,outside));
             float edge=step(.0,outside)*(1.-smoothstep(.035,.084+extrude,outside))
@@ -746,8 +746,8 @@ export function buildingMaterial() {
           behind = mix(behind, blindCol, blind * near * (1.0 - glass * 0.6) * (1.-loftClose));
           // Look up from the pavement: nearby sash windows reflect the
           // opposite row and its trees. Skip the probe on walls, remote
-          // skylines, skyscrapers and the covered ground floor.
-          if ((house>.5||frontKind>.5) && win>.01 && y>=gf && dist<32. && uStreetOrigin.w>.5) {
+          // skylines and the covered ground floor.
+          if ((house>.5||frontKind>.5||apartment) && win>.01 && y>=gf && dist<32. && uStreetOrigin.w>.5) {
             float local=(1.-smoothstep(19.,32.,dist))*near;
             vec3 bend=gn+vec3(0.,.026*(step(.5,inPane.y)-.5),0.);
             vec3 ray=reflect(-view,normalize(bend));

@@ -28,6 +28,8 @@ vec3 hallLight(vec2 uv, vec3 pigment, vec3 v, vec3 n, vec3 at, float facing, flo
   vec3 wall=id==252.?vec3(.593,.411,.244):id==253.?vec3(.371,.282,.217):vec3(.692,.66,.573);
   float blur=min(.34,aa*(1.4+z)*size.x);
   float shine=.34+.76*uNight;
+  float furnishingId=mod(code.b,5.);
+  float group=floor(code.b/12.);
   vec3 col;
   if(z==t.y){
     vec2 xy=vec2(hit.x,z*.865);
@@ -65,23 +67,38 @@ vec3 hallLight(vec2 uv, vec3 pigment, vec3 v, vec3 n, vec3 at, float facing, flo
         col*=.68+.24*foot+.21*float(tile==10.);
       }else{
         vec2 u=q*vec2(1.46+seed*.43,1.69)-vec2(0.,.114);
+        u.x+=(fract(.386*group)-.5)*.153;
         float box=max(abs(u.x),abs(u.y));
         col=mix(col,ink*.79,1.-smoothstep(1.,1.01+blur,box));
         col+=amber*line(box-.94,.012,.016+blur*.4)*.56;
-        if(box<.87)col=hallTile(tile,u*vec2(.574,-.574)+.5).rgb;
+        if(box<.87){
+          vec3 art=hallTile(tile,u*vec2(.574,-.574)+.5).rgb;
+          col=mix(art,wall,.12)*(.63+.32*smoothstep(-.86,.7,u.y));
+        }
       }
       col+=amber*(.19+.21*shine)*exp(-5.*dot(q-vec2(.1,.82),q-vec2(.1,.82)));
     }
     col*=.82+.18*smoothstep(.0,.47,1.-abs(q.y));
   }
   col*=.64+.12*seed+.12*uNight;
-  float furniture=mod(code.b,5.);
-  float relief=.81+.39*seed;
-  if(z>relief && furniture<4.){
-    vec2 plan=(offset+ray*relief)/size*vec2(1.09,-.99)+.5;
-    vec4 furnishing=hallTile(12.+furniture,plan);
-    if(max(abs(plan.x-.5),abs(plan.y-.5))<.5)
-      col=mix(col,furnishing.rgb*(.717+.16*shine),furnishing.a);
+  float relief=.87+.556*seed;
+  if(z>relief && furnishingId<4.){
+    // Furnishings are measured from the floor. Keep a chair the same
+    // height behind a tall office pane and a smaller carriage-house light.
+    vec2 eye=offset+ray*relief;
+    float span=min(3.68,size.x*.97+.29);
+    float shift=(fract(.791*group)-.5)*min(size.x*.24,.73);
+    float bottom=eye.y+halfSize.y;
+    float H=clamp(size.y,2.65,3.285);
+    vec2 plan=vec2((eye.x-shift)/span+.5,1.-bottom/H);
+    if(mod(group,2.)>.5)plan.x=1.-plan.x;
+    if(max(abs(plan.x-.5),abs(plan.y-.5))<.5){
+      vec4 furnishing=hallTile(12.+furnishingId,plan);
+      float shadow=1.-smoothstep(.0,.25,bottom);
+      float warm=.32+.46*shine;
+      vec3 tone=mix(vec3(.8,.85,.94),vec3(1.,.84,.67),warm);
+      col=mix(col,furnishing.rgb*tone*(.648+.265*shine-.29*shadow),furnishing.a);
+    }
   }
   // A separate hanging pendant casts a narrow pool behind it. Its cord
   // and the art do not stick to the glass as a rider moves sideways.
@@ -96,8 +113,18 @@ vec3 hallLight(vec2 uv, vec3 pigment, vec3 v, vec3 n, vec3 at, float facing, flo
     col+=amber*.34*shine*exp(-14.*dot(r,r));
   }
   vec3 sky=mix(vec3(.46,.657,.792),vec3(.09,.16,.25),uNight);
-  vec3 reflected=opposite(at,reflect(-v,n),sky,dist);
-  float fresnel=.192-.061*uNight+.61*pow(max(0.,1.-facing),2.53);
+  float ghost=fract(group*.435)-.5;
+  vec3 normal=normalize(n+vec3(n.z,.63,-n.x)*(.024*ghost));
+  vec3 reflected=opposite(at,reflect(-v,normal),sky,dist);
+  float daylight=1.-uNight;
+  float fresnel=.139+.131*daylight+.574*pow(max(0.,1.-facing),2.53);
+  float raking=dot(normal,uSunDir);
+  col*=.77+.121*max(.0,raking)+.17*uNight;
+  float bevel=1.-smoothstep(.0,.09,min(uv.x,1.-uv.x));
+  col*=1.-.43*bevel;
+  // Small glints on the lower rail rather than a flat, fully lit pane.
+  col+=amber*line(uv.y-.964,.0019,.006+aa)*(.063+.12*daylight);
+  col+=vec3(.072,.105,.128)*daylight*smoothstep(.22,.89,1.-uv.y);
   float rim=min(.5-abs(uv.x-.5),.5-abs(uv.y-.5));
   return mix(col*(.65+.35*smoothstep(0.,.048,rim)),reflected,fresnel);
 }

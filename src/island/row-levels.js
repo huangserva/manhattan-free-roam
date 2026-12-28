@@ -16,7 +16,9 @@ export function rowLevels(height,ground,nominal){
 
 export const rowSpacing=`
   float storeys=-1.;
-  if(house>.5 && y>=gf){
+  // Older apartment blocks share their vertical grid with the sash batch.
+  bool apartment=house<.5 && frontKind<.5 && style<1.5 && plant<.5 && screens<.5 && base<.5;
+  if((house>.5 || apartment) && y>=gf){
     float available=top-gf-${allowance};
     storeys=available<1.36?0.:max(1.,floor(available/fh+.5001));
     if(storeys>.5)fh=min(${tallest},available/storeys);

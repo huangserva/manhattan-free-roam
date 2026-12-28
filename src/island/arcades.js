@@ -54,7 +54,15 @@ function arch(g,x,y,a,r,wall,frame,gold,fine){
 
 // Process one bay module in the same frame as the upper floor. Trims never
 // cross a lease line, including the ends next to a playable room.
-export function court(B,b,w,H,order,idx){
+// Consecutive windows use different furnishing and print indices. Anchor
+// the sequence to the footprint edge, not to a transient draw or camera.
+// At most four bays fit into a 9.6 m unit; a stride of four keeps neighbours
+// distinct both on adjacent units and at the 240-variant wrap.
+export function arrangement(seed,edge,unit,i){
+  return ((seed>>>2)+edge*41+(unit*4+i)*7)%240;
+}
+
+export function court(B,b,w,H,order,idx,edge=0){
   const g=B.g,seed=houseKey(b),round=order===1,mullion=order===3;
   const [wall,frame,gold,plinth]=colours[(mullion?4:0)+((seed>>>11)%4)];
   const spring=round?.32:.22;
@@ -76,15 +84,12 @@ export function court(B,b,w,H,order,idx){
       g.face(0,top+.315,.043,w,.045,gold,1);
     }
   }
-  const treatment=(seed>>>5)%4;
   for(let i=0;i<n;i++){
     const x=-w*.5+span*(i+.5);
     // Sub-centimetre variation in the ground module has no effect on
     // perspective. Encode the pane dimensions and enamel in vertex colour.
     const dye=(Math.round(W*16)<<16)|(Math.round(h*32)<<8)|
-      // Furniture uses a 5-slot cycle. The 7-step stride changes both
-      // layers, also across a wrap, in a single uninterrupted frontage.
-      (treatment*30+((idx*13+i*7+seed)%30));
+      arrangement(seed,edge,idx,i);
     g.face(x,y,.032,W,h,dye,251+order);
     if(round)arch(g,x,low,W/2,h*spring,wall,frame,gold,seed%3===0);
     else{
