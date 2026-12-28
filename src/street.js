@@ -327,7 +327,14 @@ function lensMaterial() {
           float stop=step(8.,t)*mix(.14,1.,max(step(22.,t),step(.50,fract(t))));
           on=mix(.016,1.74,vLens.y<4.5?go:stop);
         } else on = mix(0.22, 2.4, uNight);
-        gl_FragColor = vec4(vColor * on, 1.0);
+        vec3 lit = vColor * on;
+        // Pendant glass and tinned frames reflect daylight even when
+        // the lights are off. Signals keep their two time offsets.
+        if (vLens.x < -.5) {
+          vec3 enamel = mix(vec3(.45,.43,.39), vColor, .36);
+          lit += (1.-uNight) * (enamel * (-vLens.x) - vColor * .22);
+        }
+        gl_FragColor = vec4(lit, 1.0);
       }`,
   });
 }
@@ -786,6 +793,13 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
               }
             }
         }
+      }
+      // These lamps use no signal phase. The spare channel carries
+      // reflected light, interpolated up each glass bulb and pendant.
+      for(let j=0,i=1;j<part.lens.length;j+=2,i+=3){
+        const x=part.lpos[i-1],h=part.lpos[i];
+        const t=h>y(x)-.2 ? (h-y(x)+.165)/.15 : .5+.5*(h-cy)/R;
+        part.lens[j]=-(.67+.52*Math.min(1,Math.max(0,t)));
       }
       GARLAND.set(key, part);
     }

@@ -43,6 +43,7 @@ export const env = {
   uFogCol: { value: DAY.fog.clone() },
   uZenith: { value: DAY.zenith.clone() },
   uFogDensity: { value: 0.00019 },
+  uStreetAir: { value: 0 },
   uNight: { value: 0 },
   uTime: { value: 0 },
   uShadowMap: { value: null },
@@ -150,6 +151,7 @@ export function bakeClouds(renderer) {
 
 export function setNight(t) {
   env.uNight.value = t;
+  env.uStreetAir.value = (1-t) * env.uAutumn.value;
   const day=env.uAutumn.value ? AFTERNOON : DAY;
   env.uSunDir.value.lerpVectors(day.sunDir, NIGHT.sunDir, t).normalize();
   env.uSunCol.value.lerpVectors(day.sun, NIGHT.sun, t);
@@ -161,7 +163,7 @@ export function setNight(t) {
 
 export const COMMON = /* glsl */ `
 uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol;
-uniform float uFogDensity, uNight, uTime;
+uniform float uFogDensity, uNight, uTime, uStreetAir;
 uniform highp sampler2DShadow uShadowMap; // compared and filtered by the GPU
 uniform highp sampler2DShadow uRiderMap;
 uniform mat4 uRiderMatrix;
@@ -195,7 +197,12 @@ uniform sampler2D uStreet;
 uniform vec4 uStreetBox;
 vec3 applyFog(vec3 col, float dist) {
   float f = dist * uFogDensity;
-  return mix(col, uFogCol, 1.0 - exp(-f * f));
+  // Low, forward-lit air between street corners. A little scattered light
+  // separates the blocks at 80–300 m, before the skyline fog takes over.
+  // Don't add a veil between the rider and a nearby shop window.
+  float range = max(0., dist - 12.);
+  float air = uStreetAir * (.26 * range / (range + 143.)) * (1. - smoothstep(12.,74.,cameraPosition.y));
+  return mix(col, uFogCol, 1. - (1. - air) * exp(-f * f));
 }
 // 1 where the sun reaches this point, 0 where a building or tree is in the way (see shadows.js)
 // The moving shadow map is two square views stacked vertically in one depth

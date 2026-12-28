@@ -55,6 +55,15 @@ const lighting = /* glsl */ `
     vec3 ambient = mix(uGndCol, uSkyCol, 0.5 + 0.5 * n.y);
     // Thin leaves transmit some sunlight at grazing and back-facing angles.
     vec3 transmission = uSunCol * vec3(0.64, 0.77, 0.36) * (0.105 + 0.30 * max(0.0, -incidence));
+    // Ray through a broad leaf. Warm, translucent tips grow much
+    // brighter when looking toward the sun. Shade from a building
+    // suppresses the lobe, even if the spray faces away from the rider.
+    float cone = max(0., dot(normalize(wp-cameraPosition), uSunDir));
+    float glint = cone * cone;
+    glint *= glint;
+    float inner = .117 + .205 * abs(incidence);
+    float scatter = (inner + (.76*glint + .71*glint*glint) * (.65+.35*abs(incidence))) * (.08 + .92*shadow);
+    transmission += uSunCol * vec3(1.02,.902,.63) * (uStreetAir * scatter);
     // (street lamps at night reach the leaves from below and beside, whichever way they face)
     return base * (ambient + uSunCol * max(0.0, incidence) * shadow + transmission * (0.57 + 0.43 * shadow) + streetLight(wp, vec3(0.0, 0.3, 0.0)));
   }
