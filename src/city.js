@@ -555,7 +555,9 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     lampsAlong(r,toKerb,(x,y,z,nx,nz)=>{
       const site=lampSite(x,y,z,nx,nz);
       if(!site)return;
-      lamps.push(site.x,y,site.z);
+      const sconce=city.island?.sconce?.(site.x,site.z);
+      if(sconce)lamps.push(...sconce);
+      else lamps.push(site.x,y,site.z);
       lampAim.push(nx,nz);
     });
   }

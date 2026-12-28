@@ -159,6 +159,12 @@
         setCopy('#overlay-title','高架桥下的相遇','Under the El');
         setCopy('.quarter-script','听见车轮声，抬头看看高架桥。等红色和银色列车一起经过，按 L 拍下它们，再按 I 看街坊特刊。','Look up as the tracks begin to rumble. Press L when the red and silver trains pass together. Open the special edition with I.');
         setCopy('.quarter-help','L 拍照　I 特刊　W 骑行　B 下车','L Photo　I Special edition　W Pedal　B Dismount');
+      } else if (rideEntry && entry === 'ride' && params.get('show')==='arch') {
+        document.body.dataset.ride = 'arch';
+        document.getElementById('district-name').textContent = 'PARK AVENUE   /   EAST 46TH ST';
+        setCopy('#overlay-title','钟楼下的列车','The Clockwork Express');
+        setCopy('.quarter-script','按 L 响铃，小火车会从大钟下开过。按住 W，穿过左边的大拱门，留意出口的车流。','Ring with L to start the clockwork train. Hold W through the left road arch and watch for traffic at the exit.');
+        setCopy('.quarter-help','L 响铃　W 骑车　C 切换视角　T 切换昼夜','L Bell　W Pedal　C Camera　T Day or night');
       } else if (rideEntry && entry === 'ride' && params.get('show')==='shed') {
         document.body.dataset.ride = 'shed';
         document.getElementById('district-name').textContent = 'HUDSON YARDS   /   THE SHED';
@@ -232,6 +238,7 @@
       if(document.body.dataset.ride==='news')translated.set('news','1');
       if(document.body.dataset.ride==='post')translated.set('post','1');
       if(document.body.dataset.ride==='train')translated.set('show','train');
+      if(document.body.dataset.ride==='arch')translated.set('show','arch');
       if(document.body.dataset.ride==='shed')translated.set('show','shed');
       if(document.body.dataset.ride==='spray'){
         translated.set('show','spray');

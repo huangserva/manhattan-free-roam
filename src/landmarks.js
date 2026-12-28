@@ -12,6 +12,8 @@ import { bake } from './cars.js';
 import { buildFlatiron } from './island/iron-building.js';
 import {circlePlan} from './island/circle-plan.js';
 import {buildCircle} from './island/circle-building.js';
+import {archPlan,archBodies,sconce,clearClock} from './island/park-arch-plan.js';
+import {buildArch} from './island/park-arch.js';
 import {shedPlan} from './island/shed-plan.js';
 import {buildShed} from './island/shed-building.js';
 import { wedge } from './island/iron-plan.js';
@@ -82,8 +84,8 @@ export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/
   }
   const replace=prowBody(city);
   const circle=circlePlan(city);
-  const gallery=shedPlan(city);
-  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron')&&!(circle&&id==='deutschebank')&&!(gallery&&id==='shed'));
+  const gallery=shedPlan(city),arch=archPlan(city);
+  const entries = Object.entries(manifest).filter(([id])=>!(replace&&id==='flatiron')&&!(circle&&id==='deutschebank')&&!(gallery&&id==='shed')&&!(arch&&id==='helmsley'));
   let done = 0;
   const modelsById = await Promise.all(entries.map(async ([id, cfg]) => {
     try {
@@ -154,8 +156,8 @@ export function fitMatrix(lm, box, turns = TURNS) {
   return m;
 }
 
-export function streetBodies(buildings,prow,circle,shed){
-  if(!prow&&!circle&&!shed)return buildings;
+export function streetBodies(buildings,prow,circle,shed,parkArch){
+  if(!prow&&!circle&&!shed&&!parkArch)return buildings;
   // Preserve the rest of the building indices for the streamed streets.
   const out=buildings.slice();
   if(prow){
@@ -173,6 +175,7 @@ export function streetBodies(buildings,prow,circle,shed){
     }
     out.push(...extras);
   }
+  if(parkArch)archBodies(out,parkArch.plan);
   if(shed)out.push(...shed.plan.solids);
   return out;
 }
@@ -185,8 +188,17 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
   const lods = [];
   const body=prowBody(city);
   const circle=circlePlan(city);
-  const gallery=shedPlan(city);
+  const gallery=shedPlan(city),arch=archPlan(city);
   (city.landmarks || []).forEach((lm, i) => {
+    if(arch&&arch.index===i){
+      const station=buildArch(arch);
+      city.island.sconce=sconce;
+      if(city.trees)clearClock(city.trees);
+      placed.parkArch=station;
+      placed.add(i);placed.shapes.push(station.shape);
+      scene.add(station.root);
+      return;
+    }
     if(gallery&&gallery.index===i){
       const shell=buildShed(gallery);
       placed.shed=shell;

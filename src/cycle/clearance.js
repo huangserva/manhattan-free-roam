@@ -24,6 +24,26 @@ export function bikeInExit(car,rider,offset){
   return Math.abs(side)<1.85&&along>-(car.half+1.4)&&along<car.half+4.5;
 }
 
+// A long body merging from the next lane can catch the rider between
+// its front corner and the curb even when its centre is still behind.
+// Look down the rider's axis. Only yield for a closing angle, on this
+// level, from alongside or behind. The brake cap falls with lateral
+// clearance. The actual swept-body checks remain in force as well.
+export function mergeRoom(car,rider,width){
+  const p=rider.pos,dx=p.x-car.x,dz=p.z-car.z;
+  if(dx*dx+dz*dz>(car.half+12)**2||Math.abs(p.y-1.7-car.y)>1.54)return Infinity;
+  const yaw=rider.yaw;
+  if(Math.cos(car.h-yaw)<.87)return Infinity;
+  const across=Math.sin(car.h-yaw);
+  if(Math.abs(across)<.052)return Infinity;
+  const s=Math.sin(yaw),c=Math.cos(yaw);
+  const ahead=dx*s-dz*c,side=dx*c+dz*s;
+  if(ahead<0||ahead>car.half+7||side*across<=0)return Infinity;
+  const room=(Math.abs(side)-width*.5-.82)/Math.abs(across)-car.half;
+  if(room>Math.max(2,car.v*.92))return Infinity;
+  return Math.max(0,room-1.4);
+}
+
 // Signed room to the tail of a vehicle turning across the bike into
 // its lane. A queue behind a line doesn't claim the junction. A car
 // already inside it can halt for a crossing pedestrian halfway round
@@ -57,9 +77,25 @@ export function queueSpeed(cars,p,yaw,room){
     const facing=Math.cos(yaw-a.h);
     if(facing<.93)continue;
     const dx=a.x-p.x,dz=a.z-p.z,along=s*dx-c*dz;
-    if(along<=0||Math.abs(c*dx+s*dz)>1.34)continue;
+    if(along<=0)continue;
+    const side=c*dx+s*dz;
+    let merge=false;
+    if(Math.abs(side)>1.34){
+      // When the next lane feeds into ours, do not try to pass the
+      // nose of a turning bus. Otherwise it stops for our rear wheel
+      // just as our front wheel stops for it. Parallel traffic and
+      // drivers already waiting to turn are free to stay alongside.
+      const across=Math.sin(a.h-yaw);
+      if(a.yieldBike||side*across>=0||Math.abs(across)<.055)continue;
+      const horizon=a.half+Math.min(7,2+.78*(a.v||0));
+      if(Math.abs(side)>1.51+Math.abs(across)*horizon)continue;
+      merge=true;
+    }
     const gap=Math.max(0,along-a.half-1.84);
     const v=Math.max(0,(a.v||0)*facing);
+    // A cab can be ahead with its rear axle still level with us.
+    // Matching its speed immediately would pin our wheel to its flank.
+    if(merge&&!gap)cap=Math.min(cap,v*along/(a.half+1.84));
     cap=Math.min(cap,v+gap*1.67,Math.sqrt(v*v+11*gap));
   }
   return cap<.135 ? 0 : cap;

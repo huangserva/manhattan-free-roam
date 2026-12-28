@@ -20,6 +20,20 @@
 
 中城 18,433 个地面体块中，14,428 个计入专项细节，其中 916 个有商店入口，共对应 939 扇店门。其余 4,005 个按底图分为地标占地 435 个、其他楼体分块 3,034 个和普通轮廓 536 个。数据源将同一栋楼的不同部分标成 `building:part`。分块会单独参与绘制和碰撞，不能按分块数量推算有多少栋楼发生故障。
 
+## 钟楼下的列车
+
+[骑到公园大道](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=arch)　·　[The Clockwork Express](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=arch)
+
+先在路口按 `L` 响铃，看看大钟下面的小火车。等车流过去，按住 `W` 骑进左侧的大拱门。按 `T` 能看到夜间的钟面和拱顶，按 `C` 可以从骑手身后看车轮和车道。触屏上可以点「响铃」。启用减少动态效果时，列车停在钟下，指针保持静止。
+
+[![公园大道夜景，从街上看向钟楼、车道和步道，实机隐藏界面](docs/island/avenue-clock.jpg)](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=arch)
+
+楼下两条车道、两侧步道和南侧横向通道相通。注意出口横向车流，给行人留出距离。楼内办公室没有开放。建筑比例和通道按游戏路网调整，钟下的机械列车是游戏里的小彩蛋。
+
+外墙、拱券、顶灯、窗列、塔冠和机械装置由代码分件生成。建筑形态参考[纽约市地标保护委员会的公园大道 230 号资料](https://www.nyc.gov/assets/lpc/downloads/pdf/presentation-materials/20220719/230-Park-Avenue.pdf#page=17)和[街道穿过建筑的照片](https://photos.massengale.com/buildings-with-streets-going-through/)。图片仅作参考。旧模型保留给其他地图版本。
+
+`tools/island/park-arch.test.mjs` 测试车轮在四条通道内的双向通行、拱顶净空、路灯、停车和避让。要复查其他地标的碰撞，可在游戏载入后用 Playwright 的 `page.evaluate` 运行 `tools/island/shells-check.js` 的内容。它分别在离地 0.71 米和 1.51 米处截取实际模型，按 0.42 米网格取样，记录半径 0.34 米时的碰撞结果。这项检查不包含楼内、楼顶、移动对象和所有高度。
+
 ## 车铃点亮艺术中心
 
 [骑车到哈德逊广场](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=shed)　·　[Visit The Shed](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=shed)

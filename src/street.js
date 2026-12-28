@@ -464,7 +464,7 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     const at = lamps.position, aim = lamps.aim;
     for (let i = 0; i < at.length / 3; i++) {
       const x = at[3 * i], y = at[3 * i + 1], z = at[3 * i + 2];
-      if (!lampSpace(x, z, .46)) continue;
+      if (!lampSpace(x, z, .46)||city.island?.sconce?.(x,z)) continue;
       if (y < 6) {
         if (y > 4.3 || !onPavement(x, z, .36) || !free(x, z, 0.4)) continue; // (a path lamp on a bridge is left as it was)
         take(x, z, 0.4);

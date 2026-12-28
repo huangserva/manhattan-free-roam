@@ -5,7 +5,7 @@
 // ahead, and takes turns at junctions (one approach gets a short green at a time).
 
 import { touchesBody } from './coach/clearance.js';
-import { RIDER_SAMPLES, bikeInExit } from './cycle/clearance.js';
+import { RIDER_SAMPLES, bikeInExit, mergeRoom } from './cycle/clearance.js';
 import { clearViews } from './island/parking-rows.js';
 import { crossingTest } from './island/crosswalks.js';
 import { phase } from './midtown/crossing.js';
@@ -399,6 +399,13 @@ export class Traffic {
           stopBefore=Math.max(0,space-.61);
           free=Math.min(free,stopBefore);
         }
+      }
+    }
+    if(rider){
+      const margin=mergeRoom(c,rider,CAR_TYPES[c.type].w);
+      if(margin<Infinity){
+        c.yieldBike=true;
+        free=Math.min(free,margin);
       }
     }
     const top = SPEED[e.cls] * c.pace;

@@ -1,6 +1,7 @@
 import {L} from '../lang.js';
 import {crossing} from './spray-game.js';
 import {regatta} from './circle-game.js';
+import {makeRoom} from './park-arch-plan.js';
 import {watchmaker} from './iron-hour.js';
 import {matinee} from '../matinee/run.js';
 import {theatreRow} from '../matinee/theatres.js';
@@ -99,6 +100,10 @@ export function islandGame(ctx){
   const asking=()=>!!atlas&&!sail?.active&&!coffee?.active&&!route.active&&!trial&&!hunt&&!book.task&&!nav.dest&&!rooms?.inside&&
     !locals.subject&&!paperView.stage&&!locals.album.active;
   const sail=regatta(ctx,storage,go,asking);
+  if(ctx.parkArch){
+    const roundabout=cycle.yieldStep;
+    cycle.yieldStep=(person,step,x,z)=>roundabout?.(person,step,x,z)??makeRoom(player,person,step,x,z);
+  }
   const spray=crossing(ctx,storage,go,asking);
   const clock=ctx.prow&&watchmaker(ctx,locals,asking);
   const byRack=()=>asking()&&!!locals.album.cover&&atPaperBox(player,cycle,locals.stands.near,sight);
@@ -352,6 +357,7 @@ export function islandGame(ctx){
         // The light installation can answer alongside the volunteer and
         // never takes the bell away from a job or street encounter.
         ctx.shed?.strike(player.pos);
+        ctx.parkArch?.ring(player.pos);
         if(!trial&&!hunt&&!route.active&&!locals.subject&&lantern?.hear())return true;
         if(railway&&asking()&&railway.ring(locals))return true;
         if(sail?.ring()||sail?.active)return true;
@@ -432,6 +438,19 @@ export function islandGame(ctx){
       return race(courses.find(c=>c.id==='park'),true);
     },
     route,cinema,news,railway,stages,coffee,clock,sail,spray,
+    underpass(){
+      if(!ctx.parkArch||book.task||route.active||trial||hunt)return false;
+      let spot;
+      for(let i=0;i<3;i++){
+        const candidate=ctx.parkArch.view(i);
+        if(go(candidate,true)){spot=candidate;break;}
+      }
+      if(!spot)return false;
+      cycle.orbit=spot.orbit;cycle.pitch=spot.pitch;cycle.lookAge=0;
+      nightNow(0);weather(false,true);
+      player.update(0);
+      return true;
+    },
     gallery(){
       if(!ctx.shed||book.task||route.active||trial||hunt)return false;
       const spot=ctx.shed.view();

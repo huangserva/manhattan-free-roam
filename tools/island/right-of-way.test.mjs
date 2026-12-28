@@ -6,7 +6,7 @@ import {RoadGraph,Traffic} from '../../src/traffic.js';
 import {Player} from '../../src/player.js';
 import {CAR_TYPES} from '../../src/cars.js';
 import {Cycle} from '../../src/cycle/motion.js';
-import {bikeInExit,queueSpeed,rearGap} from '../../src/cycle/clearance.js';
+import {bikeInExit,mergeRoom,queueSpeed,rearGap} from '../../src/cycle/clearance.js';
 import {perry} from '../../src/island/courses.js';
 
 test('a queue slows the bike before contact but does not control an adjacent lane',()=>{
@@ -23,6 +23,39 @@ test('a queue slows the bike before contact but does not control an adjacent lan
   assert.equal(ceiling(),Infinity);
   car.z=-5;car.h=Math.PI/2;
   assert.equal(ceiling(),Infinity);
+});
+
+test('a bus behind a passing bike brakes before its nose sweeps into either side',()=>{
+  for(const sign of [-1,1]){
+    const rider={pos:{x:0,y:1.7,z:0},yaw:0};
+    const bus={x:-sign*4.23,y:0,z:1.52,half:6,h:.24*sign,v:7};
+    const room=()=>mergeRoom(bus,rider,2.55);
+    assert(room()>0 && room()<bus.v);
+    bus.x=-sign*3.45;
+    assert.equal(room(),0);
+    for(const change of [{x:sign*3.45},{z:-2},{z:16},{y:5},{h:0},{h:Math.PI}])
+      assert.equal(mergeRoom({...bus,...change},rider,2.55),Infinity);
+  }
+});
+
+test('a merging taxi ahead gets room, but a waiting taxi leaves the bike free to pass',()=>{
+  for(const sign of [-1,1]){
+    const taxi={x:-sign*2.55,z:-2.35,h:.3*sign,half:2.4,de:{},v:3};
+    const limit=()=>queueSpeed([taxi],{x:0,z:0},0,Infinity);
+    // Initially level with the rear axle. Drop below cab speed to
+    // allow the back of the taxi to come across before accelerating.
+    assert(limit()>0&&limit()<2);
+    taxi.yieldBike=true;
+    assert.equal(limit(),Infinity);
+    taxi.yieldBike=false;
+    taxi.h*=-1;
+    assert.equal(limit(),Infinity);
+    taxi.h*=-1;
+    taxi.x*=-2;
+    assert.equal(limit(),Infinity);
+    taxi.x*=-1;
+    assert.equal(limit(),Infinity);
+  }
 });
 
 test('the back of a turning bus clears the junction later than the cab in both directions',()=>{

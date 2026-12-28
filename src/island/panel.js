@@ -1,4 +1,5 @@
 import {L} from '../lang.js';
+import {site as parkTower} from './park-arch-plan.js';
 import {districtHere,distance,metres,shopKinds} from './boroughs.js';
 import {keyOf} from './passport.js';
 import {timeLabel} from './courses.js';
@@ -129,7 +130,9 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     const guide=path.hidden?null:nextTurn(p,player.yaw,nav.route);
     const d=districtHere(p.x,p.z),district=site?.district||d;
     const streetName=site?.street||roadCache(p)||'Manhattan';
-    const address=title(district)+'  /  '+streetName;
+    const avenue=!site&&ctx.parkArch?.approach(p);
+    const address=avenue?L('公园大道 230 号 · 钟楼','230 Park Avenue · Clock tower'):
+      title(district)+'  /  '+streetName;
     put(where,address);
     let label=ride?L('自由骑行','Free ride'):title(district);
     let hint=useTouch?L('全岛地图 · 选择一家店','Map · Find a shop'):L('I 全岛地图　B 骑车','I Map    B Ride');
@@ -137,6 +140,13 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     if(ride){
       hint=useTouch?L('在全岛地图发起计时','Start a time trial on the map'):L('I 全岛地图  ·  L 响铃','I Map    L Bell');
       label=metres(book.total)+L('  ·  骑行里程','  ·  Ridden');
+      if(avenue==='clock'&&!nav.dest&&Math.abs(cycle.speed)<.5&&Math.cos(player.yaw-parkTower.angle)<-.4){
+        const {x,z}=ctx.parkArch.dispatch;
+        hint=x<0?(useTouch?L('点「响铃」，看钟下的小火车','Tap Bell to see the train'):
+          L('按 L 响铃，看钟下的小火车','L · Ring for the train')):
+          z?L('小火车停在钟下','The train is under the clock'):
+          L('抬头看钟下的列车','Look just below the clock');
+      }
       put(bar,trial?.coach?L('按住 W 跟骑　A D 接管转向　空格 刹车　B 下车','Hold W to follow   A D Steer   Space Brake   B Dismount'):L('W 踩踏　A D 转弯　Shift 冲刺　空格 刹车　C 换视角　B 下车',
         'W Pedal    A D Turn    Shift Sprint    Space Brake    C View    B Dismount'));
     }

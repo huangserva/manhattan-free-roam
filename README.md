@@ -14,6 +14,8 @@
 
 [沿着路边慢慢骑](ISLAND.md#从一排停靠的汽车旁骑过)，能看到车窗映出的街景。路口的车减速、转弯时，留意它的尾灯。
 
+[公园大道的钟楼](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=arch)下有四条通道。先按 `L` 看钟下的小火车，等路口空下来，按住 `W` 骑进左边的大拱门。[夜景与建筑说明](ISLAND.md#钟楼下的列车) · [Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=arch)
+
 [哈德逊广场的艺术中心](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=shed)也会回应你的车铃。按 `L`，看灯光从玻璃门上方掠过整面外墙。按住 `W` 继续向前骑。[查看夜间实机画面和建筑说明](ISLAND.md#车铃点亮艺术中心) · [Play in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&show=shed)
 
 ### [穿过水拱 · 东七街](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&show=spray&district=east)

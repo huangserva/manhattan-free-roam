@@ -51,8 +51,8 @@ const records=source.map((b,id)=>({
 // local parts as landmarks at runtime when it replaces the island.
 // Apply the hand-fitted collision profiles before evaluating visibility.
 // New contact surfaces must never count as additional map records.
-const {prow,circle,shed}=placeLandmarks(new Scene(),city,new Map());
-const bodies=streetBodies(city.buildings,prow,circle,shed);
+const {prow,circle,shed,parkArch}=placeLandmarks(new Scene(),city,new Map());
+const bodies=streetBodies(city.buildings,prow,circle,shed,parkArch);
 for(const b of city.buildings){
   const r=records[b[original]];
   if(!r)continue;

@@ -142,6 +142,6 @@ export function lampSites(city,toKerb,residents=[],fronts=[],water=null){
   };
   // The far pole of a festoon must respect the same door approaches
   // as the lamp. This query is read-only: a rejected turn reserves nothing.
-  place.poleFree=(x,z)=>!busy(x,z)&&!city.island?.grid.reserved(x,z,.53)&&!water?.(x,z);
+  place.poleFree=(x,z)=>!city.island?.sconce?.(x,z)&&!busy(x,z)&&!city.island?.grid.reserved(x,z,.53)&&!water?.(x,z);
   return place;
 }
