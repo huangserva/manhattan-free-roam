@@ -6,7 +6,7 @@
 // replaces are then left out of the city (see the `lm` tag on buildings).
 
 import * as THREE from 'three';
-import { loadModel, modelManifest } from './web-models.js';
+import { loadModel, modelManifest, watchDetail, promoteMap } from './web-models.js';
 import { landmarkMaterial } from './shaders.js';
 import { bake } from './cars.js';
 import { buildFlatiron } from './island/iron-building.js';
@@ -92,11 +92,13 @@ export async function loadLandmarkModels(base = (import.meta.env?.BASE_URL ?? '/
   let done = 0;
   const modelsById = await Promise.all(entries.map(async ([id, cfg]) => {
     try {
-      const { geo, map } = bake((await loadModel(base + cfg.file)).scene);
+      const {scene,preview} = await loadModel(base + cfg.file);
+      const { geo, map } = bake(scene);
       if (!map) throw new Error('model has no colour texture');
       map.anisotropy = 8;
-      const model = { geo, map };
-      if (cfg.far) {
+      const model = { geo, map, preview };
+      if(preview)model.farGeo=geo;
+      else if (cfg.far) {
         try {
           model.farGeo = bake((await loadModel(base + cfg.far)).scene).geo;
         } catch (err) {
@@ -239,9 +241,15 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     if (!model) return;
     const geo = model.geo;
     geo.computeBoundingBox();
-    const b = geo.boundingBox;
+    const {farGeo,preview}=model;
+    const contact=preview?.samples;
+    const b=contact ? new THREE.Box3(new THREE.Vector3().fromArray(contact.bounds.min),
+      new THREE.Vector3().fromArray(contact.bounds.max)) : geo.boundingBox;
     const fit = fitMatrix(lm, { min: b.min.toArray(), max: b.max.toArray() }, turns);
-    const { farGeo } = model;
+    if(contact && turns===TURNS &&
+       [lm.id,lm.x,lm.z,lm.L,lm.W,lm.a,lm.h].every((v,i)=>contact.site[i]===v)){
+      geo.contacts={field:{...contact.grid, top:contact.top},piers:contact.piers};
+    }
     const neighbour=lm.id==='chrysler'&&city.island?.shops?.find(o=>o.id==='i6x3y91');
     // Floodlit at night, as these buildings are (the material needs to know how tall this one stands).
     const y0 = b.min.clone().applyMatrix4(fit).y, y1 = b.max.clone().applyMatrix4(fit).y;
@@ -252,10 +260,20 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
         for (const y of [b.min.y, b.max.y])
           for (const z of [b.min.z, b.max.z])
             corners.push(new THREE.Vector4(x, y, z, 1).applyMatrix4(fit));
-      farGeo.applyMatrix4(fit);
-      if(neighbour)fitPodium(farGeo,neighbour);
-      farGeo.computeBoundingSphere();
-      lods.push({ mesh, geo, farGeo, corners });
+      if(farGeo!==geo){
+        farGeo.applyMatrix4(fit);
+        if(neighbour)fitPodium(farGeo,neighbour);
+        farGeo.computeBoundingSphere();
+      }
+      const lod={mesh,geo,farGeo,corners};
+      lods.push(lod);
+      watchDetail(mesh,preview,source=>{
+        const close=bake(source);
+        close.geo.applyMatrix4(fit);
+        close.geo.computeBoundingSphere();
+        lod.geo=close.geo;
+        promoteMap(model.map,close.map,preview);
+      },130);
     }
     geo.applyMatrix4(fit);
     if(neighbour)fitPodium(geo,neighbour);
@@ -263,7 +281,7 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     mesh.layers.enable(1); // casts sun shadows
     mesh.name = lm.id;
     // Enclose both LODs. The main view can swap geometries at render time.
-    mesh.userData.portraitBounds=geo.boundingBox.clone();
+    mesh.userData.portraitBounds=contact ? b.clone().applyMatrix4(fit) : geo.boundingBox.clone();
     if(farGeo){
       if(!farGeo.boundingBox)farGeo.computeBoundingBox();
       mesh.userData.portraitBounds.union(farGeo.boundingBox);

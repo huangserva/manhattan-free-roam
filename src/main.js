@@ -6,12 +6,13 @@ import { buildCity, buildingsMesh } from './city.js';
 import { buildingMaterial } from './shaders.js';
 import {streetWindow} from './island/sightlines.js';
 import {cityFocus} from './island/draw.js';
-import {overlooks,placeOverlook,flightLens,flightStreet} from './island/horizon/flights.js';
+import {viewpoints as overlooks,placeOverlook,flightLens,flightStreet} from './island/horizon/flights.js';
 import {isVent} from './island/horizon/piers.js';
 import {cruise} from './island/horizon/cruise.js';
 import {waterReturn} from './island/horizon/mirror.js';
 import {addFerries} from './island/horizon/ferries.js';
 import {addSpans,towerFootprint} from './island/horizon/spans.js';
+import {touchControls} from './midtown/input-mode.js';
 import {addHorizon} from './island/horizon/skyline.js';
 import { loadCity, waterfront, omitBridgeTowers } from './island/world.js';
 import { roomStream } from './island/rooms.js';
@@ -35,7 +36,7 @@ import { Nav } from './nav.js';
 import { parkTrail } from './island/park-trail.js';
 import { parkRails } from './island/park-rails.js';
 import { leafFall } from './island/autumn.js';
-import { Trees } from './trees.js';
+import { Trees, treeImages } from './trees.js';
 import { SunShadow } from './shadows.js';
 import { LightShow } from './lightshow.js';
 import { streetEncounters } from './midtown/encounters.js';
@@ -52,7 +53,7 @@ import { Surfaces } from './surfaces.js';
 import { GameAudio } from './audio.js';
 import { People } from './people.js';
 import { Pedestrians } from './pedestrians.js';
-import { startModels, finishModels } from './web-models.js';
+import { startModels, finishModels, streaming } from './web-models.js';
 import { loadLandmarkModels, placeLandmarks, streetBodies } from './landmarks.js';
 import { addBridgeStructures } from './bridges.js';
 import { Director } from './director.js';
@@ -107,12 +108,13 @@ if (winterMode) {
     import('./midtown/deck.js').then(m => m.prepareFittings())
   ]).catch(() => {});
 }
+const canopyMaps=treeImages();
 startModels((done, total) => {
   if (failed) return;
   packs.textContent = done === total ? '' : L(`已处理 ${done} / ${total} 组城市模型`, `City models · ${done} of ${total} groups`);
 });
 const touchMode = new URLSearchParams(location.search).get('touch');
-const useTouch = touchMode === '1' || (touchMode !== '0' && matchMedia('(pointer: coarse)').matches);
+const useTouch = touchControls(touchMode);
 const touchModule = useTouch ? import('./midtown/touch.js') : null;
 if (useTouch) {
   document.body.classList.add('touch');
@@ -512,13 +514,18 @@ function command(code, e) {
   if (code === 'KeyV') player.toggleMode();
   if(skyline && player.mode==='fly' && !recorder?.busy){
     if(code==='KeyO'){
-      glide.toggle(player);
+      glide.toggle(player,skyIndex);
       return;
     }
     const i=code==='NextSky'?(skyIndex+1)%overlooks.length:overlooks.findIndex(v=>v.key===code);
     if(i>=0 && placeOverlook(player,overlooks[i])){
       glide.stop();
+      lightAtDusk=false;
       chooseSky(i);
+      if(code==='KeyU'){
+        lightAtDusk=nightTarget===0;
+        glide.start(player,i);
+      }
       if(useTouch||showMap)toast(L(skyLens.zh,skyLens.en));
     }
   }
@@ -1062,7 +1069,7 @@ async function boot() {
   overlayText.textContent = L('种树…', 'Planting trees…');
   city.trees = clearGardens(city.trees); // (Christmas: the Channel Gardens stand open)
   trees = new Trees(scene, city.trees);
-  const treeModels = await trees.loadModels();
+  const treeModels = await trees.loadModels(undefined,canopyMaps);
   trees.build();
   overlayText.textContent = L('计算碰撞…', 'Working out what is solid…');
   await new Promise((r) => setTimeout(r));
@@ -1091,8 +1098,8 @@ async function boot() {
   if(city.island)scene.userData.streetWindow=streetWindow(scene,city,colliders);
   if(city.island){
     const banks=city.island.banks.filter(b=>!towerFootprint(b));
-    scene.add(buildingsMesh(banks.filter(b=>!isVent(b)),buildingMaterial()));
-    skyline.attach(colliders,banks);
+    skyline.attach(colliders,banks,
+      ()=>buildingsMesh(banks.filter(b=>!isVent(b)),buildingMaterial()),trees,world.lights.material.uniforms.uScale);
     bridges.spans=addSpans(scene,contacts,banks.some(isVent));
     skyline.ferries=addFerries(scene,contacts);
     bridges.spans.lights.material.uniforms.uScale=world.lights.material.uniforms.uScale;
@@ -1308,7 +1315,7 @@ async function boot() {
   overlay.classList.add('ready');
 
   // handy for debugging from the console
-  window.__game = { skyline, island, icons, rooms, cycle, Vehicle, study, winter, blocks, encounters, album, tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
+  window.__game = { streaming, skyline, island, icons, rooms, cycle, Vehicle, study, winter, blocks, encounters, album, tops, xmas, street, THREE, renderer, scene, camera, player, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, bridges, lightShow, fireLight, loose, directorUI, director, recorder, record, post, models, treeModels, enterCar, setNight: (v) => (nightTarget = v ? 1 : 0) };
 }
 
 boot().catch((err) => {

@@ -11,6 +11,23 @@ export const overlooks=[
    eye:[-585,477,1503],target:[270,66,179],fov:48}
 ];
 
+// The original four landing keys and flight are retained. U takes
+// the player across the channel, with the other views available by
+// direct link or the touch menu's Next viewpoint button.
+export const riverViews=[
+  {key:'KeyU',id:'jersey',zh:'泽西城',en:'Jersey City',
+    eye:[-3350,103,5625],target:[-4225,65,4746],fov:37},
+  {id:'hoboken',zh:'霍博肯车站',en:'Hoboken Terminal',
+    eye:[-3262,141,2585],target:[-3909,19,2369],fov:41},
+  {id:'brooklyn',zh:'布鲁克林',en:'Brooklyn',
+    eye:[-1233,140,5232],target:[-467,23,6147],fov:49},
+  {id:'queens',zh:'长岛市',en:'Long Island City',
+    eye:[1510,173,1118],target:[3440,83,1016],fov:39},
+  {id:'exchange',zh:'交易广场',en:'Exchange Place',
+    eye:[-3196,101,4033],target:[-4285,58,4453],fov:39}
+];
+export const viewpoints=overlooks.concat(riverViews);
+
 export function placeOverlook(player,spot){
   if(!spot||player.mode!=='fly')return false;
   const [x,y,z]=spot.eye,[X,Y,Z]=spot.target;

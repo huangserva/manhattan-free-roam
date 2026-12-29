@@ -2,7 +2,7 @@
 // player move. Only the marked cuts can change neighbourhood instantly.
 import {CatmullRomCurve3,Vector3} from 'three';
 import {spans,frame} from './spans.js';
-import {overlooks,placeOverlook} from './flights.js';
+import {overlooks,viewpoints,placeOverlook} from './flights.js';
 
 const brooklyn=frame(spans.find(s=>s.id==='Brooklyn'));
 function arch(distance,y,aim,level,lens){
@@ -11,7 +11,7 @@ function arch(distance,y,aim,level,lens){
   const p=brooklyn.at(distance,9.7),q=brooklyn.at(aim,9.7);
   return [p.x,y,p.z,q.x,level,q.z,lens];
 }
-const start=i=>[...overlooks[i].eye,...overlooks[i].target,overlooks[i].fov];
+const start=i=>[...viewpoints[i].eye,...viewpoints[i].target,viewpoints[i].fov];
 function pass(at,seconds,stops){
   const curve=offset=>new CatmullRomCurve3(
     stops.map(p=>new Vector3().fromArray(p,offset)),false,'catmullrom',.5);
@@ -48,7 +48,41 @@ export const passages=[
   ])
 ];
 export const duration=passages.reduce((s,p)=>s+p.seconds,0);
-const begins=passages.map((_,i)=>passages.slice(0,i).reduce((s,p)=>s+p.seconds,0));
+
+// Second independent route. Use the very same control handoff,
+// contact sweep and lens functions as the original island circuit.
+export const waterfront=[
+  pass(4,10,[
+    start(4),[-3490,127,5500,-4212,68,4724,38],
+    [-3652,169,5368,-4184,78,4687,42],[-3789,213,5270,-4210,118,4670,47],
+    [-3875,241,5147,-4230,110,4569,50],[-3934,258,5013,-4210,93,4395,51]
+  ]),
+  pass(5,8,[
+    start(5),[-3286,116,2531,-3806,25,2359,40],
+    [-3319,91,2474,-3709,31,2361,39],[-3373,72,2400,-3655,32,2365,43],
+    [-3429,63,2358,-3620,29,2355,47]
+  ]),
+  pass(6,10,[
+    start(6),[-1168,126,5335,-411,42,6158,48],
+    [-1113,120,5486,-408,62,6261,49],[-1047,123,5629,-428,56,6290,52],
+    [-987,139,5772,-500,40,6302,54],[-933,154,5892,-546,46,6225,55]
+  ]),
+  pass(7,9,[
+    start(7),[1605,164,1258,3061,57,1194,41],
+    [1670,149,1430,2678,48,1331,44],[1662,130,1560,2323,48,1503,48],
+    [1641,110,1681,2176,48,1687,51]
+  ]),
+  pass(8,10,[
+    start(8),[-3240,119,4214,-4301,70,4477,40],
+    [-3238,149,4420,-4294,77,4517,42],[-3201,188,4663,-4201,48,4415,43],
+    [-3181,234,4917,-4229,50,4267,44]
+  ])
+];
+const timeline=route=>({
+  path:route, duration:route.reduce((t,s)=>t+s.seconds,0),
+  begins:route.map((_,i)=>route.slice(0,i).reduce((t,s)=>t+s.seconds,0))
+});
+const islandRoute=timeline(passages),riverRoute=timeline(waterfront);
 
 export function samplePass(path,t,out){
   const k=Math.max(0,Math.min(1,t/path.seconds));
@@ -63,31 +97,33 @@ export function samplePass(path,t,out){
 const moveKeys=new Set(['KeyW','KeyA','KeyS','KeyD','Space','KeyQ','KeyE','KeyC',
   'ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
 export function cruise(select){
-  let shot=0,time=0,yaw=0,pitch=0,resume=false;
+  let shot=0,time=0,yaw=0,pitch=0,resume=false,route=islandRoute;
   const view={eye:new Vector3(),target:new Vector3(),fov:46};
   const stop={eye:[],target:[],fov:46},prior=new Vector3();
   const tour={
     active:false,get shot(){return shot;},get time(){return time;},
-    get progress(){return (begins[shot]+time)/duration;},
+    get progress(){return (route.begins[shot]+time)/route.duration;},
+    get route(){return route===riverRoute?'waterfront':'island';},
     get ahead(){
       // The next cut already has a known location. Resolve at most one
       // pavement square per frame before we get there, never a second city.
-      return tour.active&&passages[shot].seconds-time<2.6
-        ? passages[shot+1]?.eye.points[0]??null : null;
+      return tour.active&&route.path[shot].seconds-time<2.6
+        ? route.path[shot+1]?.eye.points[0]??null : null;
     },
     stop(){tour.active=false;resume=false;},
-    toggle(player){
+    toggle(player,index=0){
       if(player.mode!=='fly')return;
       if(tour.active){tour.active=false;resume=true;return;}
       if(resume&&player.pos.distanceToSquared(view.eye)<.01&&
           Math.abs(player.yaw-yaw)+Math.abs(player.pitch-pitch)<.002){
         tour.active=true;resume=false;
-      }else tour.start(player);
+      }else tour.start(player,index>=overlooks.length?overlooks.length:0);
     },
     interrupt(key){if(moveKeys.has(key)||key==='KeyV')tour.stop();},
     start(player,index=0){
       if(player.mode!=='fly')return;
-      shot=Math.max(0,passages.findIndex(p=>p.at===index));
+      route=index>=overlooks.length?riverRoute:islandRoute;
+      shot=Math.max(0,route.path.findIndex(p=>p.at===index));
       time=0;
       tour.active=true;resume=false;
       move(player,true,0);
@@ -100,11 +136,11 @@ export function cruise(select){
         tour.stop();
         return null;
       }
-      const step=passages[shot];
+      const step=route.path[shot];
       time+=dt;
       let cut=false;
       if(time+1e-8>=step.seconds){
-        if(shot===passages.length-1){
+        if(shot===route.path.length-1){
           time=step.seconds;
           tour.stop();
         }else{
@@ -115,7 +151,7 @@ export function cruise(select){
     }
   };
   function move(player,cut,dt){
-    const track=passages[shot];
+    const track=route.path[shot];
     samplePass(track,time,view);
     // Same clearance as active flight, also checking between frames if a
     // slow phone advances a whole bridge arch in only a few updates.

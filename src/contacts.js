@@ -11,7 +11,7 @@ const clamp = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : Math.floor(v);
 // elevation holds its actual depth interval. Thus the arch stays open, the
 // train is long and thin and the upper branches overhang the trunk. Reuse
 // across instances. No renderer readback or per-triangle tests during play.
-function profile(geo) {
+export function profile(geo) {
   if (cache.has(geo)) return cache.get(geo);
   if (!geo.boundingBox) geo.computeBoundingBox();
   const {min:a,max:b} = geo.boundingBox, swap = b.z-a.z > b.x-a.x;
@@ -108,10 +108,13 @@ export class SolidField {
   _add(o) {
     this.counts[o.name] = (this.counts[o.name] || 0) + 1;
     this._cells(o, id => {
-      let list = this.grid.get(id);
-      if (!list) this.grid.set(id, list = []);
+      // Most cells hold just a tree or a rooftop unit. An empty array
+      // grown with push reserves many unused slots for each such cell.
+      const list = this.grid.get(id);
+      if (!list) { this.grid.set(id, [o]); return; }
       this.pavement.delete(list);
-      list.push(o);
+      if (list.length < 5) this.grid.set(id, list.concat(o));
+      else list.push(o);
     });
     return o;
   }
@@ -172,7 +175,7 @@ export class SolidField {
   install(objects,targets) {
     for(const {node,model,role} of objects){
       if(role==='rig')continue; // the user's own sleigh
-      const p=profile(model.geo);
+      const p=model.profile || profile(model.geo);
       for(let i=node.isInstancedMesh?0:-1;i<(node.isInstancedMesh?node.count:0);i++){
         const o=this._pose({node,profile:p,id:i,name:model.file,owner:node,role:role||'prop'});
         this.models.push(o);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {handheld} from './input-mode.js';
 import {env} from '../shaders.js';
 import {east,north} from './sites.js';
 import streetA from './maps/tarmac.webp';
@@ -131,7 +132,7 @@ export function prepareStreetMaps() {
 }
 export async function lighting(renderer,scene,cars) {
   const [tarmac,tarmacN,{brick,brickN,stone,stoneN},path,pathN]=await prepareStreetMaps();
-  const mini=matchMedia('(pointer:coarse)').matches;
+  const mini=handheld();
   const size=mini?1024:2048;
   const sunMap=new T.WebGLRenderTarget(size,size,{minFilter:T.NearestFilter,magFilter:T.NearestFilter});
   sunMap.depthTexture=new T.DepthTexture(size,size,T.UnsignedIntType);

@@ -137,6 +137,8 @@ export function expandCity(city,extra,rows,banks,printRows=[]){
 
 // Stream the extension in parallel with the classic city. If a host or
 // cached copy lacks a shard, leave the original Midtown game playable.
+import {readGrid} from './read-grid.js';
+
 export async function loadCity(base,extend=true){
   const paths=typeof __GAME_ISLAND__==='undefined'?null:__GAME_ISLAND__;
   async function load(file){
@@ -146,7 +148,9 @@ export async function loadCity(base,extend=true){
         const packed=await fetch(base+part);
         if(packed.ok&&packed.body){
           const stream=packed.body.pipeThrough(new DecompressionStream('gzip'));
-          return await new Response(stream).json();
+          const response=new Response(stream);
+          if(file==='city'||file==='island/island')return readGrid(await response.arrayBuffer());
+          return await response.json();
         }
       }catch{/* Fallback to the open JSON on older browsers or interrupted transfers. */}
     }
@@ -188,15 +192,21 @@ export function waterfront(city){
       if(a.o)for(const ring of a.o)shape(ring,id);
     }
   }
-  function deck(x,z,X,Z,w){
-    const dx=X-x,dz=Z-z,l=dx*dx+dz*dz;
-    if(!l)return;
-    const seg={x,z,dx,dz,l,w:w*w};
+  // The entire road network stays in the city. A wet probe needs only
+  // the local segments, so keep a road reference and its end vertex.
+  function deck(road,end){
+    const p=road.p,x=p[end-2],z=p[end-1],X=p[end],Z=p[end+1],w=road.w*.5+.08;
+    const dx=X-x,dz=Z-z;
+    if(!(dx*dx+dz*dz))return;
     for(let i=Math.floor((Math.min(x,X)-w)/48);i<=Math.floor((Math.max(x,X)+w)/48);i++)
-      for(let j=Math.floor((Math.min(z,Z)-w)/48);j<=Math.floor((Math.max(z,Z)+w)/48);j++)index(mask,i*1024+j,seg);
+      for(let j=Math.floor((Math.min(z,Z)-w)/48);j<=Math.floor((Math.max(z,Z)+w)/48);j++){
+        const key=i*1024+j;
+        let list=mask.get(key);
+        if(!list)mask.set(key,list=[]);
+        list.push(road,end);
+      }
   }
-  for(const r of city.roads)for(let i=2;i<r.p.length;i+=2)
-    deck(r.p[i-2],r.p[i-1],r.p[i],r.p[i+1],r.w*.5+.08);
+  for(const r of city.roads)for(let i=2;i<r.p.length;i+=2)deck(r,i);
   const odd=new Set();
   return function water(x,z){
     odd.clear();
@@ -209,9 +219,11 @@ export function waterfront(city){
     if(odd.size===1&&odd.has(0))return false;
     for(const id of odd)if(id<0)return false;
     const ways=mask.get(Math.floor(x/48)*1024+Math.floor(z/48));
-    if(ways)for(const r of ways){
-      const a=x-r.x,b=z-r.z,t=Math.max(0,Math.min(1,(a*r.dx+b*r.dz)/r.l));
-      if((a-t*r.dx)**2+(b-t*r.dz)**2<=r.w)return false;
+    if(ways)for(let j=0;j<ways.length;j+=2){
+      const road=ways[j],i=ways[j+1],p=road.p,w=road.w*.5+.08;
+      const a=x-p[i-2],b=z-p[i-1],dx=p[i]-p[i-2],dz=p[i+1]-p[i-1];
+      const t=Math.max(0,Math.min(1,(a*dx+b*dz)/(dx*dx+dz*dz)));
+      if((a-t*dx)**2+(b-t*dz)**2<=w*w)return false;
     }
     return true;
   };

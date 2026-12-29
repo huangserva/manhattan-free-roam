@@ -118,6 +118,10 @@ export class Tops {
 
   // geometry: a model in the world's own coordinates (as placed on the map)
   add(geometry) {
+    if (geometry.contacts?.field) {
+      this.fields.push(geometry.contacts.field);
+      return;
+    }
     const at = geometry.attributes.position, index = geometry.index;
     geometry.computeBoundingBox();
     const b = geometry.boundingBox, x0 = Math.floor(b.min.x / FINE) - 1, z0 = Math.floor(b.min.z / FINE) - 1;

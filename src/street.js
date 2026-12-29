@@ -17,7 +17,7 @@ import {detailLayer} from './island/afternoon.js';
 import {newsBoxes,fitsNewsBoxes} from './island/paper-boxes.js';
 import {notices,inkNotice,kerbNotice,mountNotice,bracket,hangNotice} from './island/kerb-signs.js';
 import { median, along as broadway } from './valley/alignment.js';
-import { roadEdge, festoonRun } from './island/kerbs.js';
+import { roadEdge, festoonRun, SiteReservations } from './island/kerbs.js';
 import { courtStyle } from './island/arcades.js';
 import { isRowHome } from './island/porches.js';
 import { here as atFifth } from './midtown/crossing.js';
@@ -379,22 +379,17 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
   const isJunction = (x, z) => degree.get(NODE_KEY(x, z)) >= 3;
 
   // trees, the Christmas pieces and what has already been stood somewhere: nothing goes on top of them
-  const taken = new Map(), CELL = 3;
+  const taken = new SiteReservations(), CELL = 3;
   const cellOf = (x, z) => Math.floor(x / CELL) * 8192 + Math.floor(z / CELL);
   const take = (x, z, r) => {
-    const k = cellOf(x, z);
-    let list = taken.get(k);
-    if (!list) taken.set(k, (list = []));
-    list.push(x, z, r);
+    taken.add(cellOf(x, z),x,z,r);
   };
   const free = (x, z, r) => {
     if (sightBlocked(x, z, r)) return false; // (not in front of the lettered Christmas pieces: xmas-circuit.js)
     const i0 = Math.floor((x - r - 2) / CELL), i1 = Math.floor((x + r + 2) / CELL), j0 = Math.floor((z - r - 2) / CELL), j1 = Math.floor((z + r + 2) / CELL);
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++) {
-        const list = taken.get(i * 8192 + j);
-        if (!list) continue;
-        for (let k = 0; k < list.length; k += 3) if (Math.hypot(list[k] - x, list[k + 1] - z) < list[k + 2] + r) return false;
+        if(taken.busy(i*8192+j,x,z,r))return false;
       }
     return true;
   };
@@ -578,6 +573,12 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       }
     }
   }
+
+  // Street meshes stream for the rest of the game. They only use the
+  // selected items, never the global placement reservations.
+  taken.clear();
+  degree.clear();
+  arms.clear();
 
   // the buildings whose ground floors may carry awnings: worked out square by square, when first needed
   for (let id=0;id<city.buildings.length;id++) {
@@ -916,14 +917,15 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     near(x, z, r = 60, planters) {
       const out = [];
       for (const sq of squares.values()) {
-        if (Math.hypot(sq.x - x, sq.z - z) > r + CHUNK) continue;
+        const dx=sq.x-x,dz=sq.z-z,range=r+CHUNK;
+        if (Math.abs(dx)>range||Math.abs(dz)>range||Math.hypot(dx,dz)>range) continue;
         if (!sq.listed) {
           sq.listed = true;
           for (const id of sq.buildings) awningsOf(id,sq.items);
           sq.buildings = null;
         }
         for (const it of sq.items) {
-          if (it.kerb || Math.hypot(it.x - x, it.z - z) > r) continue;
+          if (it.kerb || Math.abs(it.x-x)>r || Math.abs(it.z-z)>r || Math.hypot(it.x - x, it.z - z) > r) continue;
           if(planters&&(it.piece==='planter'||it.piece==='pairedPlanter'||it.piece==='basket'||
             it.piece==='bench'||it.piece==='mailbox'||it.piece==='hydrant'))planters.push(it);
           const kind = it.signal ? 'signal' : it.awning ? 'awning' : it.garland ? 'garland' : it.piece;
@@ -941,7 +943,10 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
       const reach = eye.y > 420 ? 0 : NEAR;
       let wanted = null, nearest = Infinity, later=null, next=NEAR*NEAR;
       for (const sq of squares.values()) {
-        const d = Math.hypot(sq.x - eye.x, sq.z - eye.z);
+        // Keep the original square order and exact boundary tests. An
+        // off-screen square may still be needed for the next camera cut.
+        const dx=sq.x-eye.x,dz=sq.z-eye.z;
+        const d=Math.abs(dx)>FAR||Math.abs(dz)>FAR?Infinity:Math.hypot(dx,dz);
         const future=ahead?(sq.x-ahead.x)**2+(sq.z-ahead.z)**2:Infinity;
         if (sq.meshes) {
           if (d > FAR || !reach) {

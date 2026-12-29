@@ -6,8 +6,9 @@
 // the tree, the sleigh, Santa, the reindeer and the presents were generated with Meshy.
 
 import * as THREE from 'three';
-import { loadModel } from './web-models.js';
-import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
+import { loadModel, watchDetail, promoteMap } from './web-models.js';
+import { PIECES, GARDEN_SNOWMAN } from './xmas-pieces.js';
+import { plazaHeight, treeLights } from './tree-lights.js';
 import { env, carMaterial } from './shaders.js';
 import { bake } from './cars.js';
 import { fitPosition } from './pose.js';
@@ -17,7 +18,7 @@ import { createTour, ANCHORS } from './xmas-tour.js';
 const E = [0.8746, 0.4848], N = [0.4848, -0.8746]; // the street grid: along the streets eastwards, along the avenues northwards
 
 // Where the tree stands: between 30 Rockefeller Plaza and the rink.
-export const TREE = { x: 465, z: -239.5, height: 30 };
+export const TREE = { x: 465, z: -239.5, height: plazaHeight };
 
 // Extra entries for bakeStreetLight(): the tree lights the plaza round it.
 export function xmasStreetLights() {
@@ -220,19 +221,44 @@ function flare(colour, size, { rays = 1, power = 1 } = {}) {
 // A Meshy model, baked to one mesh and stood on the ground: centred, its base at y = 0, and scaled so
 // that it is `height` tall (or `length` along its longest side). turn: radians about y, applied first.
 async function prop(name, { height, length, turn = 0 }) {
-  const { geo, map, bump } = bake((await loadModel(`${import.meta.env?.BASE_URL ?? '/'}models/xmas/${name}.glb`)).scene);
+  const {scene,preview} = await loadModel(`${import.meta.env?.BASE_URL ?? '/'}models/xmas/${name}.glb`);
+  const { geo, map, bump } = bake(scene);
   if (!map) throw new Error(`${name}: no colour texture`);
   map.anisotropy = 8;
   if (bump) bump.anisotropy = 8;
   if (turn) geo.rotateY(turn);
   geo.computeBoundingBox();
-  const b = geo.boundingBox, size = b.getSize(new THREE.Vector3());
+  const data=preview?.samples;
+  const b=data?new THREE.Box3(new THREE.Vector3().fromArray(data.bounds.min),
+    new THREE.Vector3().fromArray(data.bounds.max)):geo.boundingBox;
+  if(turn && data)b.applyMatrix4(new THREE.Matrix4().makeRotationY(turn));
+  const size=b.getSize(new THREE.Vector3());
   const k = height ? height / size.y : length / Math.max(size.x, size.z);
   const shift = new THREE.Vector3(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   fitPosition(geo, shift, k);
   // fit: from the model file's own coordinates to the fitted model's (the renderer fits its copy the same way)
   const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(shift)).multiply(new THREE.Matrix4().makeRotationY(turn));
-  return { geo, map, bump, size: size.multiplyScalar(k), file: name + '.glb', fit: fit.toArray() };
+  const profile=data?.section && data.span===k ? {...data.section,lo:data.lo,hi:data.hi}
+    : data?.garden && data.smallSpan===k ? {...data.garden,lo:data.smallLo,hi:data.smallHi} : null;
+  // Several nodes may share this geometry (the team, the gifts). Keep
+  // their references and the collision field stable through the swap.
+  const model={geo,map,bump,size:size.multiplyScalar(k),file:name+'.glb',fit:fit.toArray(),profile};
+  if(preview){
+    if(data.lights)model.lights=data.lights;
+    let promoted=false;
+    model.watch=node=>watchDetail(node,preview,source=>{
+      if(promoted)return;
+      const close=bake(source);
+      if(turn)close.geo.rotateY(turn);
+      fitPosition(close.geo,shift,k);
+      geo.dispose();
+      geo.copy(close.geo);
+      promoteMap(map,close.map,preview);
+      promoted=true;
+      delete model.watch; // no longer retain the source mesh or preview through this closure
+    },48);
+  }
+  return model;
 }
 const solidTextures = new Map();
 function solid(r, g, b, gloss = 0.1, glow = 0) {
@@ -297,17 +323,9 @@ async function rockefellerTree(scene) {
   const star = flare([1.0, 0.9, 0.62], 13, { rays: 1.0, power: 1.5 });
   star.position.set(0, TREE.height * 0.985, 0);
   group.add(star);
-  const sampler = new MeshSurfaceSampler(new THREE.Mesh(tree.geo)).build();
-  const count = 5200, places = new Float32Array(count * 3), colours = new Float32Array(count * 3), r = rnd(2026);
-  const p = new THREE.Vector3(), n = new THREE.Vector3();
-  for (let i = 0; i < count; ) {
-    sampler.sample(p, n);
-    if (p.y < TREE.height * 0.1 || n.y < -0.5) continue; // not on the tub, nor under the boughs
-    p.addScaledVector(n, 0.12);
-    places.set([p.x, p.y, p.z], i * 3);
-    colours.set(BULBS[Math.floor(r() * BULBS.length)], i * 3);
-    i++;
-  }
+  const places=tree.lights || treeLights(tree.geo,TREE.height);
+  const colours=new Float32Array(places.length),r=rnd(2026);
+  for(let j=0;j<places.length;j+=3)colours.set(BULBS[Math.floor(r()*BULBS.length)],j);
   group.add(fairyLights(places, colours, { size: 0.2, power: 2.1, twinkle: 0.5 }));
   strings.tree = { places, colours, origin: [TREE.x, 0, TREE.z], radius: 0.11 };
   lamps.push({ node: star, colour: [1.0, 0.86, 0.55], radius: 0.9, power: 1, role: 'star' });
@@ -331,7 +349,7 @@ async function rockefellerTree(scene) {
   group.add(gifts);
   placed.push({ model: gift, node: gifts, role: 'prop' });
 
-  const snowman = await prop('xmas_snowman_hd', { height: 3.4 });
+  const snowman = await prop('xmas_snowman_hd', { height: GARDEN_SNOWMAN });
   const snowmen = new THREE.InstancedMesh(snowman.geo, carMaterial(snowman.map, 0.1, 0.35, 0.3), 3);
   [[-13, 8, 2.2], [12, 10, -2.6], [15, -9, 1.2]].forEach(([x, z, yaw], i) => {
     snowmen.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, yaw), new THREE.Vector3(1, 1, 1)));
@@ -342,54 +360,6 @@ async function rockefellerTree(scene) {
   return { group, mesh, star };
 }
 
-// ---------------------------------------------------------------- the big pieces about the city
-// Where each stands: metres east and north of the tree on the street grid, height above the ground,
-// the way it faces (degrees from grid east towards grid north), and a size factor.
-const PIECES = [
-  // parade balloons, tethered above Fifth Avenue: the sleigh comes down the avenue over their heads
-  { name: 'xmas_gingerbread_balloon_hd', height: 27, floats: 1, glow: 0.55, at: [[100, 236, 30, 270, 1]] },
-  { name: 'xmas_teddy_balloon_hd', height: 25, floats: 1, glow: 0.55, at: [[100, 430, 32, 270, 1]] },
-  // guards either side of the tree, and at the gardens' gate on Fifth Avenue
-  { name: 'xmas_nutcracker_hd', height: 9.5, glow: 0.5, front: 45, at: [[12, 15, 0, 12, 1], [12, -15, 0, -12, 1], [84, 6.5, 0, -22, 0.62], [84, -6.5, 0, 22, 0.62]] },
-  // the heralds of the Channel Gardens, a row down each walk, trumpets towards the tree
-  // (clear of the walks' lamps, which stand at 34 and 66 m on the north side)
-  { name: 'xmas_herald_angel_hd', height: 3.4, glow: 0.75, at: [...[29.5, 38.5, 47, 55.5, 61.5, 70.5].map((e) => [e, 4.2, 0, 322, 1]), ...[30, 38.5, 47, 55.5, 64, 72.5].map((e) => [e, -4.2, 0, 38, 1])] },
-  { name: 'xmas_candy_cane_arch_hd', length: 13, glow: 0.5, at: [[80, 0, 0, 0, 1]] },
-  // (the large heap inside the plaza's ring of paths, the small one on the kerb of Fifth Avenue: neither on a footpath)
-  { name: 'xmas_ornaments_hd', length: 9, glow: 0.45, gloss: 0.6, at: [[-15, -12.5, 0, 60, 1], [91.3, 18, 0, 0, 0.32]] },
-  { name: 'xmas_market_stall_hd', length: 5.2, glow: 0.6, at: [-3, 4, 11, 18].map((e) => [e, 24, 0, 270, 1]) },
-  { name: 'xmas_gingerbread_house_hd', height: 6.5, glow: 0.6, at: [[-19, 9, 0, 36, 1]] },
-  { name: 'xmas_toy_train_hd', length: 13, glow: 0.5, gloss: 0.45, at: [[1, -17, 0, 0, 1]] },
-  // (a model to look at, not a car to drive: on show in the plaza's south-east corner, clear of the road and
-  // of the parked cars, lengthwise along the avenues; main.js keeps "E: get in" from pointing past it)
-  { name: 'xmas_taxi_hd', length: 4.9, glow: 0.3, gloss: 0.6, showpiece: true, at: [[17, -25.5, 0, 0, 1]] },
-  // the low buildings of the gardens, tied up as presents: a bow on each front that faces the plaza
-  { name: 'xmas_gift_bow_hd', height: 11, glow: 0.5, gloss: 0.45, at: [[24.0, 19.5, 17, 180, 1], [24.0, -19.5, 17, 180, 1]] },
-  // North Pole mailboxes on the Fifth Avenue pavement, either side of the gardens' gate, and a carved
-  // "reindeer parking" sign south of them. Meshy "baked low-poly" models (15,770 and 7,464 triangles): the
-  // crisp edges of the raised and the cut lettering come from their normal maps (see carMaterial).
-  { name: 'xmas_mailbox_lp', height: 4.2, glow: 0.7, gloss: 0.35, snow: 0.15, at: [[89, 11, 0, 0, 1], [89, -11, 0, 0, 1]] },
-  { name: 'xmas_sign_lp', height: 2.8, glow: 0.7, gloss: 0.2, snow: 0.15, at: [[89, -18, 0, 0, 1]] },
-  // a cast-iron "sleigh stop" sign north of the gate, made the same way (11,480 triangles, raised lettering)
-  { name: 'xmas_stop_lp', height: 3.2, glow: 0.7, gloss: 0.3, snow: 0.15, at: [[89, 23, 0, 0, 1]] },
-  // Liberty in her Christmas hat, in the forecourt of the International Building, looking out over Fifth Avenue
-  { name: 'xmas_liberty_hd', height: 19, glow: 0.8, at: [[80.5, 80, 0, 0, 1]] },
-  // ---- Central Park, where the sleigh comes in: an ice palace on the Pond, bears on a floe beside it,
-  // snowmen on the lawn by Fifth Avenue, and balloons riding over the trees either side of the way in
-  { name: 'xmas_ice_castle_hd', height: 36, glow: 0.9, at: [[-72, 932, 0, 60, 1]] },
-  { name: 'xmas_polar_bears_hd', height: 13, glow: 0.7, at: [[-116, 968, 0, 70, 1]] },
-  { name: 'xmas_snowman_hd', height: 20, glow: 0.7, at: [[8, 905, 0, 110, 1], [-6, 889, 0, 80, 0.62], [20, 893, 0, 130, 0.45]] },
-  { name: 'xmas_hot_air_balloon_hd', height: 34, floats: 1, glow: 0.8, at: [[-135, 1050, 120, 90, 1], [78, 1040, 150, 90, 0.85], [-190, 900, 95, 90, 0.9], [-30, 800, 70, 90, 0.7]] },
-  // ---- Times Square: balloons over Broadway facing the way the sleigh comes, presents piled in Duffy
-  // Square, and the ball on One Times Square
-  { name: 'xmas_santa_balloon_hd', height: 30, floats: 1, glow: 0.6, at: [[-487, -320, 58, 90, 1]] },
-  { name: 'xmas_penguin_balloon_hd', height: 26, floats: 1, glow: 0.6, at: [[-474, -470, 70, 90, 1]] },
-  { name: 'xmas_gift_tower_hd', height: 26, glow: 0.6, gloss: 0.4, at: [[-503, -250, 0, 90, 1]] },
-  { name: 'xmas_star_ball_hd', height: 24, glow: 1.0, gloss: 0.6, at: [[-456, -564, 91, 90, 1]] },
-  // ---- the Empire State Building: a hat on its mast, and a wreath on each wide face
-  { name: 'xmas_santa_hat_hd', height: 58, glow: 0.8, at: [[17, -1281, 389, 0, 1]] },
-  { name: 'xmas_wreath_hd', height: 30, glow: 0.8, at: [[15, -1262, 285, 90, 1], [15, -1302, 285, 270, 1]] },
-];
 const floaters = [];
 async function cityPieces(scene) {
   const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), m = new THREE.Matrix4();
@@ -1338,6 +1308,7 @@ export async function createXmas({ scene, city, trees, bridge = null }) {
   const treeLights = streetTreeLights(scene, city, trees);
   const drifts = poolDrifts(scene);
   const gifts = await giftRun(scene, sleigh);
+  for(const {model,node} of [...placed,...standing])model.watch?.(node);
   const tour = createTour({ scene, flare, spark: (...a) => sleigh.spark(...a), bridge });
   return {
     scenery: [...placed,...standing],

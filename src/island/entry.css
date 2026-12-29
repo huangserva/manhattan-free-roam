@@ -1,3 +1,10 @@
+/* Match the destination while WebGL starts, then show the live canvas. */
+body[data-waterfront] #overlay:not(.ready){
+  background:var(--shade),#102332 url('./river.webp') center / cover no-repeat;
+}
+body[data-waterfront="night"] #overlay:not(.ready){
+  background-image:var(--shade),url('./river-night.webp');
+}
 body[data-ride] #overlay:not(.ready){
   background:var(--shade),#101823 url('./perry.webp') center / cover no-repeat;
 }
@@ -41,4 +48,36 @@ body[data-shop="shop"] #overlay .card h1{
 }
 body[data-shop] #overlay:not(.ready){
   background:var(--shade),#161c1d url('./books.webp') center / cover no-repeat
+}
+
+/* Keep the waterfront link reachable next to Flyover in both languages.
+   Reserve a touch target for each link even if the final row wraps. */
+@media (pointer:coarse), (hover:none) {
+  #overlay #entrances a {min-height:42px;line-height:42px;white-space:nowrap}
+  #overlay #switch-language {
+    top:max(8px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));
+    padding:0 8px;min-width:44px;line-height:44px;text-align:center
+  }
+}
+@media (max-width:570px) and (min-height:521px) {
+  body.has-island:not(.paused,[data-ride]) #overlay.ready .load-info {align-items:stretch;width:fit-content;max-width:100%}
+  body.has-island:not(.paused,[data-ride]) #overlay.ready :is(#overlay-text,#ride-now) {justify-content:space-between}
+}
+@media (max-height:520px) and (max-width:860px) {
+  body:not(.paused) #overlay .card {margin:12px 4vw;max-width:92vw}
+  body:not(.paused) #overlay :is(.quarter-name,h1) {max-width:calc(92vw - 76px)}
+  body:not(.paused) #overlay .card h1 {font-size:clamp(26px,6.2vw,38px);margin:6px 0}
+  body:not(.paused) #overlay .quarter-script {line-height:1.5;max-width:min(92vw,31em)}
+  body.has-island:not(.paused) #overlay.ready .load-info {
+    display:flex;flex-flow:row wrap;gap:6px 10px;margin-top:10px
+  }
+  body.has-island:not(.paused) #overlay.ready :is(#overlay-text,#ride-now) {
+    margin:0;gap:12px;padding:10px 14px
+  }
+  body:not(.paused) #overlay #entrances {margin-top:6px;column-gap:13px}
+}
+@media(max-width:500px) and (min-height:521px) {
+  body.has-island:not(.paused,[data-ride],[data-shop]) #overlay.ready #entrances {
+    display:grid;grid-template-columns:repeat(2,max-content)
+  }
 }

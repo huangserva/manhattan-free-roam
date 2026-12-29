@@ -94,16 +94,52 @@ export function lampsAlong(r,toKerb,place){
   }
 }
 
+// Temporary construction grids for street furniture and lamps. Exact
+// doubles keep the original edge cases. The three coordinates and the
+// previous point index share a 256 KiB block, so sparse maps don't need
+// an over-allocated array for every single tree and pole.
+export class SiteReservations {
+  constructor(){
+    this.head=new Map();
+    this.blocks=[];
+    this.count=0;
+  }
+  add(key,x,z,r){
+    const i=this.count++, offset=(i&8191)*4;
+    const block=this.blocks[i>>>13]??=new Float64Array(8192*4);
+    block[offset]=x;
+    block[offset+1]=z;
+    block[offset+2]=r;
+    block[offset+3]=this.head.get(key)||0;
+    this.head.set(key,i+1);
+  }
+  busy(key,x,z,radius){
+    let n=this.head.get(key);
+    while(n){
+      const i=n-1,offset=(i&8191)*4,block=this.blocks[i>>>13];
+      const dx=block[offset]-x,dz=block[offset+1]-z,r=block[offset+2];
+      // Preserve the two placement rules: squared lamp clearance and
+      // furniture's sum of radii. Only the yes/no result is needed.
+      if(radius===undefined ? dx*dx+dz*dz<r : Math.hypot(dx,dz)<r+radius)return true;
+      n=block[offset+3];
+    }
+    return false;
+  }
+  clear(){
+    this.head.clear();
+    this.blocks.length=this.count=0;
+  }
+}
+
 // Place the light source and its pole together. A lamp's wreath extends
 // beyond its post. Offset the pair along the same kerb when a tree pit
 // or performer occupies that point. Do not displace the tree or the lane.
 export function lampSites(city,toKerb,residents=[],fronts=[],water=null){
-  const cells=new Map(),size=4;
+  const cells=new SiteReservations(),size=4;
   const id=(i,j)=>i*16384+j;
   function reserve(x,z,r){
     const key=id(Math.floor(x/size),Math.floor(z/size));
-    if(!cells.has(key))cells.set(key,[]);
-    cells.get(key).push(x,z,r*r);
+    cells.add(key,x,z,r*r);
   }
   // West 50th's furnished rooms have separate doors from the island
   // shop grid. Keep the entire walk from map arrival to threshold clear
@@ -122,9 +158,7 @@ export function lampSites(city,toKerb,residents=[],fronts=[],water=null){
     if(city.island?.court?.(x,z))return true;
     const i=Math.floor(x/size),j=Math.floor(z/size);
     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
-      const p=cells.get(id(a,b));
-      if(!p)continue;
-      for(let k=0;k<p.length;k+=3)if((p[k]-x)**2+(p[k+1]-z)**2<p[k+2])return true;
+      if(cells.busy(id(a,b),x,z))return true;
     }
     return false;
   }

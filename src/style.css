@@ -194,7 +194,7 @@ kbd {
 /* Aerial shortcuts only. N brings the complete navigation panels back.
    The attribution remains visible even with the condensed instruments. */
 #sky-strip,body.sky-cruise .sky-begin,body:not(.sky-cruise) .sky-stop { display:none }
-body.sky-flight:not(.show-map) #hud :is(#brand,#help,.finds:not(.finds-open)) { display:none; }
+body.sky-flight:not(.show-map) #hud :is(#brand,#help,#key-strip,.finds:not(.finds-open)) { display:none; }
 body.sky-flight:not(.show-map):not(.touch) #hud #status {
   top:18px;right:20px;min-width:0;padding:6px 13px;
   font-size:12px;display:flex;gap:17px;background:#0c1721a8;
@@ -214,6 +214,9 @@ body.sky-flight:not(.show-map):not(.touch) #sky-strip {
   background:#0c1721b5;border:1px solid #dbeaff29;border-radius:9px;
   backdrop-filter:blur(9px);font-size:12px;
   font-variant-numeric:tabular-nums;
+}
+@media (max-width:885px) {
+  #sky-strip .coast-key {display:none}
 }
 #sky-label {color:#ffdc97;font-weight:650;font-size:14px;letter-spacing:.05em}
 @media(max-width:700px){

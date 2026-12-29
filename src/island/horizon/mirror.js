@@ -12,8 +12,9 @@ function silhouette(city){
     mass.push(x,z,h,seed);
     plan.push(w,d);
   }
-  for(const set of [city.buildings,city.island.banks])for(const b of set){
-    if(b.h<15||(b.m&&!b.terrace)||b.wtc||towerFootprint(b))continue;
+  const quay=city.island.quay;
+  for(const set of [city.buildings,quay?.bodies??city.island.banks])for(const b of set){
+    if(b.h<15||(b.m&&!b.terrace&&b.kind===undefined)||b.wtc||towerFootprint(b))continue;
     let x=Infinity,X=-Infinity,z=Infinity,Z=-Infinity;
     for(let i=0;i<b.p.length;i+=2){
       x=Math.min(x,b.p[i]);z=Math.min(z,b.p[i+1]);
@@ -36,6 +37,14 @@ function silhouette(city){
       const s=((j*157+k*7643)%9331)/9331;
       if(s<.325||pz< -6200)continue;
       row(px,pz,-(4+s**3*26),s,2.4+s*5,2.4+s*5);
+    }
+  }
+  if(quay){
+    for(let j=0;j<quay.lights.length;j+=2){
+      const x=quay.lights[j]*.25,z=quay.lights[j+1]*.25;
+      shore.push(x,z);
+      const s=((j*1663+62)%1013)/1013;
+      row(x,z,-(6+16*s*s),s,3.8+s*3,3.8+s*3);
     }
   }
   const quad=new T.PlaneGeometry(),g=new T.InstancedBufferGeometry();
@@ -170,5 +179,14 @@ export function waterReturn(city,scene,ships,water){
     env.uReturnMatrix.value.copy(projection);
     env.uReturn.value=target.texture;
   }
-  return {update,instances:mesh.geometry.instanceCount};
+  function dispose(){
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    // The spans and vessels share geometry with the main scene.
+    trim.dispose();
+    target.dispose();
+    if(env.uReturn.value===target.texture)env.uReturn.value=null;
+    env.uReflect.value=0;
+  }
+  return {update,dispose,instances:mesh.geometry.instanceCount};
 }

@@ -8,7 +8,7 @@ const sections=[.71,1.51];
 // Coordinates in a placed landmark's geometry are world metres, even when
 // the visible mesh is temporarily swapped for a distant LOD. Scan once on
 // load. Only ordinary short-range SolidField probes run during play.
-export function outsidePiers(shape,walls,field,name){
+export function pierSamples(shape,walls){
   const p=shape.getAttribute('position'),indices=shape.index?.array;
   const taken=new Map(),count=indices?.length??p.count;
   const store=(x,z,mask)=>{
@@ -37,8 +37,22 @@ export function outsidePiers(shape,walls,field,name){
       else segment(c,a,b,cy,ay,by,y,mask);
     }
   }
-  let added=0;
+  const samples=new Float64Array(taken.size*3);
+  let k=0;
   for(const {x,z,mask} of taken.values()){
+    // The build can discard points already blocked by the exact
+    // island walls; do it after deduplication, just as at runtime.
+    if(walls?.hitPoint(x,z,.24,1.79))continue;
+    samples[k++]=x;samples[k++]=z;samples[k++]=mask;
+  }
+  return samples.subarray(0,k);
+}
+
+export function outsidePiers(shape,walls,field,name){
+  const samples=shape.contacts?.piers ?? pierSamples(shape);
+  let added=0;
+  for(let j=0;j<samples.length;j+=3){
+    const x=samples[j],z=samples[j+1],mask=samples[j+2];
     // A low curb and a projecting balcony must not become full-height
     // walls. Nothing here supplies a new roof or changes door handling.
     const base=mask&1?0:1.04,cap=mask&2?2.27:1.03;

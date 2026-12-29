@@ -6,6 +6,20 @@ import { flatMaterial } from './shaders.js';
 import { TREE_SPECIES, treeGeometry, IMPOSTOR_HEIGHT, IMPOSTOR_RADIUS } from './tree-geometry.js';
 import { treeMaterial, CORE_RANGE, DETAIL_RANGE, FAR_RANGE, lodScale } from './tree-material.js';
 
+// Start fetching and decoding both atlases alongside the district data.
+export function treeImages(base = (import.meta.env?.BASE_URL ?? '/') + 'models/trees/') {
+  const loader = new THREE.TextureLoader();
+  const root=import.meta.env?.BASE_URL ?? '/';
+  const packed=typeof __TREE_MAPS__!=='undefined' && base===root+'models/trees/' ? __TREE_MAPS__ : null;
+  return Promise.allSettled(['tree-sprays.png','tree-impostors.png'].map(async name=>{
+    if(packed?.[name]){
+      try{return await loader.loadAsync(root+packed[name]);}
+      catch{/* The original PNGs remain available on the public path. */}
+    }
+    return loader.loadAsync(base+name);
+  }));
+}
+
 const SPECIES = TREE_SPECIES;
 const CHUNK = 220, CELL = 32, REFRESH_MARGIN = 2;
 
@@ -108,9 +122,8 @@ export class Trees {
   }
 
   // Both atlas images are small enough to fetch together. No raw GLBs or geometry decoder at startup.
-  async loadModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/trees/') {
-    const loader = new THREE.TextureLoader();
-    const results = await Promise.allSettled(['tree-sprays.png', 'tree-impostors.png'].map((name) => loader.loadAsync(base + name)));
+  async loadModels(base = (import.meta.env?.BASE_URL ?? '/') + 'models/trees/', prefetched) {
+    const results = await (prefetched || treeImages(base));
     if (results.some((r) => r.status !== 'fulfilled')) {
       for (const r of results) if (r.status === 'fulfilled') r.value.dispose();
       console.warn('Tree atlases could not be loaded; using crown proxies.');

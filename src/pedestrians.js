@@ -11,6 +11,29 @@ const CAR_RANGE = 14;
 const wrap = (h) => h - Math.round(h / TAU) * TAU;
 const cellKey = (x, z) => x * 4096 + z;
 
+// Paths are immutable after the city has been assembled. Keep each segment
+// as a view over the original vertices instead of duplicating the endpoints,
+// but cache the tangent and heading used by every update.
+class WalkSegment {
+  constructor(road,i,length,start){
+    this.road=road;
+    this.i=i;
+    this.length=length;
+    this.start=start;
+    this.edge=null;
+    this.dx=(this.x1-this.x)/length;
+    this.dz=(this.z1-this.z)/length;
+    this.h=Math.atan2(this.dx,-this.dz);
+  }
+  get x(){return this.road.p[2*this.i];}
+  get z(){return this.road.p[2*this.i+1];}
+  get x1(){return this.road.p[2*this.i+2];}
+  get z1(){return this.road.p[2*this.i+3];}
+  get y(){const h=this.road.y?.[this.i];return Number.isFinite(h)?h:0;}
+  get y1(){const h=this.road.y?.[this.i+1];return Number.isFinite(h)?h:0;}
+  get reverseH(){return wrap(this.h+Math.PI);}
+}
+
 class WalkGraph {
   constructor(roads) {
     this.nodes = [];
@@ -54,11 +77,15 @@ class WalkGraph {
         start = i;
       }
     }
+    // Most junctions have only two to four paths. Discard spare slots
+    // in the builders; the route objects and their order stay identical.
+    for(const node of this.nodes)node.out=node.out.slice();
   }
 
   _addEdge(r, start, end, node) {
-    const { p, y } = r;
-    const segments = [];
+    const { p } = r;
+    const segments = new Array(end-start);
+    let count=0;
     let len = 0;
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
     for (let i = start; i < end; i++) {
@@ -67,11 +94,7 @@ class WalkGraph {
       const length = Math.hypot(x1 - x, z1 - z);
       if (!Number.isFinite(length)) return;
       if (length < 1e-6) continue;
-      const y0 = Number.isFinite(y?.[i]) ? y[i] : 0;
-      const y1 = Number.isFinite(y?.[i + 1]) ? y[i + 1] : 0;
-      const dx = (x1 - x) / length, dz = (z1 - z) / length;
-      const h = Math.atan2(dx, -dz);
-      segments.push({ x, y: y0, z, x1, y1, z1, dx, dz, h, reverseH: wrap(h + Math.PI), length, start: len });
+      segments[count++] = new WalkSegment(r,i,length,len);
       len += length;
       minX = Math.min(minX, x, x1);
       maxX = Math.max(maxX, x, x1);
@@ -79,6 +102,7 @@ class WalkGraph {
       maxZ = Math.max(maxZ, z, z1);
     }
     if (!len) return;
+    segments.length=count;
 
     const first = segments[0], last = segments[segments.length - 1];
     const a = node(first.x, first.y, first.z), b = node(last.x1, last.y1, last.z1);

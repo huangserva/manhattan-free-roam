@@ -40,6 +40,7 @@
         <i id="sky-progress" aria-hidden="true"></i>
         <span class="sky-begin" data-en="O  Flyover">O　空中环游</span>
         <span class="sky-stop" data-en="O  Pause · W  Take over">O　停留　W　自己飞</span>
+        <span class="coast-key" data-en="U  Waterfront">U　两岸飞行</span>
         <span data-en="7  8  9  0   Viewpoints">7  8  9  0　观景点</span>
         <span data-en="T  Day / night">T　昼夜</span>
         <span data-en="N  Map">N　地图</span>
@@ -121,19 +122,23 @@
           <a href="?start=winter" data-route="winter" data-en="West 50th St">西 50 街</a>
           <a href="?start=xmas" data-route="xmas" data-en="Christmas tree">圣诞树广场</a>
           <a href="?start=fly&amp;sky=harbor&amp;tour=1&amp;time=cycle" data-route="fly" data-en="Flyover">空中环游</a>
+          <a href="?start=fly&amp;sky=jersey&amp;tour=1&amp;time=cycle" data-route="quays" data-en="Waterfront">两岸飞行</a>
         </nav>
         <p class="quarter-help" data-en="W A S D  Move　·　Mouse  Look　·　J  Field notes　·　P  Photo　·　Esc  Pause">W A S D  移动　·　鼠标转向　·　J  街头手册　·　P  留影　·　Esc  暂停</p>
       </div>
-      <small class="quarter-preview"><span data-en="In-game still">游戏实景截图</span>　·　© OpenStreetMap contributors</small>
+      <small class="quarter-preview"><span data-en="In-game still　·　">游戏实景截图　·　</span>© OpenStreetMap contributors</small>
       <a id="switch-language" href="?lang=en" data-en="中文" lang="en">English</a>
     </div>
     <script>
       // Choose the entrance before the first paint, while the module loads.
       const params = new URLSearchParams(location.search);
       const entry = params.get('start');
+      const waterfront = new Map([['jersey','JERSEY CITY'],['hoboken','HOBOKEN TERMINAL'],['brooklyn','BROOKLYN'],['queens','LONG ISLAND CITY'],['exchange','EXCHANGE PLACE']]).get(params.get('sky'));
       const free = params.get('detail') === '0' || params.get('street') === '0';
       const routeName = entry === 'xmas' ? 'xmas' : entry === 'fly' || free ? 'fly' : 'winter';
       document.body.dataset.entry = routeName;
+      if(routeName==='fly' && waterfront)
+        document.body.dataset.waterfront = params.get('time')==='night'?'night':'day';
       document.body.classList.toggle('winter', routeName === 'winter');
       const english = (params.get('lang') || navigator.language || 'zh').toLowerCase();
       const en = params.has('lang') ? english.startsWith('en') : !english.startsWith('zh');
@@ -240,7 +245,13 @@
         else {
           const place=new Map([['harbor','HUDSON RIVER'],['bridges','EAST RIVER'],['village','WEST VILLAGE'],['midtown','MIDTOWN']]).get(params.get('sky'));
           if(place)document.getElementById('district-name').textContent='MANHATTAN   /   '+place;
-          if(params.get('tour')==='1')setCopy('.quarter-script','从哈德逊河看世贸中心，穿过布鲁克林大桥的石拱。按 O 停留，按 W 自己飞。','Follow the Hudson past One World Trade Center and fly through the arches of the Brooklyn Bridge. O pauses. W takes control.');
+          if(waterfront){
+            document.getElementById('district-name').textContent='NEW YORK HARBOR   /   '+waterfront;
+            setCopy('#overlay-title','两岸飞行','Along the waterfront');
+            if(params.get('tour')==='1')setCopy('.quarter-script','沿着哈德逊河与东河飞行，看对岸的楼群亮起灯。按 O 停留，按 W 自己飞。','Fly along the Hudson and East River as the opposite shore lights up. O pauses. W takes control.');
+            else setCopy('.quarter-script','按 O 沿两岸飞行，按 T 切换昼夜。','Press O for the waterfront route or T to switch between day and night.');
+          }
+          else if(params.get('tour')==='1')setCopy('.quarter-script','从哈德逊河看世贸中心，穿过布鲁克林大桥的石拱。按 O 停留，按 W 自己飞。','Follow the Hudson past One World Trade Center and fly through the arches of the Brooklyn Bridge. O pauses. W takes control.');
           else setCopy('.quarter-script','按 7 看哈德逊河，8 看东河双桥，9 看西村屋顶，0 看中城。按 O 空中环游。','Press 7 for the Hudson, 8 for the bridges, 9 for West Village rooftops or 0 for Midtown. Press O for a flyover.');
           setCopy('.quarter-help','W A S D 飞行　·　空格 上升　·　Q 下降　·　V 落地　·　H 隐藏界面','W A S D Fly　·　Space Rise　·　Q Descend　·　V Land　·　H Hide controls');
         }
@@ -251,7 +262,7 @@
         for (const el of document.querySelectorAll('#overlay [data-en]')) el.textContent = el.dataset.en;
       }
       for (const link of document.querySelectorAll('[data-route]')) {
-        if (!rideEntry && link.dataset.route === routeName) link.hidden = true;
+        if (!rideEntry && link.dataset.route === (routeName==='fly'&&waterfront?'quays':routeName)) link.hidden = true;
         if (params.has('lang')) link.search += en ? '&lang=en' : '&lang=zh';
       }
       const changeLang = document.getElementById('switch-language');

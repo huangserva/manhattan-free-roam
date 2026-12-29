@@ -1,5 +1,11 @@
 # 曼哈顿漫游 · manhattan-free-roam
 
+**[两岸飞行 · 47 秒从白天飞到夜里](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=jersey&tour=1&time=cycle&lang=zh)**　·　[霍博肯车站](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=hoboken&lang=zh)　·　[布鲁克林河岸](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=brooklyn&lang=zh)　·　[Waterfront flight](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=jersey&tour=1&time=cycle&lang=en)
+
+[![从哈德逊河看霍博肯车站的钟楼、拱窗和站台天窗，游戏内视角](docs/island/hoboken.webp)](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=jersey&tour=1&time=cycle&lang=zh)
+
+从泽西城的玻璃塔楼前起飞，沿着铁轨降到霍博肯站的水边，再到东河看布鲁克林和长岛市。夜里回到交易广场，转身就能望见曼哈顿。手机横过来，推动左下角的摇杆就能接手飞行。电脑上按 `U` 进入这条航线。
+
 **[飞越曼哈顿 · 48 秒空中环游](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=harbor&tour=1&time=cycle&lang=zh)**　·　[东河双桥](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=bridges&lang=zh)　·　[中城夜景](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=midtown&time=night&lang=zh)　·　[Fly over Manhattan](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=harbor&tour=1&time=cycle&lang=en)
 
 [![在空中看布鲁克林大桥和曼哈顿大桥，河面映出桥塔，两岸街区沿河展开](docs/island/brooklyn-spans.webp)](https://huangserva.github.io/manhattan-free-roam/?start=fly&sky=harbor&tour=1&time=cycle&lang=zh)
@@ -251,6 +257,8 @@ npm run dev
 | `N`、`Esc` | 切换地图、暂停和查看操作 |
 | `Space` / `E`，`Q` / `C` | 飞行时上升、下降 |
 | `V` | 在飞行和落地步行之间切换 |
+| `U`、`O` | 飞行中开始两岸航线、停留或继续自动飞行 |
+| `7` 至 `0` | 依次前往哈德逊河、东河双桥、西村和中城上空 |
 | `E` | 步行时走到车旁上车、下车 |
 | `F` | 搜索地点并导航 |
 | `T` | 白天 / 夜景 |
@@ -263,6 +271,8 @@ npm run dev
 | `H`、`M` | 隐藏界面、静音 |
 
 ## 模型
+
+首次进入主岛时，网页先下载约 12.8 MB 的模型包，地图、脚本和贴图另计。走近建筑和节日装饰时，游戏按需加载更精细的模型。碰撞和落脚高度使用完整模型预先算好的数据。手机会自动显示触控按钮，混合输入设备也可以在网址中加 `touch=1` 打开触控，或用 `touch=0` 使用键盘和鼠标。
 
 仓库里带着成片用的全部模型，在 `public/models/` 下，共约 270 MB：45 座地标、11 种车、玩家和 6 种行人、5 种树（约 115 MB），以及第二季的 31 个圣诞模型（约 155 MB，由 Meshy 生成，`tools/xmas-models.mjs` 处理）。第一季的这些由 AI 3D 生成工具 [Tripo](https://www.tripo3d.ai/) 生成，再由 `tools/build-models.mjs` 减面、缩小贴图，处理成浏览器跑得动的小文件。授权见 [ASSETS.md](ASSETS.md)。
 

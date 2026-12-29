@@ -55,7 +55,19 @@ vec3 blocksBelow(vec3 col, vec3 wp,float dist){
   base=mix(base,vec3(.6,.665,.728),uSnow*.73*(1.-major));
   base*=mix(vec3(.94,.937,.944),vec3(.128,.158,.208),uNight);
   vec3 remote=mix(col*mix(.675,.92,uNight),base,coverage);
-  remote+=uNight*lamplight(wp.xz,major,wide.g,grain)*scene;
+  remote+=uNight*lamplight(wp.xz,major,wide.g,grain)*scene*(1.+.61*farBank);
+  // Distant buildings lie outside the moving sun map. Use their mapped
+  // heights to continue the same shadow direction across the river.
+  if(farBank>.03 && uNight<.99){
+    vec2 beam=uSunDir.xz/max(.1,uSunDir.y);
+    float a=heightAt(textureLod(uHarbor,chartUV(wp.xz+beam*9.),.0).r);
+    float b=heightAt(textureLod(uHarbor,chartUV(wp.xz+beam*31.),.75).r);
+    float d=heightAt(textureLod(uHarbor,chartUV(wp.xz+beam*78.),1.13).r);
+    float shadow=smoothstep(-2.,7.,max(max(a-9.,b-31.),d-78.));
+    float light=smoothstep(.17,.63,wide.g);
+    remote*=1.+farBank*scene*(.22+.36*light-.58*shadow)*(1.-uNight);
+    remote+=vec3(.017,.028,.012)*farBank*scene*(1.-uNight);
+  }
   return mix(col,remote,view);
 }
 `;
@@ -194,6 +206,11 @@ vec3 harbor(vec3 wp,vec3 view,float dist){
     if(all(greaterThan(pos,vec2(0.)))&&all(lessThan(pos,vec2(1.)))){
       layer=.45*texture2D(uReturn,pos)+.23*texture2D(uReturn,pos-width)
             +.19*texture2D(uReturn,pos+width)+.13*texture2D(uReturn,pos-width*2.);
+      if(uNight>.02){
+        vec2 streak=width*(1.32+.69*grain.y);
+        layer.rgb+=uNight*(.16*texture2D(uReturn,pos+streak).rgb
+          +.085*texture2D(uReturn,pos+streak*2.4).rgb+.057*texture2D(uReturn,pos-streak*2.2).rgb);
+      }
       layer*=uReflect;
     }
   }
@@ -208,7 +225,7 @@ vec3 harbor(vec3 wp,vec3 view,float dist){
   vec3 col=mix(water,reflectedSky,.123+.58*grazing);
   col*=1.-.237*dark*(1.-uNight);
   float band=clamp(.29+.47*wave.r+2.9*ripples,.0,1.);
-  col+=uNight*layer.rgb*(.338+.645*band)*(.731+.195*grazing);
+  col+=uNight*layer.rgb*(.424+.831*band)*(.796+.197*grazing);
   col+=uNight*vec3(.024,.048,.066)*(.65+wave.g*.24+longWave.r*.29+1.3*ripples);
   float sun=max(dot(reflected,uSunDir),0.);
   float gleam=pow(sun,420.)*1.72+pow(sun,29.)*.123;
@@ -313,7 +330,8 @@ vec3 longLens(vec3 wall,vec3 wp,vec3 n,vec3 view,vec4 data,float crown,
   float gf=mix(4.3,5.8,step(1.5,style));
   vec2 q=vec2(data.x,(data.y-gf)/fh);
   vec2 p=fract(q),id=floor(q);
-  vec2 width=clamp(.55*fwidth(q),vec2(.002),vec2(1.));
+  vec2 footprint=fwidth(q);
+  vec2 width=clamp(.55*footprint,vec2(.002),vec2(1.));
   vec2 coverage=style<.5?vec2(.46,.6):style<1.5?vec2(.4,.56):
     style<2.5?vec2(.52,.72):style<3.5?vec2(.93,.91):style<4.5?vec2(.94,.5):vec2(.8,.76);
   vec2 pane=1.-smoothstep(.5*coverage-width,.5*coverage+width,abs(p-.5));
@@ -345,6 +363,30 @@ vec3 longLens(vec3 wall,vec3 wp,vec3 n,vec3 view,vec4 data,float crown,
   float lit=max(step(1.-frac,pick),step(.9,block));
   float lamp=mix(lit*(.73+.47*pick),(.13+frac)*.66,blur);
   vec3 night=vec3(.018,.031,.057)+tone*lamp*(.78-.48*glass+.18*ground);
+  // At river distance a single mullion can be narrower than a pixel.
+  // Retain the envelope of each group of bays and storeys. Integrating
+  // the strips across the actual pixel keeps their mean stable in a pan.
+  if(glass>.5 && crown>34. && deck<.5){
+    float key=floor(seed*255.+.5);
+    vec2 repeatSize=vec2(5.+mod(key,3.),3.+mod(key,2.));
+    vec2 group=q/repeatSize;
+    vec2 span=max(footprint/repeatSize,vec2(.002));
+    vec2 duty=vec2(.166,.143);
+    vec2 a=group+(duty-span)*.5,b=a+span;
+    vec2 fill=((floor(b)-floor(a))*duty+min(fract(b),duty)-min(fract(a),duty))/span;
+    vec2 visible=1.-smoothstep(vec2(.285),vec2(.596),span);
+    vec2 frame=(clamp(fill,0.,1.)-duty)*visible;
+    float reach=smoothstep(34.,88.,crown)*(1.-ground);
+    float office=vnoise(group+vec2(.173*key,.61*key));
+    float resolved=visible.x*visible.y;
+    float ribs=dot(frame,vec2(.40,.285));
+    vec3 reflection=day*(1.+.53*(office-.5)*resolved)+vec3(.053,.073,.087)*sky;
+    day=mix(day,reflection*(1.-ribs),reach);
+    vec3 suite=mix(vec3(1.,.693,.39),vec3(.633,.816,1.),step(.46,fract(key*.183)));
+    float working=smoothstep(.45,.79,office)*resolved;
+    vec3 glow=night*(1.+.63*(office-.5)*resolved)+suite*.172*working*blur;
+    night=mix(night,glow*(1.-1.17*ribs),reach);
+  }
   vec3 result=mix(masonry,mix(day,night,uNight),win);
   result+=uNight*ground*vec3(.16,.096,.058);
   float wash=smoothstep(crown-max(crown*.07,6.),crown,data.y)*step(110.,crown);

@@ -121,16 +121,26 @@ const GRADE = /* glsl */ `
   // taps pick up an overhanging sill or the end of an alley.
   vec3 positionAt(vec2 uv){
     float depth=texture2D(tDepth,uv).r;
-    float dist=uEye.x*uEye.y/(uEye.y-depth*(uEye.y-uEye.x));
+    // Avoid subtracting nearly equal far-plane values in the harbour.
+    float dist=uEye.x/((1.-depth)+depth*(uEye.x/uEye.y));
     return vec3((2.*uv-1.)/uEye.zw,-1.)*dist;
+  }
+  vec3 facadeSlope(vec3 a,vec3 b,float quantum){
+    // One depth step on a wall a kilometre away can be taller than the
+    // depth change along a pixel. Average the two slopes on a common
+    // plane. Keep the local one at a silhouette or a genuine setback.
+    if(abs(a.z-b.z)<quantum*3.5+.029*min(abs(a.z),abs(b.z)))return .5*(a+b);
+    return abs(a.z)<abs(b.z)?a:b;
   }
   float occlusion(vec2 uv){
     vec3 p=positionAt(uv);
     if(p.z< -mix(59.,2830.,uAerial)||p.z>-.06)return 0.;
-    vec2 ux=vec2(uTexel.x,0.),uy=vec2(0.,uTexel.y);
+    float quantum=(p.z*p.z)*.000000059604645/uEye.x;
+    float span=1.+floor(3.95*uAerial*smoothstep(154.,986.,-p.z));
+    vec2 ux=vec2(uTexel.x*span,0.),uy=vec2(0.,uTexel.y*span);
     vec3 a=positionAt(uv+ux)-p,b=p-positionAt(uv-ux);
     vec3 c=positionAt(uv+uy)-p,d=p-positionAt(uv-uy);
-    vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
+    vec3 n=normalize(cross(facadeSlope(a,b,quantum),facadeSlope(c,d,quantum)));
     float scale=mix(.34,.87,smoothstep(2.,20.,-p.z));
     // Match the sampling radius to a building at altitude. A constant
     // metre-wide filter misses virtually every roof when flying.
@@ -148,7 +158,8 @@ const GRADE = /* glsl */ `
       dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
       vec3 delta=positionAt(q)-p;
       float len=length(delta);
-      float h=(dot(delta,n)-.00085+min(0.,p.z)*.000069)/(len+.0001);
+      float bias=max(.00085-p.z*.000069,1.73*quantum);
+      float h=(dot(delta,n)-bias)/(len+.0001);
       occ+=max(0.,h-.066)*(1.-smoothstep(scale*.44,scale,len));
     }
     float weight=mix(smoothstep(-59.,-19.,p.z),smoothstep(-2830.,-833.,p.z),uAerial);

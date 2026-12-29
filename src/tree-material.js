@@ -110,7 +110,7 @@ export function treeMaterial(tier, map) {
   material.side = THREE.DoubleSide;
   material.alphaToCoverage = true;
   material.name = 'Trees ' + tier;
-  if (tier === 'impostor') {
+  if (tier === 'impostor' || tier === 'bank') {
     material.side = THREE.FrontSide;
     material.vertexShader = /* glsl */ `
       ${instances}
@@ -131,7 +131,7 @@ export function treeMaterial(tier, map) {
         vec3 origin = (modelMatrix * vec4(aPlace.x, h * ${f(IMPOSTOR_HEIGHT)}, aPlace.y, 1.0)).xyz;
         vec3 eye = cameraPosition - origin;
         float d = length(eye);
-        vFade = lod(d, h, vec2(${CORE_RANGE.map(f)}));
+        vFade = ${tier === 'bank' ? '1.0' : `lod(d, h, vec2(${CORE_RANGE.map(f)}))`};
         float horizon = mix(.32,1.,clamp((cameraPosition.y-20.)/180.,0.,1.));
         vFar = smoothstep(${FAR_RANGE.map(f).join(' * horizon,')} * horizon, d);
         if (vFade <= 0.0 || vFar >= 1.0) {
