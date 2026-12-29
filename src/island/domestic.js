@@ -2,7 +2,7 @@ import {CanvasTexture} from 'three';
 
 // A shared window atlas, authored here in the same display space as the
 // rest of the street. Back walls and near objects travel at different rates.
-// Two empty squares serve as panes with an unobstructed view into a room.
+// The two transparent foregrounds hold a breakfast table and cut stems.
 export function roomAtlas(){
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1024;
@@ -56,6 +56,61 @@ export function roomAtlas(){
     poly('#ffdf9f',-26,-39,26,-39,16,-63,-16,-63);
     for(let k=-4;k<=4;k++)line(k*3.8,-62,k*5.7,-40,1.15,'#c1804d63');
     oval(0,-39,26,2,'#fff1b9');spot(0,-43,47,'#ffe08065');c.restore();
+  }
+  function table(){
+    // A rounded walnut edge. The floor shows through below the apron.
+    rect(28,198,200,9,'#3c251d');
+    rect(24,193,208,7,'#764730');rect(24,193,208,2,'#c68a5b');
+    for(const x of [39,207]){
+      rect(x,206,9,50,'#472a1d');rect(x+2,209,2,47,'#895233');
+      oval(x+4,215,7,6,'#5b3523');
+    }
+  }
+  function breakfast(){
+    table();
+    // Enamel pendant, opal glass and rolled rim.
+    line(92,-1,92,52,2,'#32221c');
+    rect(85,34,14,12,'#8b5d37');
+    oval(92,57,29,15,'#375551');rect(63,53,58,7,'#24423b');
+    oval(92,59,31,4,'#d39a59');oval(92,60,28,3,'#fff3bd');
+    oval(92,62,8,6,'#fffce5');spot(92,64,62,'#ffd57692');
+    // Carafe on a folded cloth. Keep the outline intact at low mips.
+    c.save();c.translate(128,193);c.scale(.79,.79);c.translate(-128,-193);
+    rect(112,191,64,15,'#c2b7a4');rect(118,192,4,14,'#b24c34');
+    rect(125,192,2,14,'#b24c34');
+    oval(162,170,12,13,'#37291f');oval(162,170,8,9,'#9b6544');
+    poly('#b87648',124,153,156,153,163,188,156,192,122,192,118,187,123,165,110,151);
+    poly('#ffc581',125,154,134,154,131,189,122,187);
+    poly('#78402a',145,154,156,154,163,187,149,189);
+    rect(119,184,43,4,'#633b28');rect(122,153,36,3,'#efd1a5');
+    oval(139,152,18,4,'#7b4930');oval(139,146,5,4,'#28201d');
+    oval(88,191,22,2,'#eadfc5');oval(102,180,9,7,'#fbefd0');
+    oval(102,180,6,4,'#785b46');
+    poly('#e7d9bc',72,172,101,172,98,189,76,189);
+    rect(74,178,26,3,'#32615d');oval(86,172,14,2,'#492319');
+    c.restore();
+  }
+  function sideboard(){
+    table();
+    c.save();c.translate(128,193);c.scale(.835,.835);c.translate(-128,-193);
+    for(let i=0;i<3;i++){
+      const x=55+i*4,y=184-i*10;
+      rect(x,y,59-i*4,9,['#42554a','#c57441','#762c23'][i]);
+      rect(x+5,y+2,53-i*4,5,'#c9b392');rect(x+9,y+5,46-i*4,1,'#8b6e53');
+    }
+    // A few individual stems crossing the window at different angles.
+    for(let i=0;i<11;i++){
+      const x=129+(i*43)%77,y=84+(i*31)%47;
+      line(168,171,x,y,2,'#31452b');
+      oval((168+x)*.5,(165+y)*.5,5,13,i&1?'#39482c':'#7e8439',i&1?.8:-.71);
+      const colour=['#b13723','#db6641','#f2b859','#fcdfac'][i%4];
+      for(let j=0;j<6;j++)oval(x+5*Math.cos(j*1.047),y+5*Math.sin(j*1.047),4,4,colour);
+      oval(x,y,3,3,'#6e3728');
+    }
+    oval(167,173,19,21,'#275653');rect(158,147,18,29,'#275653');
+    rect(156,146,22,4,'#bd9a67');oval(158,169,4,9,'#94b2a5',.23);
+    rect(153,189,29,3,'#193937');
+    c.restore();
   }
   function palm(x,y,s){
     c.save();c.translate(x,y);c.scale(s,s);
@@ -116,6 +171,10 @@ export function roomAtlas(){
       rect(32,205,218,7,'#361d12');
       if(n===6){palm(95,205,1.07);books(148,205,52,30);}
       else{lamp(146,205,1.29,'#833d23');books(63,205,39,41);}
+    }else if(n===7){
+      sideboard();
+    }else if(n===11){
+      breakfast();
     }else if(n===8){
       rect(28,185,145,41,'#442d22');oval(114,180,82,17,'#542d1c');palm(192,203,.78);
     }else if(n===9){

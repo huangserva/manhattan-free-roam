@@ -136,7 +136,8 @@ export function performer(source,height,kit='',shade=0,options={}){
     palm.normalize();
     const palmQ=quat(),roll=quat(),goal=vec(),dir=vec(),start=vec(),contact=vec();
     hands.push(contact);
-    sideFns.push((hand,index,strike)=>{
+    sideFns.push((hand,index,strike,pole)=>{
+      if(options.reader)knees.x=sign*(pole?.knee??.15);
       start.copy(leg.p).add(shift);
       if(strike){
         planted.set(strike[0],strike[1]+ankle.p.y,strike[2]);
@@ -148,8 +149,8 @@ export function performer(source,height,kit='',shade=0,options={}){
       palmQ.setFromUnitVectors(palm,dir);
       if(hand[6])palmQ.premultiply(roll.setFromAxisAngle(dir,hand[6]));
       goal.set(hand[0],hand[1],hand[2]).addScaledVector(dir,-len);
-      elbows.y=hand[1]>height*.8?-.99:-.61;
-      elbows.x=sign*(index?.7:.61);
+      if(pole)elbows.fromArray(pole.elbow);
+      else elbows.set(sign*(index?.7:.61),hand[1]>height*.8?-.99:-.61,-.84);
       contact.copy(sleeve(start,torso,goal,palmQ)).addScaledVector(dir,len);
     });
   }
@@ -173,8 +174,8 @@ export function performer(source,height,kit='',shade=0,options={}){
     head.turn(look,torso);
     face.copy(head.p).sub(pivot).applyQuaternion(torso).add(pivot).add(shift);
     basis.set(0,.01,.075).applyQuaternion(look);face.add(basis);
-    sideFns[0](right||[-.316,hip.y-.189,.1],0,walk?.feet[0]);
-    sideFns[1](left||[.312,hip.y-.189,.096],1,walk?.feet[1]);
+    sideFns[0](right||[-.316,hip.y-.189,.1],0,walk?.feet[0],walk?.poles?.[0]);
+    sideFns[1](left||[.312,hip.y-.189,.096],1,walk?.feet[1],walk?.poles?.[1]);
   };
   // Measure the hinge axes before the first joint moves. In particular
   // a rope handle needs flexion across the palm, not a twist about the
@@ -188,7 +189,7 @@ export function performer(source,height,kit='',shade=0,options={}){
       if(options.grip){
         const hinge=vec(0,0,sign).applyQuaternion(b.getWorldQuaternion(quat()).invert());
         b.rotateOnAxis(hinge,options.grip*[0,1.09,1.22,.62][j]);
-      }else if(j<=2)b.rotateOnAxis(yAxis,-sign*.18);
+      }else if(j<=2&&!options.reader)b.rotateOnAxis(yAxis,-sign*.18);
     }
   }
   return {rig,pose,face,look,hands,feet,height,hipHeight:pelvis.y,

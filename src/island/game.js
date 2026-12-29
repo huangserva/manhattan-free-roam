@@ -42,7 +42,7 @@ export function islandGame(ctx){
   const shops=city.island?.shops||[];
   const railway=city.island&&viaduct(ctx);
   const stages=city.island&&theatreRow(ctx);
-  const west=()=>study.avenue.mesh?.userData.sites||[];
+  const west=()=>study.shops||study.avenue.mesh?.userData.sites||[];
   let storage;
   try{storage=localStorage;}catch{/* Some private sessions block storage entirely. */}
   const book=fieldBook(shops,winter?west():[],storage,city.island?.prints);

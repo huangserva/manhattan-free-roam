@@ -81,3 +81,35 @@ body[data-shop] #overlay:not(.ready){
     display:grid;grid-template-columns:repeat(2,max-content)
   }
 }
+
+/* Same scene, second destination. The route controls are never shown on
+   other starts or on pause, and don't move the keyboard's default choice. */
+#overlay #post-now{display:none}
+body.has-island[data-ride="1"]:not(.paused) #overlay.ready #post-now:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;
+  color:var(--cream);background:#123331e6;border:1px solid #f7ddaaa3;
+  min-height:46px;box-sizing:border-box;padding:11px 18px;
+  margin:0 0 0 9px;gap:.8em;border-radius:3px;vertical-align:baseline;
+  appearance:none;font:600 14px/1.35 system-ui,sans-serif;
+  letter-spacing:.04em;cursor:pointer;transition:background-color .18s;
+}
+#overlay #post-now::before{
+  content:'';display:inline-block;width:22px;height:20px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22' fill='none' stroke='%23f9d69b' stroke-width='1.55' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 18V2h18v15a3 3 0 0 1-3 3H4a2 2 0 0 1-2-2V7h4M9.5 6h11M9.5 10h4.5v5H9.5zM17.5 10h3M17.5 14h3'/%3E%3C/svg%3E")
+}
+body.has-island[data-ride="1"]:not(.paused) #overlay.ready #post-now:not([hidden]):hover{background:#205550}
+#overlay #post-now:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
+@media(max-height:520px),(max-width:570px){
+  body.has-island[data-ride="1"]:not(.paused) #overlay.ready .load-info{
+    display:flex;align-items:flex-end;flex-flow:row wrap;gap:8px;
+  }
+  body.has-island[data-ride="1"]:not(.paused) #overlay.ready #post-now:not([hidden]){
+    margin:0;min-height:44px;padding:10px 14px
+  }
+}
+@media(max-width:570px) and (min-height:521px) {
+  body.has-island[data-ride="1"]:not(.paused) #overlay.ready .load-info{
+    width:fit-content;max-width:100%;align-items:stretch;flex-direction:column
+  }
+  body.has-island[data-ride="1"]:not(.paused) #overlay.ready #overlay-text{justify-content:space-between}
+}

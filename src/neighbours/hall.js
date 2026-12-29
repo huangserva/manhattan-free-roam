@@ -1,9 +1,64 @@
 import {Group} from 'three';
 import {loose,hoop} from './props.js';
 
+// The visible wall cut still has a 9 mm lip. The original outside
+// panel hangs only 1 mm above the landing. Shorten just its lower edge
+// before the hinge takes its copy. Restore on close or failed entry.
+// Some renderers reclaim uploaded positions. Keep their own opening
+// path intact if a CPU copy is unavailable.
+export function fitDoor(entry,open){
+  const p=entry.slot?.mesh?.geometry?.attributes?.position;
+  const first=entry.reveal+4,floor=entry.n*.171;
+  if(!p?.array||!Number.isInteger(first)||first+4>p.count)return open();
+  const bottom=[];
+  for(let i=first;i<first+4;i++){
+    const y=p.getY(i);
+    if(Math.abs(y-floor-.001)<.0002)bottom.push([i,y]);
+  }
+  if(bottom.length!==2)return open();
+  function adjust(raised){
+    if(!p.array)return;
+    for(const [i,y] of bottom)p.setY(i,raised?floor+.016:y);
+    p.addUpdateRange(first*3,12);p.needsUpdate=true;
+  }
+  let seam;
+  try{
+    adjust(true);
+    seam=open();
+  }finally{if(!seam)adjust(false);}
+  if(!seam)return;
+  return {trimmed:true,turn:seam.turn,close(){
+    if(!seam)return;
+    try{seam.close();}finally{adjust(false);seam=null;}
+  }};
+}
+
+// Recess the runner and its brass stripes flush into the wood. The last
+// strip ends at the wall (z = 0), where the stone landing starts.
+function fittedFloor(b,D,w,oak,brass,trimmed){
+  const red=0x7e2724;
+  const slab=(x1,x2,z1,z2,color,light)=>
+    b.box((x1+x2)*.5,-.022,(z1+z2)*.5,x2-x1,.044,z2-z1,color,light);
+  slab(-1.105,1.105,-D,-2.363,oak,.397);
+  slab(-1.105,1.105,-.107,0,oak,.397);
+  slab(-.355,.355,-2.363,-.107,red,.523);
+  for(const sign of [-1,1]){
+    const side=(a,c,tint,light)=>slab(sign>0?a:-c,sign>0?c:-a,-2.363,-.107,tint,light);
+    side(.355,.379,0xdfb07c,.43);
+    side(.379,.382,red,.523);
+    side(.382,.413,oak,.397);
+    side(.413,.425,brass,.33);
+    side(.425,1.105,oak,.397);
+  }
+  // A narrow sill stays between the last indoor and first outdoor
+  // footsteps. The normal swinging panel clears its top by 5 mm.
+  const height=trimmed?.011:.0005;
+  b.box(0,height*.5,.03,w-.054,height,.082,brass,.335,.1);
+}
+
 // Private entrance. A small room lit from the rear allows a real walk
 // through the threshold without opening the building to the player.
-export function hallway(parent,entry){
+export function hallway(parent,entry,trimmed=false){
   const {n,w}=entry,y=n*.171;
   const root=new Group();
   parent.add(root);root.position.y=y;
@@ -13,8 +68,7 @@ export function hallway(parent,entry){
   const green=[0x495c54,0x403d42,0x28494d][family];
   const W=w/2,H=2.346,D=2.58;
   loose(root,'Early light • front hall',b=>{
-    b.box(0,-.018,-D/2,2.21,.045,D+.19,oak,.397);
-    b.box(0,.011,.047,w-.033,.016,.257,brass,.335,.1);
+    fittedFloor(b,D,w,oak,brass,trimmed);
     b.box(0,H,-D/2,2.21,.08,D,cream,.413);
     b.box(0,H/2,-D,2.19,H,.067,paper,.665);
     b.box(0,.983,-D+.079,2.05,.071,.104,oak,.49);
@@ -26,8 +80,6 @@ export function hallway(parent,entry){
       b.box(q*1.09,H/2,-D/2,.059,H,D,paper,.48);
       b.box(q*(1.083+W)*.5,H/2,-.053,1.12-W,H,.063,oak,.315);
       b.box(q*(W+.001),1.089,-.061,.044,2.175,.261,0x462819,.3);
-      b.box(q*.419,.012,-D/2,.012,.006,D-.17,brass,.33);
-      b.box(q*.367,.014,-1.235,.024,.009,2.22,0xdfb07c,.43);
       b.box(q*1.053,.436,-D/2,.047,.872,D,green,.59);
       b.box(q*1.011,.87,-D/2,.085,.047,D,oak,.35);
       b.box(q*1.005,.064,-D/2,.068,.113,D,oak,.31);
@@ -74,7 +126,6 @@ export function hallway(parent,entry){
       b.box(.956,1.271+h*.5,frame+i*.064,.015,h,.064,0x203639,.316);
     }
     b.box(0,2.198,-.064,2.166,.07,.282,oak,.24);
-    b.box(0,.009,-1.235,.764,.005,2.256,0x7e2724,.523);
     // A framed sunrise in the hall, mouldings, pendant and brass chain.
     b.box(0,1.579,-2.45,1.034,.875,.055,0x442617,.37);
     b.box(0,1.579,-2.412,.964,.797,.026,brass,.41);
@@ -93,7 +144,7 @@ export function hallway(parent,entry){
   const leaf=new Group();root.add(leaf);
   leaf.position.set(-W,0,.088);
   loose(leaf,'Inside panel • thumb latch',b=>{
-    b.box(W,1.11,-.035,w-.006,2.216,.061,entry.paint,.296);
+    b.box(W,1.1175,-.035,w-.006,2.201,.061,entry.paint,.296);
     for(const x of [W*.51,W*1.49]){
       b.box(x,1.515,-.076,W*.83,1.17,.034,entry.paint,.6);
       b.box(x,.482,-.076,W*.83,.67,.034,entry.paint,.6);

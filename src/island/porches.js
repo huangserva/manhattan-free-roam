@@ -7,8 +7,9 @@ import {buildGardenRoom,gardenPlan} from './garden-room.js';
 import {parlour,bayDepth,frontGarden} from './parlour.js';
 import {numberRow,doorNumber} from './door-plates.js';
 import {frontCourt,hasCourt} from './front-courts.js';
-import {raisedFlight,townhouseRails,riser,tread,porch} from './grand-stair.js';
+import {raisedFlight,townhouseRails,riser,tread,porch,stoneStep} from './grand-stair.js';
 import {frontSeat} from './front-steps.js';
+import {leafUV,doorPanels,landingMat} from './entry-panels.js';
 const rows=new WeakSet();
 export const isRowHome=b=>rows.has(b)&&!b.gameShop;
 
@@ -171,11 +172,7 @@ function stairs(B,x,width,n,run,stone,cap,iron,seed,court,flight){
   const half=width/2;
   for(let i=0;i<n;i++){
     const front=run-i*deep,d=i===n-1?landing:deep,Y=(i+1)*rise;
-    g.face(x,Y-rise*.5,front-.021,width,rise,stone,15);
-    g.top(x,Y,front-d/2,width,d,flag,250);
-    g.face(x,Y-.021,front,width,.042,cap,15);
-    g.face(x,Y-.054,front-.017,width,.024,soot);
-    for(const side of dirs)g.quad(x+side*half,0,front-(side<0?d:0),0,0,-side*d,0,Y,0,stone,15);
+    stoneStep(g,x,width,front,d,i+1,i===n-1,flight,stone,cap,flag);
     B.solid('stoop tread',x,0,front-d*.5,width,Y,d);
   }
   if(n<2)return;
@@ -332,7 +329,7 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style,number,look,operable){
   const h=2.218,top=y+h+.415,wide=w+.395;
   const reveal=g.count;
   g.face(x,y+(arch?1.11:1.294),.061,wide+.097,arch?2.22:2.6,0x241e1d);
-  g.face(x,y+1.11,.088,w,h,paint,19);
+  g.face(x,y+1.11,.088,w,h,paint,19,paired?0:leafUV.wood);
   if(arch){
     fan(g,x,y+h,w,paint,trim,number);
     for(const side of dirs){
@@ -344,7 +341,8 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style,number,look,operable){
     }
   }else{
   // Transom and slim side jambs. A projecting cornice casts a strong line.
-  g.face(x,y+h+.18,.093,w,.358,(s&1)?0xd68a4a:0x95603f,2);
+  g.face(x,y+h+.18,.093,w,.358,(s&1)?0xd68a4a:0x95603f,19,
+    s&16?leafUV.roundel:leafUV.transom);
   g.box(x,y+h,.135,w,.083,.075,paint);
   for(const side of dirs){
     g.face(x+side*.185*w,y+h+.172,.12,.037,.334,paint);
@@ -362,10 +360,12 @@ function frontDoor(g,x,s,y,w,trim,paint,iron,style,number,look,operable){
   const hood=(s>>>9)%8;
   if(!arch&&w>=1.108&&(hood===4||hood===6))
     architrave(g,x,y,w,trim,muted(trim,1.064),paired);
+  landingMat(g,x,y,w,s);
   const first=g.count;
   if(paired)pairOfDoors(g,x,y,w,paint,look);
   else{
     const glazed=(look>>>21)%5<2&&w>1.07;
+    doorPanels(g,x,y,w,paint,glazed);
     if(glazed)leadedLight(g,x,y,w,paint,look);
     doorFurniture(g,x,y,w,s,glazed);
   }

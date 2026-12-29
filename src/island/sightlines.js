@@ -40,11 +40,22 @@ export function streetWindow(scene,city,colliders){
   for(const node of scene.children){
     const tag=node.userData.cluster;
     if(tag!=='buildings'&&tag!=='street')continue;
-    const g=node.geometry;
-    if(!g.boundingBox)g.computeBoundingBox();
+    const slot={node,box:null,cover:null,geometryId:-1};
+    refresh(slot);
+    items.push(slot);
+  }
+  // A streamed block may still have a shared empty geometry at boot.
+  // Its real geometry can later be evicted, rebuilt and uploaded before
+  // the next street-level pass. Never treat empty bounds as an occluder
+  // or remember the old buffer after a swap.
+  function refresh(slot){
+    const {node}=slot,g=node.geometry;
+    slot.geometryId=g.id;slot.cover=slot.box=null;
+    if(!g.boundingBox&&g.attributes.position?.array)g.computeBoundingBox();
+    const box=g.boundingBox;
+    if(!box||box.isEmpty())return;
     node.updateWorldMatrix(true,false);
-    const box=g.boundingBox.clone().applyMatrix4(node.matrixWorld).expandByScalar(.12);
-    items.push({node,box,cover:null});
+    slot.box=box.clone().applyMatrix4(node.matrixWorld).expandByScalar(.12);
   }
   let x=Infinity,y=Infinity,z=Infinity,count=-1,walls=[],opened;
   function near(eye){
@@ -74,8 +85,12 @@ export function streetWindow(scene,city,colliders){
       const clearance=.09+camera.near*Math.hypot(1,(1+Math.abs(m[8]))/m[0],(1+Math.abs(m[9]))/m[5]);
       near(eye);
       for(const slot of items){
-        const {node,box,cover}=slot;
+        const {node}=slot;
         if(!node.visible||!node.layers.isEnabled(0))continue;
+        if(slot.geometryId!==node.geometry.id)refresh(slot);
+        const {box,cover}=slot;
+        // A missing CPU buffer is not proof that the GPU mesh is invisible.
+        if(!box)continue;
         let skip=!frame.intersectsBox(box);
         if(!skip&&cover)skip=behindWall(box,eye,cover,clearance);
         if(!skip){

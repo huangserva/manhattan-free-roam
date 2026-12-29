@@ -17,6 +17,7 @@ export function roomStream({scene,city,contacts,player,xmas,study,grid=city.isla
   let lastX=Infinity,lastZ=Infinity,pending=false;
   const road=()=>study.avenue.on&&study.avenue.mesh?.userData;
   function load(site){
+    if(!site.face)site.loadHost?.();
     if(site.room||!site.face)return;
     const room=createVenue(site,lab);
     room.position.set(site.x,0,site.z);
@@ -52,7 +53,7 @@ export function roomStream({scene,city,contacts,player,xmas,study,grid=city.isla
     }
     if(eye.y>38)return;
     const list=[];
-    grid.around(eye.x,eye.z,62,s=>{if(!s.room&&s.face)list.push(s);});
+    grid.around(eye.x,eye.z,62,s=>{if(!s.room&&(s.face||s.loadHost))list.push(s);});
     list.sort((a,b)=>distance(a,eye)-distance(b,eye));
     for(const [n,s] of list.entries()){
       if(!force&&n>0&&distance(eye,s)>24){pending=true;break;}

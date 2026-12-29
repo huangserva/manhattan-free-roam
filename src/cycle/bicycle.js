@@ -6,6 +6,7 @@ import { AXLE, RADIUS, CRANK, CHAIN_Y, CHAIN_Z } from './motion.js';
 import { fitRider } from './rider.js';
 import { speedometer } from './dial.js';
 import {BELL_TIME} from './bell.js';
+import {dispatchKit} from './dispatch.js';
 
 // Winter messenger. Metres, +X on the chain side, -Z down the road.
 // Divide at mechanical joints; everything rigid between two joints batches.
@@ -214,7 +215,7 @@ function crankset(b) {
     b.tube(s*.092,-s*CRANK,0,s*.181,-s*CRANK,0,.007,chrome,0,.46);
   }
 }
-function parcel(b,bank,data) {
+function parcel(finish,bank,data) {
   if(data) {
     const gift=new T.Mesh(data.geo,carMaterial(data.map,.21,.49,0,data.bump));
     gift.name='Meshy parcel on courier rack';
@@ -222,10 +223,13 @@ function parcel(b,bank,data) {
     gift.position.set(0,.748,.558);
     gift.layers.enable(6);
     bank.add(gift);
+    return gift;
   } else {
+    const b=new Batch();
     b.box(0,.858,.558,.25,.218,.244,red,0,.24);
     b.box(0,.858,.558,.259,.226,.037,buff,.1,.26);
     b.box(0,.858,.558,.037,.226,.252,buff,.1,.26);
+    return finish.mount(b,bank,'Winter parcel');
   }
 }
 
@@ -249,7 +253,9 @@ export function buildCycle(scene, people, props,guest=false) {
   root.name='West 50 • Winter courier';root.visible=false;
   const heading=finish.road(deck);
   const main=new Batch();chassis(main);
-  if(guest)panniers(main);else parcel(main,bank,props?.get('xmas_gift_box_hd.glb'));
+  if(guest)panniers(main);
+  let dispatch;
+  const cargo=guest?null:parcel(finish,bank,props?.get('xmas_gift_box_hd.glb'));
   finish.mount(main,bank,'Brazed diamond • seat • rack • fixed rear brake');
   const stem=frame(bank,...hub.toArray()),lower=frame(stem,0,0,-offset);
   const bars=new Batch();controls(bars);
@@ -280,6 +286,9 @@ export function buildCycle(scene, people, props,guest=false) {
   return {
     root,deck,bank,stem,lower,front,rear,crank,pedals,grips,feet,rider,meter,
     firstOnly:!rider,
+    issuePapers(press){
+      if(!guest)return dispatch??=dispatchKit(stem,bank,finish,cargo,press);
+    },
     hide(){root.visible=false;},
     pose(state,p,wet) {
       root.visible=true;

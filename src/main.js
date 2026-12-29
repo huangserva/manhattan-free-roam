@@ -6,6 +6,7 @@ import { buildCity, buildingsMesh } from './city.js';
 import { buildingMaterial } from './shaders.js';
 import {streetWindow} from './island/sightlines.js';
 import {cityFocus} from './island/draw.js';
+import {perry} from './island/courses.js';
 import {viewpoints as overlooks,placeOverlook,flightLens,flightStreet} from './island/horizon/flights.js';
 import {isVent} from './island/horizon/piers.js';
 import {cruise} from './island/horizon/cruise.js';
@@ -76,6 +77,10 @@ const overlayText = $('overlay-text');
 const entry = document.body.dataset.entry;
 const shopEntry = document.body.dataset.shop;
 const winterMode = entry === 'winter';
+// The Village is kilometres away from West 50th. Its riding and morning
+// routes need the directory for navigation, but never start inside a shop.
+const villageEntry = ['1','post'].includes(document.body.dataset.ride) &&
+  !new URLSearchParams(location.search).has('neighbour');
 const packs = $('overlay-packs');
 let failed = false;
 function cannotStart(title, message) {
@@ -104,7 +109,7 @@ const renderer = getRenderer();
 // If the network drops out, boot handles the failure and offers a retry.
 const winterRoute = winterMode ? import('./midtown/postcard.js') : null;
 if (winterMode) {
-  Promise.all([
+  if(!villageEntry)Promise.all([
     winterRoute, import('./midtown/avenue.js'), import('./midtown/promenade.js'),
     import('./midtown/winter-light.js').then(m => m.prepareStreetMaps()),
     import('./midtown/deck.js').then(m => m.prepareFittings())
@@ -1054,7 +1059,8 @@ async function boot() {
   parkArch=landmarks.parkArch;
   concourse=landmarks.concourse;
   const shoreline=city.island?waterfront(city):null;
-  world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks, shoreline);
+  const streetStart=city.island&&winterMode?(villageEntry?perry:TREE):null;
+  world = await buildCity(city, scene, (msg) => (overlayText.textContent = msg), landmarks, shoreline, streetStart);
   const stage = stageWindows(world.shopFronts);
   {
     // what lights the streets at night: every street lamp, and the screens of Times Square
@@ -1214,18 +1220,19 @@ async function boot() {
   player = p;
   resize();
 
-  study = districtStudy({scene, city, xmas, camera, player, peds, originalObstacles, stage, facades: world.shopFronts, faces:world.avenueFaces, renderer, cars, traffic, loose,people});
+  const planOnly=!!(villageEntry&&rideStart&&city.island);
+  study = districtStudy({scene, city, xmas, camera, player, peds, originalObstacles, stage, facades: world.shopFronts, faces:world.avenueFaces, renderer, cars, traffic, loose,people,planOnly});
   if(winterMode){
-    overlayText.textContent=L('正在点亮西 50 街…','Lighting West 50th Street…');
-    const [route] = await Promise.all([winterRoute, study.prepare()]);
-    if (!study.avenue.mesh || !study.street.mesh || !study.roof.mesh) {
+    overlayText.textContent=planOnly?L('准备西村骑行…','Getting the Village ready…'):L('正在点亮西 50 街…','Lighting West 50th Street…');
+    const [route] = await Promise.all([winterRoute, planOnly?null:study.prepare()]);
+    if (!planOnly&&(!study.avenue.mesh || !study.street.mesh || !study.roof.mesh)) {
       throw new Error(L('街区资源没有下载完整，请重新加载或选择自由飞行。', 'District assets are missing. Retry or choose Free flight.'));
     }
     nightNow(1);
     winter = route.winterTour({player, study, scene, camera, toast, xmas, audio, leaveCar,
-      showOpening:!city.island||(!rideStart&&!shopEntry)});
+      placePlayer:!planOnly,showOpening:!city.island||(!rideStart&&!shopEntry)});
   }
-  nav.places = city.places.concat(districtPlaces(winter ? study.avenue.mesh.userData.sites : []));
+  nav.places = city.places.concat(districtPlaces(winter ? study.shops : []));
   album = souvenirAlbum({
     landmarks:city.landmarks, icons:city.island?iconSites:[], source:canvas, post, nav, player,
     leave:start,
@@ -1323,6 +1330,25 @@ async function boot() {
     rideStart?L('开始骑行','Start riding'):winter ? L('走上西 50 街','Enter West 50th') :
     entry === 'xmas' ? L('走进广场','Enter the gardens') :
     glide.active?L('开始空中环游','Start the flyover'):L('开始飞行','Start flying');
+  // Start the optional delivery from the existing live Village. Keep the
+  // regular ride and browser history intact, including the host return URL.
+  if(villageEntry&&document.body.dataset.ride==='1'&&rideStart&&city.island&&blocks?.enabled){
+    const papers=$('post-now');
+    papers.hidden=false;
+    papers.addEventListener('keydown',e=>{
+      if(e.code==='Enter'||e.code==='Space')e.stopPropagation();
+    });
+    papers.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(paused||player.active||nav?.searching||overlay.inert||!overlay.classList.contains('ready'))return;
+      if(!island.post()){
+        papers.textContent=L('再试一次','Try again');
+        return;
+      }
+      papers.blur();
+      start();
+    });
+  }
   overlayText.disabled = false;
   overlay.classList.add('ready');
 

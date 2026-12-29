@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {openFrontage} from './frontage-plan.js';
 import {frame} from './batch.js';
 import {visitors} from './street-life.js';
 import {lighting} from './winter-light.js';
@@ -10,7 +11,7 @@ import {elevation} from './elevation.js';
 import {northPlaza,fifthReturn} from './plaza.js';
 import {paving} from './pavement.js';
 
-export async function avenue({city,faces,xmas,player,cars,traffic,loose,renderer,peds,scene,people}){
+export async function avenue({city,faces,xmas,player,cars,traffic,loose,renderer,peds,scene,people,reservations}){
   const kit=await lighting(renderer,scene,cars);
   kit.city=city;
   kit.shop=glazing(kit,true);kit.rooms=glazing(kit);kit.signs=typeAtlas(kit);kit.models=new Map();
@@ -31,7 +32,7 @@ export async function avenue({city,faces,xmas,player,cars,traffic,loose,renderer
     }
     for(const {id,x,z,width} of plots(face)){
       const root=frame(group,x,0,z,heading);root.name=directory[id][0];
-      const entry={id,x,z,root,width,heading,name:directory[id][0],kind:directory[id][2]};
+      const entry=openFrontage(reservations,{id,x,z,root,width,heading,name:directory[id][0],kind:directory[id][2]});
       const context={site:entry,x,z,heading,c,s,doors,parent:group,field,width,props:xmas.props,player,seed};
       const bottom=boutique(root,kit,id,width,4.45,context);
       const upper=elevation(root,kit,id,width,top,directory[id][4],4.45,context);

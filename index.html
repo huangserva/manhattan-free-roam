@@ -115,6 +115,7 @@
         <div class="load-info" role="status">
           <button id="overlay-text" type="button" disabled data-en="Getting ready…">准备中…</button>
           <button type="button" id="ride-now" data-en="Ride from Perry St">从佩里街骑行</button>
+          <button type="button" id="post-now" data-en="Deliver 3 papers" hidden>送三份早报</button>
           <p id="overlay-packs"></p>
         </div>
         <nav id="entrances" aria-label="Manhattan">
@@ -160,7 +161,7 @@
         document.body.dataset.ride = '1';
         document.getElementById('district-name').textContent = 'MANHATTAN   /   PERRY ST';
         setCopy('#overlay-title','骑行曼哈顿','Ride Manhattan');
-        setCopy('.quarter-script','从西村出发。骑过街角时响铃，遇到喜欢的小店，就下车走进去。','Roll out from the West Village. Ring your bell at street art and stop inside a shop.');
+        setCopy('.quarter-script','沿佩里街给街坊送早报，或下车逛逛街边的小店。','Deliver the morning papers on Perry Street, or stop at a shop.');
         setCopy('.quarter-help','W 踩踏　A D 转向　空格 刹车　L 响铃　B 下车　I 全岛地图','W Pedal　A D Turn　Space Brake　L Bell　B Dismount　I Map');
       }
       if (rideEntry && entry === 'ride' && params.get('show')==='wall') {

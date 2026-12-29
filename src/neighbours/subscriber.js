@@ -1,8 +1,9 @@
-import {Group,MathUtils,Vector3} from 'three';
+import {Group,MathUtils} from 'three';
 import {performer} from './actor.js';
-import {shade,freeProps,smooth} from './props.js';
-import {hallway} from './hall.js';
+import {shade,freeProps} from './props.js';
+import {hallway,fitDoor} from './hall.js';
 import {stepsFor} from './paper-steps.js';
+import {readerMotion} from './paper-grip.js';
 import {unseal} from '../island/passage.js';
 
 // Ring a bell on a quiet street. One copy stays with this address after
@@ -22,26 +23,27 @@ export function fitsHall(world,a){
 }
 
 const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
-const lerp=(a,b,t)=>a+(b-a)*t;
 
 function visitor(ctx,entry,lateral,press,roll,person){
   const {player,scene,people}=ctx;
   const field=player.colliders.contacts;
   const {x,z,c,s,run,n}=entry;
   const kit=people.locals.has(person?.kit)?person.kit:'hoodie';
-  const body=performer(people.locals.get(kit),1.724,kit,person?.shade??3);
+  const body=performer(people.locals.get(kit),1.724,kit,person?.shade??3,{reader:true});
   if(!body)return;
-  const seam=unseal(scene,entry);
+  const seam=fitDoor(entry,()=>unseal(scene,entry));
   if(!seam){body.release();return;}
   const home=new Group(),props=new Group();
   home.position.set(x,0,z);home.rotation.y=Math.atan2(s,c);
-  home.add(props,body.rig);home.name='Morning delivery • '+entry.street;
-  const hall=hallway(props,entry);
+  home.add(props);home.name='Morning delivery • '+entry.street;
+  const hall=hallway(props,entry,seam.trimmed);
   const page=press.print(props),rollCopy=roll.clone(false);
   home.add(rollCopy);
   // Roll and printed page use the same resources as the street. Only
   // the previously folded paper transfers to the receiving household.
   const dark=shade(props,0,0,.24,.122);
+  const seat=shade(props,0,run-.658,.258,.122);
+  seat.position.y=.519;
   const shoes=[shade(props,0,0,.098,.145),shade(props,0,0,.098,.145)];
   scene.add(home);
   const walk=stepsFor(entry,lateral,body.hipHeight,person?.style);
@@ -55,7 +57,8 @@ function visitor(ctx,entry,lateral,press,roll,person){
   }
   let shape=block(run*.5,1.795+n*.171,run);
   let clock=-.22,age=13,gaze=0,closed=false,seated=false;
-  const paper=new Vector3();
+  const motion=readerMotion(body,page,rollCopy,walk,lateral,kit);
+  home.add(body.rig);
   function close(){
     if(closed)return;
     closed=true;
@@ -85,7 +88,8 @@ function visitor(ctx,entry,lateral,press,roll,person){
         seam.turn(a.open);hall.leaf.rotation.y=a.open;
         if(t>=3.316)close();
       }
-      body.pose(t,a);
+      motion.update(t,a,gaze);
+      seat.visible=a.sit>.892;
       for(let i=0;i<2;i++){
         const [u,y,d]=a.walk.feet[i];
         const rise=clamp(1+Math.floor((run-d)/.267),1,n);
@@ -93,30 +97,14 @@ function visitor(ctx,entry,lateral,press,roll,person){
         shoes[i].visible=gap>=-.025&&gap<.082;
         shoes[i].position.set(u,.171*rise+.0065,d+.044);
       }
-      const grip=body.hands[walk.hand];
-      const t0=smooth((t-walk.pick)/.079);
-      const dx=lateral>0?.067:lateral<0?-.067:.075;
-      paper.set(lateral,.22,run-.134);
-      paper.lerp(grip,t0);const hold=t0*(1-a.lift);
-      paper.x+=dx*hold;paper.y-=.067*hold;paper.z+=.021*hold;
-      const mid=(body.hands[0].x+body.hands[1].x)*.5;
-      paper.x=lerp(paper.x,mid,a.lift);
-      rollCopy.position.copy(paper);
-      rollCopy.rotation.set(.48+a.lift*1.4,.097*Math.sin(a.lift*Math.PI),0);
-      rollCopy.scale.y=rollCopy.scale.z=1-a.read*.86;
-      rollCopy.visible=a.read<.67;
       dark.position.set(lateral,.176,run-.134);dark.visible=a.lift<.15;
-      page.visible=a.read>.031;
-      page.scale.set(.586+.414*a.read,.063+.937*a.read,1);
-      page.position.set(.042*a.fold,1+.008*Math.sin(t*1.64)-.036*(1-a.read),a.seat+.425);
-      page.rotation.set(.238+.096*a.greet,.062*gaze,-.047*a.fold);
       if(!seated&&a.sit>=1){
         field.remove(shape);shape=block(a.seat+.188,1.495,.889);seated=true;
       }
     },
     dispose(){
       close();field.remove(shape);scene.remove(home);
-      freeProps(props);body.release();
+      motion.dispose();freeProps(props);body.release();
     }};
   now.update(0);
   return now;

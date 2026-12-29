@@ -2,6 +2,7 @@
 // Keep all joinery in the host frontage's metre frame and existing draw.
 import {muted,wedge} from './stonework.js';
 import {gardenDoor} from './loggia.js';
+import {bevel} from './entry-panels.js';
 
 const sides=[-1,1], brass=0xc19358, bronze=0x806344;
 const circle=Math.PI*2;
@@ -61,26 +62,27 @@ export function leadedLight(g,x,y,w,paint,seed){
   const frame=muted(paint,1.27),lead=seed&8?0x593d25:0x23282b;
   const colour=seed&32?0x9b7447:0x627277;
   const glass=seed&4?0x937646:0x625c4d;
-  g.face(x,mid,.102,width+.183,1.066,muted(paint,.55));
-  g.face(x,mid,.112,width+.121,1.017,frame);
+  // A bevel on the four sides only. A painted backing just behind
+  // the glass could hide a whole pane when seen from the street.
+  bevel(g,x,mid,width+.168,1.079,.091,.077,.061,frame);
   g.face(x,mid,.119,width,.927,colour,255);
   for(const sign of sides){
     const u=x+sign*(edge-.061);
     g.box(x+sign*(edge+.012),mid,.154,.037,.95,.041,frame);
     g.box(x,mid+sign*.46,.155,width+.058,.042,.049,frame);
-    g.face(u,mid,.127,.015,.922,lead);
-    g.face(x,mid+sign*.394,.128,width,.017,lead);
+    g.face(u,mid,.14,.015,.922,lead);
+    g.face(x,mid+sign*.394,.14,width,.017,lead);
     if((seed>>>7)&1){
-      g.quad(u-.013,mid,.13,.026,0,0,x-u,.393,0,lead);
-      g.quad(x-.013,mid-.393,.13,.026,0,0,u-x,.393,0,lead);
+      g.quad(u-.013,mid,.14,.026,0,0,x-u,.393,0,lead);
+      g.quad(x-.013,mid-.393,.14,.026,0,0,u-x,.393,0,lead);
     }else{
-      g.face(x+sign*width*.132,mid,.128,.018,.926,lead);
+      g.face(x+sign*width*.132,mid,.14,.018,.926,lead);
     }
   }
   const R=width*.113;
   // A small coloured diamond with a dark soldered surround.
-  g.quad(x,mid-R*1.53,.133,R,R*1.53,0,-R,R*1.53,0,lead);
-  g.quad(x,mid-R*1.28,.139,R*.805,R*1.28,0,-R*.805,R*1.28,0,glass,2);
+  g.quad(x,mid-R*1.53,.144,R,R*1.53,0,-R,R*1.53,0,lead);
+  g.quad(x,mid-R*1.28,.157,R*.805,R*1.28,0,-R*.805,R*1.28,0,glass,2);
 }
 
 // Four offset blocks make the shadow of each bracket read at cycling

@@ -16,7 +16,7 @@ export function districtPlaces(sites = []) {
     const label = {1:'书店',4:'玩具店',10:'印刷品店'}[shop.id];
     if (!label) continue;
     // Goals are outside the door so a navigation beam never covers a game.
-    const n=shop.root.name.replace(/\s+/g,' ');
+    const n=(shop.name||shop.root.name).replace(/\s+/g,' ');
     entries.push({
       n,zh:label,placeType:'stamp',alias:({1:'books bookshop bookstore',4:'toy toys train milo',10:'prints printshop stamp postcard 印刷店'})[shop.id],
       x:shop.x+Math.sin(shop.heading)*2.56,z:shop.z+Math.cos(shop.heading)*2.56,reach:3.8

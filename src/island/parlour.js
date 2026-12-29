@@ -1,30 +1,35 @@
 // A canted parlour bay and small front gardens. These extend into the
 // measured recess of a brownstone, not the walkable strip by the kerb.
 import {mixSeed,muted} from './stonework.js';
+import {wing,projection,glassHeight,bayCode} from './bay-glass.js';
 
 export const bayDepth=.592;
 export function parlour(B,x,base,width,key,stone,iron,sash){
   const {g}=B;
-  const edge=width*.5,front=edge-.341;
-  const profile=[[-edge,.083],[-front,.492],[front,.492],[edge,.083]];
-  const high=base+2.054;
+  const edge=width*.5,front=edge-wing;
+  const profile=[[-edge,.083],[-front,.083+projection],[front,.083+projection],[edge,.083]];
+  const high=base+glassHeight;
   const frame=(key&8)?iron:sash;
   const lamp=key&0xffffff;
   for(let i=0;i<3;i++){
     const [ax,az]=profile[i],[bx,bz]=profile[i+1];
     const dx=bx-ax,dz=bz-az;
-    const strip=(y,h,out,paint,id=0,pad=0)=>{
+    const strip=(y,h,out,paint,id=0,pad=0,code=0)=>{
       g.quad(x+ax-dx*pad,y,az+out-dz*pad,
-        dx*(1+2*pad),0,dz*(1+2*pad),0,h,0,paint,id);
+        dx*(1+2*pad),0,dz*(1+2*pad),0,h,0,paint,id,code);
     };
     // A solid dressed base carries all three panels down to the paving.
     strip(.008,base,0,stone,10);
     strip(.061,.144,.028,muted(stone,.76),15);
     strip(base-.133,.14,.047,stone,15);
     strip(base-.178,.05,.031,muted(stone,.51),15);
-    strip(base,2.054,0,i===1?lamp:(lamp&0xff00ff)|0x2900,11);
+    strip(base,glassHeight,0,lamp,11,0,bayCode(width,i));
     strip(base+.018,.062,.022,frame);
-    strip(base+.994,.069,.024,frame);
+    // A closed meeting rail. Its top and underside are visible from
+    // different heights, especially on the two diagonal lights.
+    strip(base+.994,.069,.043,frame);
+    g.quad(x+ax,base+1.063,az+.043,dx,0,dz,0,0,-.043,muted(frame,1.32),1);
+    g.quad(x+ax,base+.994,az,dx,0,dz,0,0,.043,muted(frame,.68));
     strip(high-.452,.055,.024,frame);
     strip(high-.066,.072,.024,frame);
     strip(high,.18,.013,stone,15);

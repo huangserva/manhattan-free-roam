@@ -3,6 +3,7 @@
 // Leave fire stairs, the balcony opening and the footpath alone.
 import {friezeClearance} from './row-levels.js';
 import {muted,mixSeed,housePaint} from './stonework.js';
+import {orielDepth,orielStep,orielInset,tagOriel} from './bay-glass.js';
 
 const metal=[0x45645d,0x454341,0x40544c,0x524a3e,0x405e60];
 const pair=[-1,1];
@@ -29,7 +30,7 @@ export function openColumn(B,seed,from,to,bay,offset){
 export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,unit=0){
   const wide=Math.min(bay-.46,w+.486);
   if(wide<w+.155||wide<1.42)return 0;
-  const depth=.474+((seed>>>6)%4)*.053;
+  const depthIndex=(seed>>>6)%4,depth=orielDepth+depthIndex*orielStep;
   const side=wide*.5,front=side-Math.min(.433,wide*.209);
   const base=gf+.094;
   const tiers=n>1&&((seed>>>4)%3!==1)&&top>gf+fh*(1+lintel)+.33+friezeClearance?2:1;
@@ -53,7 +54,7 @@ export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,unit=0){
   const casing=seed&4?alloy:trim;
   const recess=muted(casing,.63),edge=muted(casing,1.084);
   const frame=seed&2?sash:iron;
-  const a=[[-side,.014],[-front,depth],[front,depth],[side,.014]];
+  const a=[[-side,orielInset],[-front,depth],[front,depth],[side,orielInset]];
   const glass=[];
   for(let i=0;i<tiers;i++){
     const t=mixSeed(seed+7853*i);
@@ -82,6 +83,7 @@ export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,unit=0){
       if(k)ledge(bottom,.105,.07,recess);
       ledge(lo-.082,.084,.098,edge);
       face(lo,hi-lo,0,glass[k],11);
+      tagOriel(g,wide,hi-lo,j,depthIndex);
       face(lo,.051,.031,frame);
       face(hi-.061,.061,.031,frame);
       face(lo+(hi-lo)*.516-.035,.07,.048,frame);
@@ -94,8 +96,8 @@ export function oriel(B,b,x,w,bay,gf,fh,sill,lintel,top,n,seed,unit=0){
     ledge(head+.28,.05,.126,alloy);
   }
   // The underside faces down. Swap the two widths when winding it.
-  g.taperedTop(x,base+.076,.014,depth,side,front,muted(stone,.72));
-  g.taperedTop(x,crown,depth,.014,front,side,alloy);
+  g.taperedTop(x,base+.076,orielInset,depth,side,front,muted(stone,.72));
+  g.taperedTop(x,crown,depth,orielInset,front,side,alloy);
   for(const [u,d] of a){
     g.box(x+u,(head+base+.174)*.5,d+.076,.079,head-base-.174,.084,frame,0,true);
     g.box(x+u,head+.076,d+.091,.106,.152,.097,edge,0,true);

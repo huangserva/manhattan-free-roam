@@ -13,7 +13,7 @@ export function paperRun(ctx,subscriber,locals,go){
   const {player:p,cycle:b,blocks,useTouch}=ctx;
   const lens=doorLens(ctx),hand=new Vector3();
   let active=false,index=0,stage='',roll,arc,elapsed=0,again=0,raised=0;
-  let released=false,issue=null,answer=false,blocked=false;
+  let released=false,issue=null,answer=false,blocked=false,rack;
   const target=()=>stops[index];
   const here=()=>toStop(target(),p.pos,p.yaw);
   const onward=()=>p._axes().f>0;
@@ -26,12 +26,14 @@ export function paperRun(ctx,subscriber,locals,go){
   }
   function cancel(){
     if(!active)return;
-    lens.close();active=false;reset();
+    lens.close();active=false;reset();rack?.stow();
   }
   function start(n=0){
     if(!go(startFor(n),true))return false;
     index=n;
     subscriber.clear();reset();active=true;
+    rack=b.rig?.issuePapers?.(locals.stoops.press);
+    rack?.set(index,false);
     return true;
   }
   // Brake with W held and let a deliberate, fresh press take the
@@ -102,6 +104,8 @@ export function paperRun(ctx,subscriber,locals,go){
       }
     }
     if((stage==='steps'||stage==='hello')&&!reader)reset();
+    const delivered=stage==='steps'||stage==='hello'||stage==='done';
+    rack?.set(index+Number(delivered),stage==='toss');
     lens.update(dt,arc,elapsed,reader,stage==='ride'||stage==='done');
     if(stage==='done'&&(again+=dt)>.54)cancel();
   }

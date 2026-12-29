@@ -129,7 +129,11 @@ At 200 Park Avenue, ring the bell with **L** and watch the skyline turn from dus
 
 [开始送报](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)　·　[Play the paper route in English](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=en&post=1)
 
-早班从街角开始，全程约 254 米。第一家在右手边，认准红门和七级台阶。第二家藏在树荫下，最后一家在爬山虎旁。门牌和人物都是游戏设定。
+打开[骑行曼哈顿](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh)，点「送三份早报」，可以直接上路，不必再加载一次地图。想自己逛，点「开始骑行」。
+
+早班从街角开始，全程约 254 米。看车把上车速表旁边的纸卡，红箭头指向要送报的那一侧。38 号的红门在右边，53 号和 83 号都在左边。换到第三人称，能看清后架上的三卷报纸。每送出一份，车上就少一卷。门牌和人物都是游戏设定。
+
+沿街骑行时可以转头看看凸窗。38 号的桌上放着咖啡壶，53 号窗边摆着书和花，83 号有一盏台灯。同一件摆设从正面移到侧窗时，会被窗框遮住一部分。
 
 1. 按住 `W`，或向前推住左边的摇杆。骑到门前会自动停车，这时放开按键或摇杆。沿途仍有行人和车辆。
 2. 按 `L` 或点「响铃」投递。报纸飞行的路线上有人时，等人走过再试。想自己控制视角，可以拖动画面。切到第三人称或在系统设置中选择减弱动态效果，镜头就不会自动转向台阶。

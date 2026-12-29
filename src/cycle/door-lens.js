@@ -55,15 +55,18 @@ export function doorLens({player:p,cycle:b}){
     const goal=arc?.sample(t);
     const x=mix(step.x,e.x,h*(1-out)),z=mix(step.z,e.z,h*(1-out));
     const flightY=goal?mix(1.466,goal.y+.21,ease(t/.218)*.63):1.466;
-    const y=mix(flightY,mix(.171*e.n+1.19,.94,out),h);
+    // Follow the dip to the first tread. Leave room for the raised palm
+    // and both shoes once the reader has opened the paper.
+    const dip=reader?ease((a-reader.walk.end-.07)/.84)*(1-(reader.pose?.lift||0)):0;
+    const y=mix(flightY,mix(.171*e.n+1.19,.905-.191*dip,out),h);
     const d=Math.hypot(x-X,z-Z);
     const yaw=wrap(Math.atan2(x-X,Z-z)-p.yaw);
     const k=1-Math.exp(-12.8*dt*ease(v.age/.29));
     b.orbit=v.head=mix(b.orbit,Math.max(-1.445,Math.min(1.445,yaw)),k);
     b.pitch=v.up=mix(b.pitch,Math.atan2(Y-y,d)-.039+b.slope,k);
     const fill=reader?ease((a-1.47)/3.05):0;
-    const target=d*(.326+.168*fill)*Math.min(1,lens.aspect/.714);
-    const scale=mix(1+.32*ease(v.age/1.18),Math.max(1.22,Math.min(5.16,target)),h);
+    const target=d*(.326+.32*fill)*Math.min(1,lens.aspect/.714);
+    const scale=mix(1+.32*ease(v.age/1.18),Math.max(1.22,Math.min(5.92,target)),h);
     zoom(mix(lens.zoom,v.base*scale,1-Math.exp(-6.2*dt)));
   }
   return {start,update,close};

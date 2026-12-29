@@ -85,10 +85,11 @@ function wish(scene,sign){
 
 // This entry point is optional. Starting a normal roam never adds prompts,
 // changes spawn, intercepts keys, or reserves a space outside a shop.
-export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCar,showOpening=true}){
+export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCar,showOpening=true,placePlayer=true}){
   const touch=document.body.classList.contains('touch');
   const {q,marks,lead,tip}=playHUD();
-  const shops=stops.map(id=>study.avenue.mesh?.userData.sites.find(o=>o.id===id)).filter(Boolean);
+  const nearby=study.shops??study.avenue.mesh?.userData.sites??[];
+  const shops=stops.map(id=>nearby.find(o=>o.id===id)).filter(Boolean);
   const stamp=new Set(),panels=new Map(),showCounter=counterHUD(q);
   let game=null;
   const hero=grid(-124.1,37.72,2.41),focus=grid(-87,49.3,5.4);
@@ -120,7 +121,7 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
     if(key===6)move(grid(94,11,1.7),yaw-Math.PI,.149,true);
   }
   function inside(counter=false){
-    if(s.mode!=='walk'||s.pos.y>3.3)return;
+    if(s.mode!=='walk'||s.pos.y>3.3||!study.avenue.on)return;
     return shops.find(o=>{
       const dx=s.pos.x-o.x,dz=s.pos.z-o.z,a=Math.sin(o.heading),b=Math.cos(o.heading);
       const d=dx*a+dz*b,x=Math.abs(dx*b-dz*a);
@@ -217,14 +218,23 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
       notice(L('明信片已寄出','Postcard sent'),touch?L('从 ••• 切换昼夜和视角','Change time and view via •••'):L('T 切换昼夜  ·  C 切换视角  ·  H 隐藏界面','T  Day / night   ·   C  Camera   ·   H  Hide controls'));return;
     }
     const here=inside(),next=shops.find(o=>!stamp.has(o.id));
-    if(panels.size<shops.length)for(const shop of shops){
+    // Fast travel can place the player in front of a reserved address
+    // before its brass display is attached. Offer directions immediately,
+    // but leave the controls and shop equipment alone until it is visible.
+    if(!study.avenue.mesh&&shops.some(o=>s.pos.y<3.3&&distance(s.pos,o.x,o.z)<15)){
+      notice(L('西 50 街','West 50th Street'),study.avenue.error
+        ?L('店铺加载失败，请重新载入游戏','Shops unavailable. Reload the game to retry.')
+        :L('店铺正在开门…','The shops are opening…'));
+      return;
+    }
+    if(study.avenue.on&&panels.size<shops.length)for(const shop of shops){
       if(!panels.has(shop.id)&&distance(s.pos,shop.x,shop.z)<6&&s.pos.y<3.3){
         const panel=counterDisplay(shop);
         panel(counterGame(shop.id));
         panels.set(shop.id,panel);
       }
     }
-    if(desk&&!game&&!stamp.has(desk.id))game=counterGame(desk.id);
+    if(desk&&!game&&panels.has(desk.id)&&!stamp.has(desk.id))game=counterGame(desk.id);
     if(game&&(!game.won||game.age<1.1)){
       result(game.tick(dt));
       panels.get(game.shop)(game);
@@ -255,7 +265,8 @@ export function winterTour({player:s,study,scene,camera,toast,xmas,audio,leaveCa
       notice(target+'   '+dir+'  '+Math.round(d)+' m',hint);
     }
   }
-  plan(1);
+  // A ride has its own spawn. Avoid a transient trip that streams the entire avenue.
+  if(placePlayer)plan(1);
   return {
     plan,update,onRoof,cancel,
     get inShop(){return !!inside();},

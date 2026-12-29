@@ -3,6 +3,7 @@ import { east, north } from './sites.js';
 import { Vector3, MathUtils } from 'three';
 import {env} from '../shaders.js';
 import {winterView} from './view.js';
+import {frontagePlan} from './frontage-plan.js';
 
 const entrance = new Vector3(510.7, 1.7, -213.2);
 const plant = new Vector3(659, 192, -294);
@@ -21,9 +22,10 @@ export function stageWindows(facades){
   stage.ready=loadFronts(facades).then(mesh=>stage.mesh=mesh).catch(error=>{stage.error=error;});
   return stage;
 }
-export function districtStudy({scene, city, xmas, camera, player, peds, originalObstacles, facades, stage, faces, renderer, cars, traffic, loose,people}) {
+export function districtStudy({scene, city, xmas, camera, player, peds, originalObstacles, facades, stage, faces, renderer, cars, traffic, loose,people,planOnly=false}) {
   let enabled = new URLSearchParams(location.search).get('detail') !== '0';
   const street = {on:false}, roof = {on:false};
+  const reservations=planOnly?frontagePlan(faces):null;
   const avenue={on:false,faces};
   scene.userData.winterView=winterView(xmas.scenery,avenue);
   let stack, originalMaterial, localMaterial;
@@ -45,7 +47,7 @@ export function districtStudy({scene, city, xmas, camera, player, peds, original
     player.colliders.visitors=player.visitors=on?avenue.mesh.userData.visitors:null;
   }
   const getAvenue=()=>avenue.job||=import('./avenue.js').then(async m=>{
-    const district=await m.avenue({city,faces,xmas,player,cars,traffic,loose,renderer,peds,scene,people});
+    const district=await m.avenue({city,faces,xmas,player,cars,traffic,loose,renderer,peds,scene,people,reservations});
     district.visible=false;avenue.mesh=district;scene.add(district);update(camera.position);
   }).catch(err=>{avenue.error=String(err);console.error('West 50th Street',err);});
   function install(mesh){
@@ -90,7 +92,9 @@ export function districtStudy({scene, city, xmas, camera, player, peds, original
   function update(eye) {
     const e=east(eye.x,eye.z),n=north(eye.x,eye.z);
     const distance=Math.hypot(Math.max(0,-191-e,e-86),n-41,eye.y);
-    if(enabled && distance<215&&!avenue.job)getAvenue();
+    // Start early enough for a fast rider or a car, while keeping a distant
+    // trip in the Village independent of the plaza's roof and interiors.
+    if(enabled && distance<(reservations?420:215)&&!avenue.job)getAvenue();
     const show=!!(enabled&&avenue.mesh&&distance<(avenue.on?164:145));
     if(show!==avenue.on)setAvenue(show);
     env.uDistrict.value=show ? 1-MathUtils.smoothstep(distance,69,132) : 0;
@@ -138,6 +142,7 @@ export function districtStudy({scene, city, xmas, camera, player, peds, original
   }
   return {
     update, street, roof, facades, avenue,
+    get shops(){return avenue.mesh?.userData.sites||reservations?.rows||[];},
     mirror(cam){if(avenue.on)avenue.mesh.userData.reflect(cam);},
     prepare: () => Promise.all([getStreet(),getRoof(),getAvenue()]),
     setEnabled(v){enabled=!!v;update(camera.position);},

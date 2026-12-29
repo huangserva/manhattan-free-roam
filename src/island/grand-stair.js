@@ -8,6 +8,29 @@ export const capWidth=.298,cheek=.246;
 const both=[-1,1],brass=0xb08046;
 const storey=[7,6,8,8,7,6,8,5];
 
+// The face of a riser is set back from the projecting nose. Each tread
+// must extend to that face, or the pavement shows through a 21 mm slot.
+// The collider and the landing point of a newspaper stay on the old grid.
+const overhang=.021;
+export function stoneStep(g,x,width,front,depth,level,top,wide,stone,cap,flag){
+  const y=level*riser,back=top?0:front-depth-overhang;
+  const edge=front-overhang;
+  // The lower stone carries the whole newel. Higher treads terminate
+  // inside the two stringers instead of sticking out through their backs.
+  const buried=wide&&level>1;
+  const span=buried?width-capWidth:width;
+  g.face(x,y-(riser+.055)*.5,edge,span,riser-.055,stone,15,2);
+  g.top(x,y,(front+back)/2,span,front-back,flag,250);
+  g.face(x,y-.021,front,span,.042,cap,15);
+  g.quad(x-span/2,y-.055,edge,span,0,0,0,.013,overhang,muted(stone,.65),15);
+  if(buried)return;
+  for(const sign of both){
+    const u=x+sign*span/2;
+    g.quad(u,0,sign<0?back:edge,0,0,-sign*(edge-back),0,y,0,stone,15);
+    g.quad(u,y-.055,sign<0?edge:front,0,0,-sign*overhang,0,.055,0,cap,15);
+  }
+}
+
 export function raisedFlight(n,room,bay,seed,check){
   if(n<4||bay<2.423)return;
   const order=(seed>>>13)%12;
@@ -36,7 +59,7 @@ function rake(g,x,w,y,z,Y,Z,col,h=0){
     const u=x+sign*w/2;
     const a=sign>0;
     const height=a?y:Y,other=a?Y:y;
-    g.quad(u,a?y:Y,a?z:Z,0,other-height,a?Z-z:z-Z,0,-(h||height),0,col,15);
+    g.quad(u,a?y:Y,a?z:Z,0,other-height,a?Z-z:z-Z,0,-(h||height),0,col,15,h?0:4);
     if(!h)g.p[3*(g.count-2)+1]=0;
   }
   g.face(x,Y-(h||Y)/2,Z,w,h||Y,col,15);
@@ -70,7 +93,7 @@ export function townhouseRails(B,x,width,n,run,stone,cap,iron,order){
   const g=B.g,base=run-(n-1)*tread,y=n*riser;
   const pale=muted(stone,1.123),lip=muted(stone,.611),bead=muted(cap,.894);
   const solid=order===0||order===3||order===6;
-  const up=solid?.565:.334;
+  const up=solid?.505:.334;
   const footing=run-capWidth*.5-.006;
   const anchor=base-.047;
   const depth=footing-anchor;
@@ -82,7 +105,10 @@ export function townhouseRails(B,x,width,n,run,stone,cap,iron,order){
     rake(g,u,cheek-.022,high-.061,anchor,low-.061,footing,lip,.025);
     rake(g,u,cheek,high,anchor,low,footing,bead,.062);
     // The cap runs flat behind the last tread. Stop at the facade.
-    g.box(u,high/2-.0395,anchor+.003,cheek-.04,high-.079,anchor-.098,stone,15);
+    for(const face of both){
+      const side=u+face*(cheek-.042)*.5;
+      g.quad(side,0,face>0?anchor:.096,0,0,-face*(anchor-.096),0,high-.079,0,stone,15,4);
+    }
     g.box(u,high-.047,anchor,cheek,.094,anchor-.091,bead,15);
     const head=solid?muted(cap,.79):iron;
     const thin=solid?.126:.062;
@@ -90,7 +116,7 @@ export function townhouseRails(B,x,width,n,run,stone,cap,iron,order){
     rake(g,u,thin,height,anchor,toe,footing,head,thin*.851);
     if(!solid)rake(g,u,.022,height+.009,anchor,toe+.009,footing,order%3===0?brass:pale,.011);
     g.box(u,height-thin*.4255,anchor+.007,thin,thin*.851,anchor-.091,head,1,true);
-    const pitch=solid?.243:.162;
+    const pitch=solid?.293:.162;
     const bars=Math.max(3,Math.round((depth-.217)/pitch));
     const size=solid?.086:.029;
     for(let i=0;i<=bars;i++){
@@ -98,12 +124,18 @@ export function townhouseRails(B,x,width,n,run,stone,cap,iron,order){
       const h=height+(toe-height)*t-thin*.82;
       const rest=high+(low-high)*t-.011;
       const z=anchor+d;
-      g.box(u,(h+rest)/2,z+size/2,size,h-rest+.017,size,head,solid?15:1,true);
       if(solid){
-        g.box(u,h-.031,z+.059,.118,.076,.118,bead,15,true);
-        g.box(u,rest+.052,z+.058,.116,.094,.116,pale,15,true);
-      }else if(i%2===0){
-        g.box(u,h-.217,z+.027,.054,.069,.054,order&2?brass:iron,1,true);
+        // Turned sandstone between the two sloping caps. Sink both ends
+        // into the rake so the downhill edge never floats above its base.
+        const belly=order===3?.067:.061;
+        g.lathe(u,z,6,[
+          [rest-.039,.061,head],[rest+.046,.061,bead],
+          [rest+.058,.054,head],[rest+.105,belly,head],
+          [h-.101,.032,bead],[h-.043,.064,head],[h+.047,.064,head]
+        ]);
+      }else{
+        g.box(u,(h+rest)/2,z+size/2,size,h-rest+.017,size,head,1,true);
+        if(i%2===0)g.box(u,h-.217,z+.027,.054,.069,.054,order&2?brass:iron,1,true);
       }
     }
     for(const z of (base>1?[.22,.43,.64,.85]:[.194])){

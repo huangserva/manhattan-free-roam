@@ -16,7 +16,7 @@
 
 [![曼哈顿西村，秋天。第一人称骑行实机画面，沿佩里街穿过树影和褐石住宅](src/island/perry.webp)](https://huangserva.github.io/manhattan-free-roam/?start=ride)
 
-**[佩里街早班](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)**　按住 `W` 骑到第一户，车停稳后松手。按 `L` 把报纸抛上台阶。等住户展开报纸，再按一次 `L` 拍下他和你打招呼的样子。按 `W` 去下一家。集齐三张照片，按 `I` 保存这一期的三户合刊。[触屏操作和重玩方法](ISLAND.md#佩里街早班)
+**[佩里街早班](https://huangserva.github.io/manhattan-free-roam/?start=ride&lang=zh&post=1)**　车把上的纸卡写着 **38 →**。按住 `W` 骑到右侧的红门前，车停稳后松手。按 `L` 把报纸抛上台阶。等住户坐下来展开报纸，再按一次 `L` 拍下他挥手的样子。按 `W` 继续骑，留意左边的 53 号和 83 号。集齐三张照片，按 `I` 保存三户合刊。[触屏操作和重玩方法](ISLAND.md#佩里街早班)
 
 | 投递早报 | 楼里亮起灯 | 打个招呼 |
 | :---: | :---: | :---: |

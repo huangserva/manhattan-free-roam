@@ -33,10 +33,10 @@ export function stepsFor({n,run,w=1.36},side,hip,style){
     for(const z of [landing-.578,landing-.27])to(z,y,.299);
   }
   for(let i=n-1;i>=1;i--){
-    const x=i===1?(side ? .114 : .272):.125;
+    const x=i===1?(side ? .089 : .272):.125;
     to(run-(i-.5)*.267-.024,i*.171,.312,x);
   }
-  to(run-.162,.171,.327,side ? .114 : .272);
+  to(run-.162,.171,.327,side ? .089 : .272);
   const end=steps.at(-1).end;
   const seat=run-.59;
   const hand=side>0?1:0;
@@ -58,9 +58,17 @@ export function stepsFor({n,run,w=1.36},side,hip,style){
       const h=down?mix(a.from[1],a.to[1],cue(f,.671,1)):Y;
       const lift=(down?.135:.088)*Math.sin(Math.PI*f);
       const rise=high-h;
-      feet[a.j]=[x,h+lift,z,(.23-.4*f)*Math.sin(Math.PI*f)+.09*rise];
+      // Return the heel and toe to the tread together at touchdown.
+      feet[a.j]=[x,h+lift,z,(.23-.4*f+.09*rise)*Math.sin(Math.PI*f)];
       swing=(a.j?-1:1)*Math.sin(Math.PI*(f-.5));
       load=(a.j?-1:1)*Math.sin(Math.PI*f);
+    }
+    // After the roll clears the shins the feet can move closer together.
+    // Slide along the tread, keeping the heels in front of the riser.
+    const lift=cue(t,pick,pick+.906);
+    for(let j=0;j<2;j++){
+      const f=cue(t,pick+.56+j*.16,unfold+.11+j*.19);
+      if(f)feet[j]=lerp(feet[j],[j?.153:-.171,.171,seat+(j?.42:style==='salute'?.401:.44),0],f);
     }
     const [r,l]=feet;
     const sit=cue(t,end-.405,end+.533);
@@ -81,8 +89,7 @@ export function stepsFor({n,run,w=1.36},side,hip,style){
     const hipY=mix(height-drop,.611,sit)-.016*pickUp;
     const hipX=mix(.5*(r[0]+l[0])+.029*load,0,sit)+.07*Math.sign(side)*pickUp;
     const pelvis=[hipX,hipY,hipZ];
-    const walk={pelvis,feet};
-    const lift=cue(t,pick,pick+.906);
+    const walk={pelvis,feet,pickUp};
     const transfer=cue(t,end+.342,pick-.024);
     const z0=run-.134;
     const hands=feet.map(([x,Y,z],j)=>{
@@ -98,27 +105,33 @@ export function stepsFor({n,run,w=1.36},side,hip,style){
         const a=hello;
         return lerp(target,[hipX-.408+.049*Math.sin(t*14),hipY+.615,hipZ+.28+.238*gaze,-.17,1,.41],a);
       }
-      const rest=[d*.238,.79,seat+.374,d*.1,-.6,.7];
+      const rest=[d*.279,.817,seat+.301,d*.07,-.32,.84];
       const aim=j===hand?[grip,.287,z0-.021,0,-.79,.615]:
-        [d*.24,.638,seat+.487,-d*.26,-.48,.72];
-      const take=[d*.115,.966,seat+.431,-d*.31,.015,1];
+        [d*.194,.751,seat+.336,-d*.12,-.26,.97];
+      const take=[d*.195,.966,seat+.379,d*.16,.09,1];
       const handle=lerp(aim,take,lift);
-      const spread=[d*.226,.964+.008*Math.sin(t*1.64),seat+.368,-d*.21,.092,1];
+      const spread=[d*.312,.957+.008*Math.sin(t*1.64),seat+.346,d*.28,.092,1];
       if(j===waveHand&&greet>0){
-        if(style==='salute')return lerp(spread,[-.278-.092*cue(reply,.771,1.277),
-          1.386+.108*replyBow,seat+.104,.75,.488,.076],greet);
-        if(style==='left')return lerp(spread,[.259+.067*Math.sin(reply*11),
-          1.563+.029*Math.cos(reply*9),seat+.306+.084*gaze,-.25,.964,.267],greet);
-        const width=style==='short'?.29:.426;
-        return lerp(spread,[-width+.073*Math.sin(reply*14),1.46,seat+.262+.168*gaze,.17,.9,.51],greet);
+        // Leave the sheet sideways before raising the wrist. The shoulder
+        // stays relaxed, with a bent elbow even at the top of the wave.
+        const aside=[d*.409,.965,seat+.332,d*.25,.19,.92];
+        const up=cue(greet,.31,1);
+        if(style==='salute')return lerp(aside,[-.398-.038*cue(reply,.771,1.277),
+          1.39+.059*replyBow,seat+.084,.584,.724,.175],up);
+        if(style==='left')return lerp(aside,[.312+.058*Math.sin(reply*11),
+          1.418+.024*Math.cos(reply*9),seat+.226+.066*gaze,.096+.215*Math.sin(reply*11),.964,.16],up);
+        const width=style==='short'?.319:.385,beat=Math.sin(reply*13.8);
+        return lerp(aside,[-width+.056*beat,1.435+.021*Math.cos(reply*9),
+          seat+.221+.067*gaze,.17+.238*beat,.928,.222],up);
       }
       return lerp(lerp(target,rest,sit),lerp(handle,spread,read),transfer);
     });
     const look=hello+greet;
-    const nod=mix(.156,.341,read)-.39*look+.142*replyBow-.27*pickUp+.064*look*Math.sin(t*5);
-    return {walk,tilt:.069+.302*bell(t,-.071,.128,.31,.56)+sit*.089+1.500*pickUp-.146*greet,nod,gaze:gaze*look*.68,
+    const scan=.084*Math.sin(1.19*t)*read*(1-greet);
+    const nod=mix(.156,.367,read)-.445*look+.127*replyBow-.53*pickUp+.051*look*Math.sin(t*5);
+    return {walk,tilt:.069+.302*bell(t,-.071,.128,.31,.56)+sit*.089+1.500*pickUp-.146*greet,nod,gaze:gaze*look*.68+scan,
       turn:.039*swing+.219*gaze*look-.179*Math.sign(side)*pickUp,
-      lean:-.031*load+(hand?-1:1)*.235*pickUp,
+      lean:-.031*load+(hand?-1:1)*.235*pickUp-.046*greet*(waveHand?1:-1),
       right:hands[0],left:hands[1],lift,read,greet,fold:waveHand?-greet:greet,sit,hello,seat,
       open};
   }

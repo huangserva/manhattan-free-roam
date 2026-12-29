@@ -380,7 +380,7 @@ export function streetPanel(ctx,book,stories,journal,locals,paperView,byRack,bus
     };
     const site=s=>{draw(s.spawn,book.target===s?3:owned(s)?1:0);};
     city.island.grid.around(p.x,p.z,245,site);
-    for(const s of ctx.study.avenue.mesh?.userData?.sites||[])if(s.enterable)site(s);
+    for(const s of ctx.study.shops||ctx.study.avenue.mesh?.userData?.sites||[])if(s.enterable)site(s);
     if(player.cycling)journal.grid.around(p.x,p.z,245,s=>{if(!book.ink.has(s.id))draw(s,4);});
     for(const e of stories.entries)if(!book.found.has(e.id))draw(e,2);
   }

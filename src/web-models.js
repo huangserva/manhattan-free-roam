@@ -28,7 +28,10 @@ function limited(n) {
   });
 }
 
-const fetchPack = limited(6), decode = limited(6), upgrade = limited(2);
+// The first three groups describe the city. Leave a smaller fetch
+// window until they arrive so that walking, traffic and seasonal props
+// can transfer during construction, instead of competing with the map.
+const fetchPack = limited(3), decode = limited(6), upgrade = limited(2);
 const pending = new Map();
 const actors=new Map(), running=new Map();
 let worker;
@@ -187,9 +190,15 @@ export function startModels(progress) {
   const total = index.packs.filter(row => row[2] !== true).length;
   let completed = 0;
   const report = () => progress(++completed, total);
-  index.packs.forEach((row, part) => {
-    if (row[2] !== true) requestPack(part, report);
-  });
+  const order=new Set();
+  for(const kind of ['landmarks/','cars/','people/','xmas/']){
+    for(const [key,[part]] of Object.entries(index.models)){
+      if(key.startsWith(kind)&&index.packs[part][2]!==true)order.add(part);
+    }
+  }
+  // Include packs for any extra model groups supplied by a custom build.
+  index.packs.forEach((row,part)=>{if(row[2]!==true)order.add(part);});
+  for(const part of order)requestPack(part,report);
   for (const [key, [part]] of Object.entries(index.models)) {
     if (index.packs[part][2] === true) continue;
     loadModel(root + 'models/' + key).catch(() => {});

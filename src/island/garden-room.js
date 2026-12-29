@@ -52,7 +52,7 @@ export function buildGardenRoom(B,plan,palette,base,drawWindow,stone){
     const j=s<0?left:right;
     const origin=d*.5+.02;
     g.frame(x+a*j-b*origin,z+b*j+a*origin,s*b,-s*a);
-    g.face(0,h*.5,0,d+.04,h,skin,stone?15:16,stone?0:wallOffset(skin));
+    g.face(0,h*.5,0,d+.04,h,skin,stone?10:16,stone?0:wallOffset(skin));
     if(s===side&&d>=.97)sidelights(g,base,d,palette,seed);
     else{
       const v=muted(cap,.86);
@@ -66,7 +66,9 @@ export function buildGardenRoom(B,plan,palette,base,drawWindow,stone){
   g.box(u,band+.027,d+.115,w+.105,.063,d+.075,trim,15);
   for(const s of both){
     const X=u+s*(w/2-.041);
-    g.box(X,h/2,d+.077,.139,h,d+.031,muted(trim,.88),15);
+    // A short corner pilaster, not a slab over the whole return. At
+    // full depth its outer face hid the side glass and the bed joints.
+    g.box(X,h/2,d+.077,.139,h,.137,muted(trim,.88),15);
     if(seed&1){
       for(let y=band+.266;y<h-.18;y+=.509)
         g.box(X,y,d+.102,.177,.183,.134,trim,15);

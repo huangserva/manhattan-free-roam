@@ -10,6 +10,7 @@ import { loftPaint, orderOf } from './island/lofts.js';
 import { isRowHome } from './island/porches.js';
 import { housePaint, houseSurface, frontsOn, firstBay } from './island/stonework.js';
 import { address } from './midtown/sites.js';
+import {stageBlock} from './island/block-range.js';
 import { L } from './lang.js';
 import {plots} from './island/horizon/plots.js';
 import {promenade} from './island/horizon/river-park.js';
@@ -226,6 +227,7 @@ function buildingGeometry(o) {
   geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(o.b), 2));
   const count = o.pos.length / 3;
   geo.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx), 1));
+  geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;
 }
@@ -426,7 +428,7 @@ const GROUND_COLOUR = [150, 149, 145];
 
 // ---------------------------------------------------------------- everything
 // skip: landmark numbers that have their own model, whose plain extruded pieces should be left out.
-export async function buildCity(city, scene, onProgress = () => {}, skip = new Set(), shoreline = null) {
+export async function buildCity(city, scene, onProgress = () => {}, skip = new Set(), shoreline = null, streetStart = null) {
   const stats = { triangles: 0, buildings: city.mapped ?? city.buildings.length, roads: city.roads.length, trees: city.trees.length / 3 };
 
   // ground
@@ -561,17 +563,22 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   const material = buildingMaterial(), shopFronts = [], avenueFaces=[];
   let done = 0, lastYield=performance.now();
   for (const list of chunks.values()) {
-    const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [], bays: [] };
-    for (const b of list) addBuilding(b, o);
-    const mesh = new THREE.Mesh(buildingGeometry(o), material);
-    for(const face of o.bays){
-      if(face.venue)face.venue.face={index:mesh.geometry.index,start:face.start,vertex:face.vertex};
-      else (face.site?avenueFaces:shopFronts).push({...face, geometry:mesh.geometry});
-    }
+    // Give every cell a stable slot in scene order. A distant cell needs
+    // neither a wall buffer nor a roof triangulation until it enters range.
+    const mesh=new THREE.Mesh(new THREE.BufferGeometry(),material);
     mesh.userData.cluster='buildings';
-    mesh.layers.enable(1); // layer 1 = things that cast sun shadows
+    mesh.layers.enable(1);
     scene.add(mesh);
-    stats.triangles += o.idx.length / 3;
+    stageBlock(list,streetStart,mesh,()=>{
+      const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [], bays: [] };
+      for(const b of list)addBuilding(b,o);
+      mesh.geometry=buildingGeometry(o);
+      for(const face of o.bays){
+        if(face.venue)face.venue.face={index:mesh.geometry.index,start:face.start,vertex:face.vertex};
+        else (face.site?avenueFaces:shopFronts).push({...face, geometry:mesh.geometry});
+      }
+      stats.triangles+=o.idx.length/3;
+    });
     done += list.length;
     onProgress(L('建造楼宇', 'Putting up buildings') + ` ${done.toLocaleString()} / ${city.buildings.length.toLocaleString()}`);
     if(performance.now()-lastYield>17){await tick();lastYield=performance.now();}

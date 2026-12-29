@@ -103,7 +103,9 @@ export function fan(g,x,y,w,paint,trim,number){
     wedge(g,x,y,lip,.183,a+.002,b,.136+(keystone?.066:0),t+.003,t+Math.PI/11-.003,i%2||keystone?trim:muted(trim),true);
   }
   g.box(x,y+.015,.206,w+.15,.082,.116,paint);
-  g.face(x,y+.165,.149,.309,.156,number<<16,13);
+  // Stand clear of the radial bar that passes through the centre.
+  g.box(x,y+.167,.182,.357,.19,.057,paint);
+  g.face(x,y+.167,.2,.344,.18,number<<16,13);
 }
 // A shallow elliptical transom, fitted above an existing rectangular
 // sash. Light comes through fan-shaped pieces of amber and smoky glass.
