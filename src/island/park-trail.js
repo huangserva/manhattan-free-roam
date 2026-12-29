@@ -185,7 +185,7 @@ export function parkTrail({scene,city,player,env}){
     group.add(mesh);sets.set(kind,mesh);
     return mesh;
   }
-  return function refresh(eye){
+  function refresh(eye){
     if(eye.y>155){group.visible=false;return;}
     if(group.visible&&(lastX-eye.x)**2+(lastZ-eye.z)**2<8**2)return;
     group.visible=true;lastX=eye.x;lastZ=eye.z;
@@ -215,5 +215,18 @@ export function parkTrail({scene,city,player,env}){
         if(m.instanceColor)m.instanceColor.needsUpdate=true;
       }
     }
+  }
+  // A zero-count batch lets the renderer prepare the actual material
+  // variant. No instances are placed until refresh reaches the river.
+  refresh.anticipate=prepare=>{
+    for(const kind of ['quay','shadow']){
+      const m=sets.get(kind)||add(kind);
+      if(!m.count){
+        m.visible=false;
+        if(kind!=='shadow'&&!m.instanceColor)m.setColorAt(0,shade);
+      }
+      prepare(m);
+    }
   };
+  return refresh;
 }

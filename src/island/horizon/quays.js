@@ -107,6 +107,7 @@ function seawall([a,b,c,d,garden],idx){
 export function* quayStages(plan,atlas,scale){
   const group=new T.Group(),material=quayMaterial();
   group.name='Waterfront sections';
+  group.userData.quays=true;
   // Tile at neighbourhood scale, large enough to avoid one draw per plot.
   const tiles=new Map();
   const walls=plan.walls.map(seawall);

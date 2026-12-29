@@ -310,13 +310,26 @@ export function createPost(renderer, scene, camera) {
 
   // Keep main-view culling out of reflections, shadow maps and gameplay.
   // Exposure samples have their own view offsets and must be tested separately.
+  // In Three r170 a mesh with a hidden material registers its attributes
+  // during projection, but is omitted from the draw list. Borrow only the
+  // buffers, never change the world mesh, its layers or its render hooks.
+  let upload,queued;
   const drawScene = (lens=camera) => {
     const {winterView:view,streetWindow}=scene.userData;
     try {
       view?.apply(lens);
       streetWindow?.apply(lens);
+      if(queued){
+        upload.geometry=queued;
+        scene.add(upload);
+      }
       renderer.render(scene, lens);
     } finally {
+      if(queued){
+        scene.remove(upload);
+        upload.geometry=null;
+        queued=null;
+      }
       streetWindow?.restore();
       view?.restore();
     }
@@ -385,6 +398,25 @@ export function createPost(renderer, scene, camera) {
   return {
     portrait,
     enabled: true,
+    primeGeometry(geometry) {
+      if(!upload){
+        upload=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({visible:false}));
+        upload.frustumCulled=false;
+      }
+      queued=geometry;
+    },
+    // Match the linear main pass. Compiling for the display instead
+    // would leave the scene shader to compile all over again at the cut.
+    prepare(item) {
+      if (item.isTexture) { renderer.initTexture(item); return; }
+      const back=renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(sceneRT);
+        renderer.compile(item,camera,scene);
+      } finally {
+        renderer.setRenderTarget(back);
+      }
+    },
     // w, h: the size of the picture in real pixels. The scene is drawn at `scale` times that.
     setSize(w, h, s = scale) {
       if (w === size.x && h === size.y && s === scale) return;

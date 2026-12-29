@@ -886,9 +886,27 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     sq.waiting = false;
   }
 
+  // Over the river street names cover at most a few pixels. Avoid
+  // uploading the entire street-level atlas until a descent needs it.
+  let overhead,grounded=false;
+  function overheadSigns(){
+    const full=nameAtlas.map.image;
+    if(grounded||overhead||full.height<=2048)return;
+    const distant=document.createElement('canvas');
+    distant.width=Math.ceil(full.width/4);
+    distant.height=Math.ceil(full.height/4);
+    const ctx=distant.getContext('2d');
+    if(!ctx)return;
+    ctx.drawImage(full,0,0,distant.width,distant.height);
+    overhead=new THREE.CanvasTexture(distant);
+    overhead.anisotropy=nameAtlas.map.anisotropy;
+    signMat.uniforms.uMap.value=overhead;
+  }
+
   const last = new THREE.Vector3(1e9, 0, 1e9);
   return {
-    group,
+    group,overheadSigns,
+    flightMaterials:[flat,lens,signMat],
     stats,racks,kiosks,hydrants,
     // The layer within r metres of (x, z) for the offline renderer (tools/still.mjs --export, tools/blender_xmas.py):
     // triangles as flat lists (game axes, metres), colours 0..255; what gives light with the colour it has when lit
@@ -938,6 +956,14 @@ export function createStreet({ scene, city, colliders, lamps = null, obstacles =
     // A guided flight knows its next landing, so spare frames can prepare
     // those meshes before the cut without drawing them from across town.
     update(eye, ahead=null, flight=false) {
+      if(!grounded&&eye.y<54){
+        grounded=true;
+        if(overhead){
+          signMat.uniforms.uMap.value=nameAtlas.map;
+          overhead.dispose();
+          overhead=null;
+        }
+      }
       const jumped = Math.hypot(eye.x - last.x, eye.z - last.z) > 150;
       last.copy(eye);
       const reach = eye.y > 420 ? 0 : NEAR;

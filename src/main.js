@@ -9,6 +9,8 @@ import {cityFocus} from './island/draw.js';
 import {viewpoints as overlooks,placeOverlook,flightLens,flightStreet} from './island/horizon/flights.js';
 import {isVent} from './island/horizon/piers.js';
 import {cruise} from './island/horizon/cruise.js';
+import {approach} from './island/horizon/approach.js';
+import {FlightResolution} from './island/horizon/resolution.js';
 import {waterReturn} from './island/horizon/mirror.js';
 import {addFerries} from './island/horizon/ferries.js';
 import {addSpans,towerFootprint} from './island/horizon/spans.js';
@@ -320,6 +322,7 @@ function chooseSky(i){
   $('sky-label').textContent=L(skyLens.zh,skyLens.en);
 }
 const glide=cruise(chooseSky);
+let prepareFlight;
 // the street lights are points: their size on screen follows the picture's height and the lens
 function scaleLights() {
   if (world) world.lights.material.uniforms.uScale.value = (renderer.getDrawingBufferSize(drawn).y * post.scale) / (2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -720,10 +723,15 @@ const quality = {
   // ms: how long the last frame took, as the screen saw it
   ride: new RideResolution(),
   riding: false,
+  flight: new FlightResolution(),
+  flying: false,
   frame(ms) {
     const riding = !!(player?.active && player.cycling);
-    if (this.riding !== riding) {
+    const flying = skyIndex>=0 && player?.mode==='fly';
+    if (this.riding !== riding || this.flying !== flying) {
       this.riding = riding;
+      this.flying = flying;
+      this.flight.reset();
       this.times.length = 0;
       this.ride.reset();
       this.calm = 0;
@@ -734,8 +742,8 @@ const quality = {
     if (this.times.length < 30) return;
     const sorted = this.times.slice().sort((x, y) => x - y), typical = sorted[15];
     this.times.length = 0;
-    if (riding) {
-      const next = this.ride.sample(this.step, sorted, this.steps.length - 1);
+    if (riding || flying) {
+      const next = (riding ? this.ride : this.flight).sample(this.step, sorted, this.steps.length - 1);
       if (next !== this.step) {
         this.step = next;
         this.apply();
@@ -771,6 +779,10 @@ function frame() {
   if (world && elapsed < 0.25 && !document.hidden) quality.frame(elapsed * 1000);
   tick(dt);
   post.render();
+  if (post.enabled && glide.active && glide.route==='waterfront' && player?.active && glide.shot<2) {
+    prepareFlight??=approach({scene,camera,post,trees,street,parks});
+    prepareFlight(glide);
+  } else prepareFlight=null;
   island?.locals.afterFrame(renderer.domElement,camera,post.portrait);
   island?.spray?.afterFrame(post.portrait);
 }
