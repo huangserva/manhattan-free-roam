@@ -7,6 +7,7 @@ import {gzipSync} from 'node:zlib';
 import {join} from 'node:path';
 
 import {walkGrid} from '../../src/island/read-grid.js';
+import {visitFiles} from '../../src/visit-files.js';
 
 export const layers=['island','shops','banks','prints'];
 export function encodeGrid(input){
@@ -64,9 +65,10 @@ export function packDistricts(){
       (()=>{
         if(typeof DecompressionStream!=='function')return;
         const early=globalThis.__manhattanGrids=new Map();
+        const files=early.files=(${visitFiles})('%BASE_URL%',${JSON.stringify(Object.values(index).map(path=>[path,assets.get(path).length]))});
         const preload=path=>{
           const url='%BASE_URL%'+path;
-          early.set(url,fetch(url).catch(()=>null));
+          early.set(url,(files?files.grid(url):fetch(url)).catch(()=>null));
         };
         preload('${index.city}');
         if(new URLSearchParams(location.search).get('island')!=='0')preload('${index['island/island']}');

@@ -150,7 +150,7 @@ export async function loadCity(base,extend=true){
     if(part&&typeof DecompressionStream==='function'){
       try{
         const url=base+part;
-        const packed=await (early?.get(url)??fetch(url));
+        const packed=await (early?.get(url)??early?.files?.grid(url)??fetch(url));
         if(packed?.ok&&packed.body){
           const stream=packed.body.pipeThrough(new DecompressionStream('gzip'));
           const response=new Response(stream);

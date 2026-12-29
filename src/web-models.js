@@ -171,6 +171,8 @@ export function startModels(progress) {
   if (!index) return;
   loader.setDRACOLoader(decoder);
   modelCache = cached(() => caches.open('manhattan-models:' + root));
+  const files = globalThis.__manhattanGrids?.files;
+  if (files) modelCache = files.models(modelCache, index.packs).catch(() => null);
   for(const [name,cfg] of Object.entries(index.manifests?.people||{})){
     const clips=cfg.clips||{};
     if(Object.values(clips).every(f=>f===cfg.base))
