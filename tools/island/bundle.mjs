@@ -54,19 +54,19 @@ export function packDistricts(){
       }
       return {define:{__GAME_ISLAND__:JSON.stringify(index)}};
     },
-    // Give the largest district a head start. This must precede the
-    // model queue, otherwise the map shares bandwidth with six GLB packs.
+    // Start both large grids before the model queue. A link preload can
+    // transfer the bytes twice on WebKit. Hand the original requests to
+    // loadCity, including failures, rather than relying on the HTTP cache.
     transformIndexHtml:{
       order:'pre',
       handler(html){
         return html.replace('<link rel="preload" href="%BASE_URL%city.json" as="fetch" crossorigin />',`<script>
       (()=>{
         if(typeof DecompressionStream!=='function')return;
+        const early=globalThis.__manhattanGrids=new Map();
         const preload=path=>{
-          const map=document.createElement('link');
-          map.rel='preload';map.as='fetch';map.crossOrigin='anonymous';
-          map.href='%BASE_URL%'+path;
-          document.head.appendChild(map);
+          const url='%BASE_URL%'+path;
+          early.set(url,fetch(url).catch(()=>null));
         };
         preload('${index.city}');
         if(new URLSearchParams(location.search).get('island')!=='0')preload('${index['island/island']}');

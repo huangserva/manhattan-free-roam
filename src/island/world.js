@@ -141,12 +141,17 @@ import {readGrid} from './read-grid.js';
 
 export async function loadCity(base,extend=true){
   const paths=typeof __GAME_ISLAND__==='undefined'?null:__GAME_ISLAND__;
+  // A Response stream has a single consumer. Take the initial requests
+  // once, and leave subsequent loads and other base paths independent.
+  const early=globalThis.__manhattanGrids;
+  delete globalThis.__manhattanGrids;
   async function load(file){
     const part=paths?.[file];
     if(part&&typeof DecompressionStream==='function'){
       try{
-        const packed=await fetch(base+part);
-        if(packed.ok&&packed.body){
+        const url=base+part;
+        const packed=await (early?.get(url)??fetch(url));
+        if(packed?.ok&&packed.body){
           const stream=packed.body.pipeThrough(new DecompressionStream('gzip'));
           const response=new Response(stream);
           if(file==='city'||file==='island/island')return readGrid(await response.arrayBuffer());
