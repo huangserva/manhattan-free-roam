@@ -21,7 +21,7 @@ export function fieldBook(shops,avenue,storage,prints=[]) {
   const locations=[...shops];
   for(const s of avenue)if(s.enterable){
     const kinds=shopKinds[s.kind]||['西 50 街','West 50th'];
-    s.street='West 50th Street';
+    s.street??='West 50th Street';
     s.district=districtAt(s.door.x,s.door.z);
     s.n=s.name+' · '+kinds[1];
     s.zh=s.name+' · '+kinds[0];

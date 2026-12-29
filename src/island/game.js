@@ -131,9 +131,10 @@ export function islandGame(ctx){
       pending=title(mark.finish)+'  ·  '+L('委托完成','Delivered')+'  '+num(book.done.size)+' / '+book.jobs.length;
     }else if(!pending) pending=s.name+L('  ·  已盖章','  ·  Stamped');
   }
+  let lastNotice='';
   const trades=createTrades({onClose(){
     start();
-    if(pending){ctx.audio?.door();toast(pending,3.2);pending='';}
+    if(pending){ctx.audio?.door();toast(pending,3.2);lastNotice=pending;pending='';}
   },onWin:win});
   function ride(first=false){
     if(!player.startCycle()){
@@ -178,6 +179,7 @@ export function islandGame(ctx){
     ctx.releaseControls();resetRoute();journal.reset();
     player.mode='walk';player.vel.set(0,0,0);player.speed=0;
     ctx.peds?.arrive(dest);ctx.traffic?.arrive(dest,bike?(dest.opening||108):0);
+    if(lastNotice){toast.dismiss?.(lastNotice);lastNotice='';}
     player.pos.set(dest.x,1.7,dest.z);
     player.yaw=player.figure.h=dest.yaw??0;
     player.pitch=dest.pitch??-.085;

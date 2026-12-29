@@ -54,12 +54,18 @@
 }
 .mh-filter input{flex:1 1 auto;-webkit-user-select:text;user-select:text}
 .mh-filter select{max-width:104px}
+.mh-filter select:not(.mh-format){
+  flex:0 0 min(92px,44%);min-width:0;appearance:none;-webkit-appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,#51665b 50%),linear-gradient(135deg,#51665b 50%,transparent 50%);
+  background-position:calc(100% - 11px) center,calc(100% - 7px) center;
+  background-repeat:no-repeat;background-size:4px 4px;padding-right:16px
+}
 .mh-meta{padding:12px 17px 9px;color:#4f6865;font-size:12px}
 .mh-results{overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
 .mh-atlas .mh-place{width:100%;border-top:1px solid #102e3811;gap:11px;padding:13px 17px;text-align:left}
 .mh-place i{font:650 11px/25px system-ui;width:25px;text-align:center;border:1px solid #bcc8c4;flex-shrink:0;border-radius:50%}
 .mh-place i.mh-won{color:white;border-color:var(--teal);background:var(--teal)}
-.mh-place div{min-width:0}
+.mh-place div{min-width:0;overflow:hidden}
 .mh-place :where(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mh-place small{margin-top:5px;font-size:11px;color:#556762;font-weight:500}
 .mh-place em{margin-left:auto;font:400 21px/1 system-ui;color:#5a7479}
@@ -157,6 +163,7 @@
   .mh-filter{padding:0 7px 6px;min-width:0}
   .mh-filter :is(input,select){height:32px;padding:4px 6px;font-size:16px}
   .mh-filter select{max-width:86px;font-size:12px}
+  .mh-filter select:not(.mh-format){flex-basis:min(86px,46%);padding-left:4px}
   .mh-footer{grid-area:2/2;gap:0;padding:0 5px 6px 0;border:none}
   .mh-footer button{font-size:11px;padding:6px 5px}
   .mh-meta{display:none}
@@ -192,13 +199,22 @@
   .mh-filter .mh-format{max-width:93px}
 }
 /* All shop filters operate on the same list and the same map pins. */
-.mh-pane .mh-district{
-  position:absolute;top:13px;left:14px;
+.mh-shop-filter{
+  position:absolute;top:13px;left:14px;max-width:calc(100% - 86px);
+  display:flex;align-items:center;gap:6px
+}
+.mh-pane .mh-district,.mh-pane .mh-missing{
   padding:8px 12px;border:1px solid var(--hair);border-radius:9px;
   font:650 14px/1.2 system-ui;color:var(--ink);background:#fffef5fa;
-  min-height:39px;max-width:calc(100% - 86px);box-shadow:0 2px 10px #112e3826;
+  min-height:39px;min-width:0;box-shadow:0 2px 10px #112e3826;
   cursor:pointer
 }
+.mh-pane .mh-district{appearance:none;-webkit-appearance:none;padding-right:24px;
+  background-image:linear-gradient(45deg,transparent 50%,#51665b 50%),linear-gradient(135deg,#51665b 50%,transparent 50%);
+  background-position:calc(100% - 14px) center,calc(100% - 9px) center;
+  background-repeat:no-repeat;background-size:5px 5px}
+.mh-pane .mh-missing[aria-pressed=true]{color:white;background:var(--teal);border-color:#085854}
+.mh-pane .mh-missing[aria-pressed=true]::before{content:'✓ '}
 .mh-atlas .mh-share{
   color:#006650;margin-left:auto;white-space:nowrap;
   text-underline-offset:4px;font-size:13px;line-height:2
@@ -209,7 +225,9 @@
   padding:4px;background:white;border-radius:6px;border:1px solid var(--hair)
 }
 @media(max-width:790px),(max-height:565px){
-  .mh-pane .mh-district{top:9px;left:10px;padding:6px 9px;font-size:13px;min-height:34px}
+  .mh-shop-filter{top:9px;left:10px;max-width:calc(100% - 68px);gap:4px}
+  .mh-pane .mh-district,.mh-pane .mh-missing{padding:6px 7px;font-size:12px;min-height:34px}
+  .mh-pane .mh-district{padding-right:23px}
   .mh-atlas .mh-share{font-size:12px}
 }
 

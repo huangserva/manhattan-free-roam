@@ -3,6 +3,8 @@ import {openBoat} from './circle-card.js';
 import {openTicket} from '../matinee/ticket.js';
 import {L,EN} from '../lang.js';
 import {doorLink} from './shop-link.js';
+import {shopIndex} from './shop-search.js';
+import {titles} from '../trades/titles.js';
 import {districtAt,districtHere,shopKinds,distance,metres} from './boroughs.js';
 import {courses,timeLabel} from './courses.js';
 import {streetMap} from './cartography.js';
@@ -83,9 +85,18 @@ export function createAtlas(ctx,api){
   canvas.tabIndex=0;canvas.setAttribute('aria-label',L('拖动地图，点选街道。方向键移动，回车选点。','Pan or tap a street. Arrow keys to pan. Enter to select.'));
   const deck=element('div',pane,'mh-zoom');
   const legend=element('div',pane,'mh-legend');
-  const area=element('select',pane,'mh-district');
+  const filters=element('div',pane,'mh-shop-filter');
+  const area=element('select',filters,'mh-district');
   area.setAttribute('aria-label',L('按街区查找门店','Filter shops by neighborhood'));
-  area.hidden=true;
+  filters.hidden=area.hidden=true;
+  const missing=button(filters,'mh-missing',L('未盖章','Unstamped'),()=>{
+    missing.setAttribute('aria-pressed',String(missing.getAttribute('aria-pressed')!=='true'));
+    search.oninput();
+  },L('只看未盖章的门店','Only show unstamped shops'));
+  missing.setAttribute('aria-pressed','false');
+  const postcard=['雪夜明信片','Postcard quest'];
+  const activity=o=>o.mission?postcard:titles[o.kind];
+  const queryShops=shopIndex(o=>activity(o).join(' '));
   function refreshDistricts(){
     area.replaceChildren(new Option(L('全岛门店','All shops')+' · '+book.locations.length,''));
     for(const d of book.districts){
@@ -103,7 +114,7 @@ export function createAtlas(ctx,api){
   const markers=new Map();
   const byTab={areas:book.districts,shops:book.locations,jobs:book.jobs,rides:courses,events:[...events,...locals,...prints],landmarks};
   const inputLabel={
-    areas:L('查找街区','Find a neighborhood'),shops:L('店名、街道、街区','Shop, street, district'),
+    areas:L('查找街区','Find a neighborhood'),shops:L('店名、街道、玩法','Shop, street, game'),
     jobs:L('委托或街区','Errand or district'),rides:L('路线名称','Route name'),
     events:L('作品、街坊或街区','Art, people or place'),landmarks:L('查找地标','Find a sight')
   };
@@ -136,7 +147,8 @@ export function createAtlas(ctx,api){
     const d=nearest(type,o);
     if(isLocal(o))return o.street+'  ·  '+metres(distance(origin,o));
     if(isPrint(o))return name(d)+'  ·  '+L(...themes[o.kind])+'  ·  '+metres(distance(origin,o));
-    return (type==='shops'?label(o):name(d))+'  ·  '+metres(distance(origin,address(type,o)));
+    if(type==='shops')return label(o)+'  ·  '+metres(distance(origin,o.spawn))+'  ·  '+L(...activity(o));
+    return name(d)+'  ·  '+metres(distance(origin,address(type,o)));
   }
   function won(type,o){
     if(isLocal(o))return album.taken.has(o.id);
@@ -214,9 +226,15 @@ export function createAtlas(ctx,api){
   }
   function refresh(){
     const q=clean(search.value),kind=tab==='shops'?types.value:'';
+    const moreStamps=tab==='shops'&&missing.getAttribute('aria-pressed')==='true';
+    const shops=tab==='shops'&&queryShops(q);
     const items=byTab[tab].filter(o=>{
       if(kind&&o.kind!==kind)return false;
-      if(tab==='shops'&&area.value&&o.district.id!==area.value)return false;
+      if(tab==='shops'){
+        if(area.value&&o.district.id!==area.value)return false;
+        if(moreStamps&&book.wins.has(keyOf(o)))return false;
+        return !shops||shops.matches(o);
+      }
       if(tab==='events'){
         const cat=gallery.value;
         if(peopleView(cat)){
@@ -232,10 +250,12 @@ export function createAtlas(ctx,api){
       return clean([o.zh,o.n,d.n,d.zh,o.street,o.name,o.streetName,o.kind,o.author,o.alias,o.year].join(' ')).includes(q);
     });
     const metric=tab==='shops'||tab==='landmarks'||tab==='jobs'||tab==='events';
-    if(metric)items.sort((a,b)=>distance(origin,address(tab,a))-distance(origin,address(tab,b)));
+    if(metric)items.sort((a,b)=>(shops&&Number(shops.exact(b))-Number(shops.exact(a)))||
+      distance(origin,address(tab,a))-distance(origin,address(tab,b)));
+    const exact=shops&&items.length&&shops.exact(items[0]);
     matches=items;batch();
     info.textContent=L('找到 '+items.length+' 项',items.length+' results')+
-      (metric?L('　按距离排列','  ·  Nearest first'):tab==='areas'?L('　从南到北','  ·  South to north'):L('　可重试','  ·  Replayable'));
+      (exact?L('　同名优先','  ·  Exact name first'):metric?L('　按距离排列','  ·  Nearest first'):tab==='areas'?L('　从南到北','  ·  South to north'):L('　可重试','  ·  Replayable'));
     if(tab==='events'&&peopleView(gallery.value)){
       info.textContent=L('纪念卡 ','Prints ')+totals(album).join('/')+'  ·  '+L('每人保留最近一张','Latest photo per person');
     }else if(tab==='events'&&gallery.value!=='artworks')info.textContent=L('骑行图鉴 ','Field notes  ')+book.ink.size+'/'+prints.length+'   ·   '+L('街区 ','Districts  ')+book.printed.size+'/'+book.districts.length;
@@ -243,6 +263,7 @@ export function createAtlas(ctx,api){
       L('先选择「街坊」，骑近时响铃，就能拍下第一张照片。','Select People. Ride up and ring your bell to take a photo.'):
       tab==='events'&&gallery.value==='saved'&&!book.ink.size?
       L('选择骑行图鉴，骑过紫色圆章就能收集。','Choose Field notes and ride through a violet stamp.'):
+      moreStamps?L('这里没有符合条件的未盖章门店。取消「未盖章」或换个街区。','No unstamped shops match. Turn off Unstamped or change the search.'):
       L('没有匹配项。试试街区名或英文街名。','Try another neighborhood or street name.'));
     map.queue();
   }
@@ -253,7 +274,8 @@ export function createAtlas(ctx,api){
     tab=key;
     for(const [id,b] of markers)b.setAttribute('aria-pressed',id===key?'true':'false');
     dlg.dataset.view=key;
-    area.hidden=key!=='shops';area.value='';
+    filters.hidden=area.hidden=key!=='shops';area.value='';
+    missing.setAttribute('aria-pressed','false');
     legend.hidden=!area.hidden;
     search.value='';types.value='';types.hidden=key!=='shops';search.placeholder=inputLabel[key];
     gallery.hidden=key!=='events'||!prints.length;
@@ -472,7 +494,7 @@ export function createAtlas(ctx,api){
   });
   area.onchange=search.oninput=types.onchange=()=>{refresh();if(matches.length)select(tab,matches[0]);else{quick.replaceChildren();detail.replaceChildren();plan=job=point=null;}};
   gallery.onchange=()=>{search.value='';search.oninput();};
-  search.onkeydown=e=>{if(e.key==='Enter'&&matches.length){select(tab,matches[0]);search.blur();}};
+  search.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&matches.length){select(tab,matches[0]);search.blur();}};
   window.addEventListener('resize',()=>{if(dlg.open&&!dlg.classList.contains('mh-reading')){map.resize();map.queue();}});
   return {open,close,get active(){return dlg.open;},get current(){return selected;}};
 }

@@ -579,6 +579,13 @@ function toast(text, seconds = 2) {
   toastBox.classList.add('show');
   toastUntil = env.uTime.value + seconds;
 }
+// A modal pauses the game clock. A counter notice can still have its full
+// duration left when the atlas takes the player straight to another door.
+toast.dismiss = text => {
+  if (toastBox.textContent !== text) return;
+  toastUntil = 0;
+  toastBox.classList.remove('show');
+};
 const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function dropGift() {
   if (!xmas || !player.active || player.mode !== 'sleigh') return;

@@ -13,7 +13,7 @@ export function frontagePlan(faces){
       const {id,x,z,width,heading,kind}=plot;
       const {doorX,doorW,depth,desk,floor,mission}=entrance(id,kind);
       const site={
-        id,x,z,width,heading,kind,name:directory[id][0],enterable:true,mission,
+        id,x,z,width,heading,kind,street:plot.street,name:directory[id][0],enterable:true,mission,
         doorX,doorW,depth,floor,contains:closed,atCounter:closed,
         spawn:doorway(plot,doorX,walkOut,1.7),
         door:doorway(plot,doorX,0,1.7+floor),

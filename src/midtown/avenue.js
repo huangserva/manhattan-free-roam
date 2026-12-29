@@ -30,9 +30,9 @@ export async function avenue({city,faces,xmas,player,cars,traffic,loose,renderer
       fifthReturn(frame(group,x,0,z,heading),kit,{x,z,heading,c,s,width:length,parent:group,field},seed);
       continue;
     }
-    for(const {id,x,z,width} of plots(face)){
+    for(const {id,street,x,z,width} of plots(face)){
       const root=frame(group,x,0,z,heading);root.name=directory[id][0];
-      const entry=openFrontage(reservations,{id,x,z,root,width,heading,name:directory[id][0],kind:directory[id][2]});
+      const entry=openFrontage(reservations,{id,street,x,z,root,width,heading,name:directory[id][0],kind:directory[id][2]});
       const context={site:entry,x,z,heading,c,s,doors,parent:group,field,width,props:xmas.props,player,seed};
       const bottom=boutique(root,kit,id,width,4.45,context);
       const upper=elevation(root,kit,id,width,top,directory[id][4],4.45,context);

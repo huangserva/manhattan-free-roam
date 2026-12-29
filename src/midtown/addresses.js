@@ -57,6 +57,8 @@ export function tenants(s,e){
 export function plots({site,x0,z0,x1,z1}){
   if(!site||site==='partition'||site==='return')return [];
   const ids=tenants(site,east((x0+x1)/2,(z0+z1)/2));
+  // The two returns with shops open onto Fifth, one on each side of the plaza.
+  const street=site==='post'||site==='gate'?'5th Avenue':'West 50th Street';
   const length=Math.hypot(x1-x0,z1-z0),heading=Math.atan2(z1-z0,x0-x1);
   const c=Math.cos(heading),s=Math.sin(heading);
   const sum=ids.reduce((n,id)=>n+directory[id][5],0);
@@ -64,6 +66,6 @@ export function plots({site,x0,z0,x1,z1}){
   return ids.map(id=>{
     const width=directory[id][5]*length/sum,m=run+.5*width;
     run+=width;
-    return {id,width,x:x1+c*m,z:z1-s*m,heading,c,s,kind:directory[id][2]};
+    return {id,street,width,x:x1+c*m,z:z1-s*m,heading,c,s,kind:directory[id][2]};
   });
 }
